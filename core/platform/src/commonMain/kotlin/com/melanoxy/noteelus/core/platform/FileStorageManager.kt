@@ -1,10 +1,18 @@
 package com.melanoxy.noteelus.core.platform
 
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.common.randomUUID
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -240,11 +248,11 @@ interface FileStorageManager {
         return (getComicCoverStoragePath().toPath() / "$cacheKey.jpg").toString()
     }
 
-    suspend fun comicCoverExists(cacheKey: String): Boolean = withContext(Dispatchers.Default) {
+    suspend fun comicCoverExists(cacheKey: String): Boolean = withContext(IoDispatcher) {
         fileExists(comicCoverPathOf(cacheKey))
     }
 
-    suspend fun existingComicCoverKeys(): Set<String> = withContext(Dispatchers.Default) {
+    suspend fun existingComicCoverKeys(): Set<String> = withContext(IoDispatcher) {
         val system = platformFileSystem
         val folder = getComicCoverStoragePath().toPath()
         if (!system.exists(folder)) return@withContext emptySet()
@@ -259,28 +267,87 @@ interface FileStorageManager {
         keys
     }
 
-    suspend fun saveComicCover(cacheKey: String, data: ByteArray): String = withContext(Dispatchers.Default) {
+    suspend fun readComicCoverBytes(cacheKey: String): ByteArray? = withContext(IoDispatcher) {
+        requirePlainFileName(cacheKey)
+        val system = platformFileSystem
+        val target = getComicCoverStoragePath().toPath() / "$cacheKey.jpg"
+        if (!system.exists(target)) return@withContext null
+        runCatching { system.read(target) { readByteArray() } }.getOrNull()
+    }
+
+    suspend fun saveComicCover(cacheKey: String, data: ByteArray): String = withContext(IoDispatcher) {
         requirePlainFileName(cacheKey)
         val system = platformFileSystem
         val folder = getComicCoverStoragePath().toPath()
         system.createDirectories(folder)
-        val target = folder / "$cacheKey.jpg"
-        val part = folder / "$cacheKey.jpg.$randomUUID.part"
-        try {
-            system.write(part) { write(data) }
-            system.atomicMove(part, target)
-            target.toString()
-        } catch (t: Throwable) {
-            runCatching { system.delete(part, mustExist = false) }
-            throw t
+        comicCoverKeyLock(cacheKey).withLock {
+            val target = folder / "$cacheKey.jpg"
+            val part = folder / "$cacheKey.jpg.$randomUUID.part"
+            try {
+                system.write(part) { write(data) }
+                system.atomicMove(part, target)
+                target.toString()
+            } catch (t: Throwable) {
+                runCatching { system.delete(part, mustExist = false) }
+                throw t
+            }
         }
+    }
+
+    suspend fun saveComicCoverBatch(
+        covers: Map<String, ByteArray>,
+        existingKeys: Set<String>? = null,
+    ): Map<String, String> = withContext(IoDispatcher) {
+        if (covers.isEmpty()) return@withContext emptyMap()
+        val pending = ArrayList<Map.Entry<String, ByteArray>>(covers.size)
+        for (entry in covers.entries) {
+            requirePlainFileName(entry.key)
+            if (existingKeys == null || entry.key !in existingKeys) {
+                pending += entry
+            }
+        }
+        if (pending.isEmpty()) return@withContext emptyMap()
+        val system = platformFileSystem
+        val folder = getComicCoverStoragePath().toPath()
+        system.createDirectories(folder)
+        val semaphore = Semaphore(4)
+        val saved = coroutineScope {
+            pending.map { (cacheKey, data) ->
+                async {
+                    comicCoverKeyLock(cacheKey).withLock {
+                        semaphore.withPermit {
+                            val target = folder / "$cacheKey.jpg"
+                            if (system.exists(target)) return@withPermit null
+                            val part = folder / "$cacheKey.jpg.$randomUUID.part"
+                            try {
+                                system.write(part) { write(data) }
+                                if (system.exists(target)) {
+                                    runCatching { system.delete(part, mustExist = false) }
+                                    return@withPermit null
+                                }
+                                system.atomicMove(part, target)
+                                cacheKey to target.toString()
+                            } catch (t: Throwable) {
+                                runCatching { system.delete(part, mustExist = false) }
+                                throw t
+                            }
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        val out = HashMap<String, String>(saved.size)
+        for (pair in saved) {
+            if (pair != null) out[pair.first] = pair.second
+        }
+        out
     }
 
     suspend fun pruneComicCovers(
         keepKeys: Set<String>,
         onlyPrefixes: Set<String> = emptySet(),
     ) {
-        withContext(Dispatchers.Default) {
+        withContext(IoDispatcher) {
             val system = platformFileSystem
             val folder = getComicCoverStoragePath().toPath()
             if (!system.exists(folder)) return@withContext
@@ -413,6 +480,11 @@ interface FileStorageManager {
         }
     }
 }
+
+private val comicCoverKeyLocks = Array(32) { Mutex() }
+
+private fun comicCoverKeyLock(cacheKey: String): Mutex =
+    comicCoverKeyLocks[(cacheKey.hashCode() and 0x7fffffff) % comicCoverKeyLocks.size]
 
 // A file that came at another size than the one it was said to have: thrown away, never put in place
 class WrongSizeException(expected: Long, got: Long) : Exception("expected $expected bytes, got $got")

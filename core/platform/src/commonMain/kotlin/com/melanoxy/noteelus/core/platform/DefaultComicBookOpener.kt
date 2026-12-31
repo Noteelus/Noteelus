@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.core.platform
 
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -219,7 +220,7 @@ class EntryComicBookSession(
 
     override suspend fun readPageBytes(pageIndex: Int): ByteArray? {
         if (pageIndex !in pages.indices) return null
-        return withContext(Dispatchers.Default) {
+        return withContext(IoDispatcher) {
             mutex.withLock {
                 runCatching { readEntryBytes(pageIndex) }.getOrNull()
             }
@@ -233,8 +234,13 @@ class EntryComicBookSession(
                 if (maxWidthPx <= 0) {
                     mutex.withLock { probedDims[pageIndex] = img.width to img.height }
                 } else {
-                    probeComicImageSize(bytes)?.let { dims ->
-                        mutex.withLock { probedDims[pageIndex] = dims }
+                    val page = pages[pageIndex]
+                    val alreadyKnown = (page.imageWidth != null && page.imageHeight != null) ||
+                        mutex.withLock { pageIndex in probedDims }
+                    if (!alreadyKnown) {
+                        probeComicImageSize(bytes)?.let { dims ->
+                            mutex.withLock { probedDims[pageIndex] = dims }
+                        }
                     }
                 }
             }

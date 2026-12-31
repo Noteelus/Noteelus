@@ -460,24 +460,40 @@ class ComicLanLibraryManager(
     }
 
     suspend fun fetchAndDecodeCover(comicKey: String, maxWidthPx: Int = 320): ComicPageImage? = withContext(IoDispatcher) {
-        if (runCatching { storage.comicCoverExists(comicKey) }.getOrDefault(false)) {
-            val path = storage.comicCoverPathOf(comicKey)
-            store.registerCachedCoverPath(comicKey, path)
-            val bytes = runCatching { storage.readFile(path) }.getOrNull()
-            return@withContext bytes?.let { decodeComicImageBitmap(it) }
-        }
-        val endpoint = (_clientState.value as? ComicLanClientState.Connected)?.endpoint ?: return@withContext null
-        coverFetchSemaphore.withPermit {
-            if (runCatching { storage.comicCoverExists(comicKey) }.getOrDefault(false)) {
-                val path = storage.comicCoverPathOf(comicKey)
-                store.registerCachedCoverPath(comicKey, path)
-                val bytes = runCatching { storage.readFile(path) }.getOrNull()
-                return@withPermit bytes?.let { decodeComicImageBitmap(it) }
+        val coverCache = store.coverMemoryCache
+        val knownPath = store.coverPaths.value[comicKey]
+        coverCache.getIfSufficient(comicKey, maxWidthPx, knownPath)?.let { return@withContext it }
+
+        val targetWidth = if (maxWidthPx <= 0) 0 else coverWidthBucket(maxWidthPx)
+        coverCache.getOrLoadCoverWithSourcePath(
+            storedName = comicKey,
+            requestedWidthPx = maxWidthPx,
+            sourcePath = knownPath,
+            loaderWidthPx = targetWidth,
+        ) { loadWidth ->
+            val diskBytes = runCatching { storage.readComicCoverBytes(comicKey) }.getOrNull()
+            if (diskBytes != null) {
+                val diskPath = storage.comicCoverPathOf(comicKey)
+                store.registerCachedCoverPath(comicKey, diskPath)
+                val img = decodeComicImageBitmap(diskBytes, loadWidth) ?: return@getOrLoadCoverWithSourcePath null
+                return@getOrLoadCoverWithSourcePath img to diskPath
             }
-            val bytes = client.fetchCoverJpeg(endpoint, comicKey, maxWidthPx) ?: return@withPermit null
-            val saved = runCatching { storage.saveComicCover(comicKey, bytes) }.getOrNull() ?: return@withPermit null
-            store.registerCachedCoverPath(comicKey, saved)
-            decodeComicImageBitmap(bytes)
+            val endpoint = (_clientState.value as? ComicLanClientState.Connected)?.endpoint
+                ?: return@getOrLoadCoverWithSourcePath null
+            coverFetchSemaphore.withPermit {
+                val recheckBytes = runCatching { storage.readComicCoverBytes(comicKey) }.getOrNull()
+                if (recheckBytes != null) {
+                    val diskPath = storage.comicCoverPathOf(comicKey)
+                    store.registerCachedCoverPath(comicKey, diskPath)
+                    val img = decodeComicImageBitmap(recheckBytes, loadWidth) ?: return@withPermit null
+                    return@withPermit img to diskPath
+                }
+                val bytes = client.fetchCoverJpeg(endpoint, comicKey, loadWidth) ?: return@withPermit null
+                val saved = runCatching { storage.saveComicCover(comicKey, bytes) }.getOrNull() ?: return@withPermit null
+                store.registerCachedCoverPath(comicKey, saved)
+                val img = decodeComicImageBitmap(bytes, loadWidth) ?: return@withPermit null
+                img to saved
+            }
         }
     }
 
@@ -517,6 +533,7 @@ class ComicLanLibraryManager(
         discovery.stopAdvertising()
         host.stop()
         closeIdleSessions()
+        client.close()
     }
 
     // ---- ComicLanServerProvider ----
@@ -537,11 +554,8 @@ class ComicLanLibraryManager(
 
     override suspend fun readCoverJpeg(comicKey: String, maxWidthPx: Int): ByteArray? = withContext(IoDispatcher) {
         val (entry, _) = store.findAccessibleLocalEntry(comicKey) ?: return@withContext null
-        val existingPath = if (runCatching { storage.comicCoverExists(comicKey) }.getOrDefault(false)) {
-            storage.comicCoverPathOf(comicKey)
-        } else {
-            store.getOrCacheCoverPath(entry, maxWidthPx)
-        } ?: return@withContext null
+        storage.readComicCoverBytes(comicKey)?.let { return@withContext it }
+        val existingPath = store.getOrCacheCoverPath(entry, maxWidthPx) ?: return@withContext null
         runCatching { storage.readFile(existingPath) }.getOrNull()
     }
 

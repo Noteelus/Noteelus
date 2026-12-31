@@ -115,3 +115,33 @@ actual fun encodeComicBitmapToJpeg(
         srcImg.close()
     }
 }.getOrNull()
+
+actual fun downscaleComicJpeg(
+    bytes: ByteArray,
+    maxWidthPx: Int,
+    quality: Int,
+): ByteArray? {
+    if (bytes.isEmpty() || maxWidthPx <= 0) return null
+    return runCatching {
+        val src = Image.makeFromEncoded(bytes)
+        val sw: Int
+        val sh: Int
+        try {
+            sw = src.width
+            sh = src.height
+        } finally {
+            src.close()
+        }
+        if (sw <= 0 || sh <= 0 || sw <= maxWidthPx) return@runCatching null
+        val decoded = decodeComicImageBitmap(bytes, maxWidthPx = maxWidthPx) ?: return@runCatching null
+        encodeComicBitmapToJpeg(decoded.picture, quality = quality)
+    }.getOrNull()
+}
+
+actual fun blurComicImageBitmap(
+    bitmap: ImageBitmap,
+    radiusPx: Float,
+    targetAspect: Float,
+    maxDimPx: Int,
+    targetDisplayWidthPx: Float,
+): ImageBitmap? = null

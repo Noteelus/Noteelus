@@ -35,22 +35,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -71,7 +80,9 @@ import kotlin.math.abs
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,6 +111,9 @@ import com.melanoxy.noteelus.core.resources.comic_browse_read_from_page
 import com.melanoxy.noteelus.core.resources.comic_browse_spoiler_reveal
 import com.melanoxy.noteelus.core.resources.comic_browse_spoiler_safe
 import com.melanoxy.noteelus.core.resources.comic_browse_unavailable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -189,6 +203,9 @@ fun computeAccordionRowWidths(
     return out
 }
 
+private val MAXIMIZE_ICON_COLOR_FILTER = ColorFilter.tint(Color.White.copy(alpha = 0.90f))
+private const val LIGHTBOX_LRU_CAPACITY = 4
+
 @Immutable
 private data class BrowseMosaicPage(
     val pageIndex: Int,
@@ -267,22 +284,45 @@ internal fun ComicBrowseMosaicView(
         sampleIndices = indices
         isOpening = false
 
+        val pageChannel = Channel<BrowseMosaicPage>(Channel.UNLIMITED)
+        val publisherJob = launch(Dispatchers.Main) {
+            val batch = HashMap<Int, BrowseMosaicPage>(8)
+            for (first in pageChannel) {
+                batch.clear()
+                batch[first.pageIndex] = first
+                delay(16L)
+                while (true) {
+                    val next = pageChannel.tryReceive().getOrNull() ?: break
+                    batch[next.pageIndex] = next
+                }
+                decodedPages.putAll(batch)
+            }
+        }
         val sem = Semaphore(2)
-        for (pageIdx in indices) {
-            launch(IoDispatcher) {
-                sem.withPermit {
-                    val img = runCatching { opened.renderPage(pageIdx, maxWidthPx = 420) }.getOrNull()
-                    if (img != null) {
-                        val aspect = if (img.height > 0) img.width.toFloat() / img.height.toFloat() else 0.72f
-                        decodedPages[pageIdx] = BrowseMosaicPage(
-                            pageIndex = pageIdx,
-                            bitmap = img.picture,
-                            naturalAspect = aspect.coerceIn(0.45f, 1.9f),
-                        )
+        try {
+            coroutineScope {
+                for (pageIdx in indices) {
+                    launch(IoDispatcher) {
+                        sem.withPermit {
+                            val img = runCatching { opened.renderPage(pageIdx, maxWidthPx = 420) }.getOrNull()
+                            if (img != null) {
+                                val aspect = if (img.height > 0) img.width.toFloat() / img.height.toFloat() else 0.72f
+                                pageChannel.trySend(
+                                    BrowseMosaicPage(
+                                        pageIndex = pageIdx,
+                                        bitmap = img.picture,
+                                        naturalAspect = aspect.coerceIn(0.45f, 1.9f),
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             }
+        } finally {
+            pageChannel.close()
         }
+        publisherJob.join()
     }
 
     DisposableEffect(item.uniqueKey) {
@@ -438,6 +478,10 @@ internal fun ComicBrowseMosaicView(
                     val gapPx = with(density) { gapDp.toPx() }
                     val minSiblingPx = with(density) { (if (isCompact) 24.dp else 28.dp).toPx() }
 
+                    val currentSpoilerSafe by rememberUpdatedState(spoilerSafe)
+                    val currentPeekedPages by rememberUpdatedState(peekedPages)
+                    val currentActiveTile by rememberUpdatedState(activeTile)
+
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(gapDp),
@@ -448,6 +492,23 @@ internal fun ComicBrowseMosaicView(
                             val baseWeights = weightsTable[rowIdx % weightsTable.size]
                             val rowWeights = remember(rowPages.size, rowIdx, columnsPerRow) {
                                 FloatArray(rowPages.size) { c -> baseWeights[c % baseWeights.size] }
+                            }
+                            val onHoverTile = remember(rowIdx, item.uniqueKey) {
+                                { colIdx: Int -> pendingHover = rowIdx to colIdx }
+                            }
+                            val onClickTile = remember(rowIdx, item.uniqueKey, spoilerCutoffPage, isTouch, sampleIndices) {
+                                { colIdx: Int, pageIdx: Int ->
+                                    val isMasked = currentSpoilerSafe &&
+                                        pageIdx >= spoilerCutoffPage &&
+                                        pageIdx !in currentPeekedPages
+                                    if (isMasked) {
+                                        peekedPages = currentPeekedPages + pageIdx
+                                    } else if (isTouch && currentActiveTile != (rowIdx to colIdx)) {
+                                        activeTile = rowIdx to colIdx
+                                    } else {
+                                        lightboxSamplePos = sampleIndices.indexOf(pageIdx).coerceAtLeast(0)
+                                    }
+                                }
                             }
 
                             BrowseAccordionRow(
@@ -460,21 +521,12 @@ internal fun ComicBrowseMosaicView(
                                 totalRowWidthPx = totalRowWidthPx,
                                 gapPx = gapPx,
                                 minSiblingWidthPx = minSiblingPx,
-                                pageForIndex = { pageIdx -> decodedPages[pageIdx] },
+                                decodedPages = decodedPages,
                                 spoilerSafe = spoilerSafe,
                                 spoilerCutoffPage = spoilerCutoffPage,
                                 peekedPages = peekedPages,
-                                onHoverTile = { colIdx -> pendingHover = rowIdx to colIdx },
-                                onClickTile = { colIdx, pageIdx ->
-                                    val isMasked = spoilerSafe && pageIdx >= spoilerCutoffPage && pageIdx !in peekedPages
-                                    if (isMasked) {
-                                        peekedPages = peekedPages + pageIdx
-                                    } else if (isTouch && activeTile != (rowIdx to colIdx)) {
-                                        activeTile = rowIdx to colIdx
-                                    } else {
-                                        lightboxSamplePos = sampleIndices.indexOf(pageIdx).coerceAtLeast(0)
-                                    }
-                                },
+                                onHoverTile = onHoverTile,
+                                onClickTile = onClickTile,
                             )
                         }
                     }
@@ -512,7 +564,7 @@ private fun BrowseAccordionRow(
     totalRowWidthPx: Float,
     gapPx: Float,
     minSiblingWidthPx: Float,
-    pageForIndex: (Int) -> BrowseMosaicPage?,
+    decodedPages: Map<Int, BrowseMosaicPage>,
     spoilerSafe: Boolean,
     spoilerCutoffPage: Int,
     peekedPages: Set<Int>,
@@ -521,10 +573,11 @@ private fun BrowseAccordionRow(
 ) {
     val n = rowPages.size
     if (n == 0) return
-    val activeAspect = activeCol
-        ?.let { rowPages.getOrNull(it) }
-        ?.let { pageForIndex(it)?.naturalAspect }
-        ?: 0.72f
+    val activeAspect by remember(rowIdx, activeCol, rowPages, decodedPages) {
+        derivedStateOf {
+            activeCol?.let { rowPages.getOrNull(it) }?.let { decodedPages[it]?.naturalAspect } ?: 0.72f
+        }
+    }
     val progressAnim = remember(rowIdx) { Animatable(1f) }
     val animState = remember(n, rowIdx) {
         val initialWidths = computeAccordionRowWidths(
@@ -584,13 +637,16 @@ private fun BrowseAccordionRow(
             rowPages.forEachIndexed { colIdx, pageIdx ->
                 val isExpanded = activeCol == colIdx
                 val isMasked = spoilerSafe && pageIdx >= spoilerCutoffPage && pageIdx !in peekedPages
+                val onTileClick = remember(colIdx, pageIdx, onClickTile) {
+                    { onClickTile(colIdx, pageIdx) }
+                }
                 BrowseMosaicTile(
                     pageIndex = pageIdx,
-                    decoded = pageForIndex(pageIdx),
+                    decodedPages = decodedPages,
                     isExpanded = isExpanded,
                     isMasked = isMasked,
-                    onClick = { onClickTile(colIdx, pageIdx) },
-                    modifier = Modifier.pointerInput(rowIdx, colIdx) {
+                    onClick = onTileClick,
+                    modifier = Modifier.pointerInput(rowIdx, colIdx, onHoverTile) {
                         awaitPointerEventScope {
                             while (true) {
                                 val ev = awaitPointerEvent()
@@ -640,7 +696,7 @@ private fun BrowseAccordionRow(
 @Composable
 private fun BrowseMosaicTile(
     pageIndex: Int,
-    decoded: BrowseMosaicPage?,
+    decodedPages: Map<Int, BrowseMosaicPage>,
     isExpanded: Boolean,
     isMasked: Boolean,
     onClick: () -> Unit,
@@ -656,6 +712,27 @@ private fun BrowseMosaicTile(
     val borderW = if (isExpanded) 1.dp else 0.75.dp
     val tileBg = if (colors.isDark) Color(0xFF161618) else colors.insetBg
 
+    val textMeasurer = rememberTextMeasurer()
+    val pageLabel = remember(pageIndex) { "p. ${pageIndex + 1}" }
+    val badgeStyle = NoteeStyle().copy(
+        fontSize = 9.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum",
+        color = Color.White,
+    )
+    val placeholderStyle = NoteeStyle().copy(
+        fontSize = 10.sp,
+        fontFeatureSettings = "tnum",
+        color = colors.textMuted.copy(alpha = 0.6f),
+    )
+    val badgeLayout = remember(pageLabel, badgeStyle, textMeasurer) {
+        textMeasurer.measure(pageLabel, style = badgeStyle, maxLines = 1, softWrap = false)
+    }
+    val placeholderLayout = remember(pageLabel, placeholderStyle, textMeasurer) {
+        textMeasurer.measure(pageLabel, style = placeholderStyle, maxLines = 1, softWrap = false)
+    }
+    val maximizePainter = rememberVectorPainter(ActionbarIconPack.Maximize)
+
     Box(
         modifier = modifier
             .graphicsLayer {
@@ -664,7 +741,16 @@ private fun BrowseMosaicTile(
             }
             .background(tileBg)
             .drawBehind {
-                val bmp = decoded?.bitmap ?: return@drawBehind
+                val bmp = decodedPages[pageIndex]?.bitmap
+                if (bmp == null) {
+                    val pw = placeholderLayout.size.width.toFloat()
+                    val ph = placeholderLayout.size.height.toFloat()
+                    drawText(
+                        textLayoutResult = placeholderLayout,
+                        topLeft = Offset((size.width - pw) * 0.5f, (size.height - ph) * 0.5f),
+                    )
+                    return@drawBehind
+                }
                 val dstW = size.width.roundToInt()
                 val dstH = size.height.roundToInt()
                 if (dstW <= 0 || dstH <= 0 || bmp.width <= 0 || bmp.height <= 0) return@drawBehind
@@ -695,20 +781,50 @@ private fun BrowseMosaicTile(
                     filterQuality = FilterQuality.Low,
                 )
             }
+            .drawWithContent {
+                drawContent()
+                val marginPx = 5.dp.toPx()
+                val padHPx = 5.dp.toPx()
+                val padVPx = 1.5.dp.toPx()
+                val showIcon = isExpanded && !isMasked
+                val iconSizePx = if (showIcon) 10.dp.toPx() else 0f
+                val iconGapPx = if (showIcon) 3.dp.toPx() else 0f
+                val textW = badgeLayout.size.width.toFloat()
+                val textH = badgeLayout.size.height.toFloat()
+                val contentH = maxOf(textH, iconSizePx)
+                val pillW = padHPx * 2f + textW + iconGapPx + iconSizePx
+                val pillH = padVPx * 2f + contentH
+                val pillX = (size.width - marginPx - pillW).coerceAtLeast(0f)
+                val pillY = (size.height - marginPx - pillH).coerceAtLeast(0f)
+                val pillCorner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = if (isExpanded) 0.78f else 0.56f),
+                    topLeft = Offset(pillX, pillY),
+                    size = Size(pillW, pillH),
+                    cornerRadius = pillCorner,
+                )
+                drawText(
+                    textLayoutResult = badgeLayout,
+                    topLeft = Offset(pillX + padHPx, pillY + padVPx + (contentH - textH) * 0.5f),
+                )
+                if (showIcon) {
+                    val iconX = pillX + padHPx + textW + iconGapPx
+                    val iconY = pillY + padVPx + (contentH - iconSizePx) * 0.5f
+                    translate(left = iconX, top = iconY) {
+                        with(maximizePainter) {
+                            draw(
+                                size = Size(iconSizePx, iconSizePx),
+                                alpha = 1f,
+                                colorFilter = MAXIMIZE_ICON_COLOR_FILTER,
+                            )
+                        }
+                    }
+                }
+            }
             .border(borderW, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        if (decoded == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = "p. ${pageIndex + 1}",
-                    color = colors.textMuted.copy(alpha = 0.6f),
-                    style = NoteeStyle().copy(fontSize = 10.sp, fontFeatureSettings = "tnum"),
-                )
-            }
-        }
-
         if (isMasked) {
             Box(
                 modifier = Modifier
@@ -733,38 +849,6 @@ private fun BrowseMosaicTile(
                 }
             }
         }
-
-        // Subtle monochrome page badge (+ quiet Maximize icon when expanded)
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(5.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color.Black.copy(alpha = if (isExpanded) 0.78f else 0.56f))
-                .padding(horizontal = 5.dp, vertical = 1.5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text(
-                text = "p. ${pageIndex + 1}",
-                color = Color.White,
-                maxLines = 1,
-                softWrap = false,
-                style = NoteeStyle().copy(
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                ),
-            )
-            if (isExpanded && !isMasked) {
-                Icon(
-                    imageVector = ActionbarIconPack.Maximize,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.90f),
-                    modifier = Modifier.size(10.dp),
-                )
-            }
-        }
     }
 }
 
@@ -782,7 +866,8 @@ private fun ComicBrowseLightboxDialog(
     val colors = Notee.colors
     var currentPos by remember { mutableIntStateOf(initialSamplePos) }
     val pageIdx = sampleIndices[currentPos]
-    var fullResBitmap by remember(pageIdx) { mutableStateOf<ImageBitmap?>(null) }
+    val fullResCache = remember(session, sampleIndices) { LinkedHashMap<Int, ImageBitmap>(6, 0.75f) }
+    var fullResBitmap by remember(pageIdx) { mutableStateOf<ImageBitmap?>(fullResCache[pageIdx]) }
     val focusRequester = remember { FocusRequester() }
     val stripState = rememberLazyListState(initialFirstVisibleItemIndex = currentPos.coerceAtLeast(0))
 
@@ -792,11 +877,22 @@ private fun ComicBrowseLightboxDialog(
 
     LaunchedEffect(currentPos) {
         stripState.animateScrollToItem((currentPos - 2).coerceAtLeast(0))
+        val cached = fullResCache.remove(pageIdx)
+        if (cached != null) {
+            fullResCache[pageIdx] = cached
+            fullResBitmap = cached
+            return@LaunchedEffect
+        }
         val sess = session ?: return@LaunchedEffect
         val rendered = withContext(IoDispatcher) {
             runCatching { sess.renderPage(pageIdx, maxWidthPx = 1800) }.getOrNull()
         }
         if (rendered != null) {
+            fullResCache[pageIdx] = rendered.picture
+            while (fullResCache.size > LIGHTBOX_LRU_CAPACITY) {
+                val eldest = fullResCache.keys.firstOrNull() ?: break
+                fullResCache.remove(eldest)
+            }
             fullResBitmap = rendered.picture
         }
     }

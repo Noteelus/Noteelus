@@ -1,9 +1,11 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +17,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,16 +44,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -66,7 +73,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -114,8 +123,11 @@ import com.melanoxy.noteelus.core.resources.comic_reading_order_stats
 import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import com.melanoxy.noteelus.core.resources.comic_reading_order_you_are_here
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+private const val OVERVIEW_TRACK_OVERSCAN_DP = 220f
 
 private enum class OverviewDisplayMode {
     COVERS,
@@ -150,6 +162,9 @@ internal fun ComicReadingOrderView(
         }
     }
     val isSavedOrder = activeOrder != null && savedOrders.any { it.id == activeOrder.id }
+    val resolvedItems = remember(activeOrder, allLibraryItems) {
+        activeOrder?.let { resolveReadingOrderEntries(it, allLibraryItems) }.orEmpty()
+    }
 
     var studioState by remember { mutableStateOf<Pair<ComicReadingOrderDto?, ReadingOrderStudioTab>?>(null) }
 
@@ -211,22 +226,19 @@ internal fun ComicReadingOrderView(
             }
 
             if (activeOrder != null) {
-                val resolvedCount = remember(activeOrder, allLibraryItems) {
-                    resolveReadingOrderEntries(activeOrder, allLibraryItems)
+                val seriesCnt = remember(resolvedItems) {
+                    resolvedItems.map { it.seriesKey }.distinct().size
                 }
-                val seriesCnt = remember(resolvedCount) {
-                    resolvedCount.map { it.seriesKey }.distinct().size
+                val readCnt = remember(resolvedItems) {
+                    resolvedItems.count { it.isRead }
                 }
-                val readCnt = remember(resolvedCount) {
-                    resolvedCount.count { it.isRead }
-                }
-                if (!isCompact && resolvedCount.isNotEmpty()) {
+                if (!isCompact && resolvedItems.isNotEmpty()) {
                     Text(
                         text = stringResource(
                             Res.string.comic_reading_order_stats,
                             seriesCnt,
                             readCnt,
-                            resolvedCount.size,
+                            resolvedItems.size,
                         ),
                         color = colors.textMuted,
                         maxLines = 1,
@@ -422,9 +434,6 @@ internal fun ComicReadingOrderView(
                 }
             }
         } else {
-            val resolvedItems = remember(activeOrder, allLibraryItems) {
-                resolveReadingOrderEntries(activeOrder, allLibraryItems)
-            }
             val trackLayout = remember(resolvedItems) {
                 computeReadingOrderTrackLayout(resolvedItems)
             }
@@ -436,7 +445,7 @@ internal fun ComicReadingOrderView(
 
             var focusedIdx by remember(activeOrder.id) { mutableIntStateOf(frontierIdx) }
             val clampedFocus = focusedIdx.coerceIn(0, (resolvedItems.lastIndex).coerceAtLeast(0))
-            var hoveredIdx by remember(activeOrder.id) { mutableStateOf<Int?>(null) }
+            val hoveredIdxState = remember(activeOrder.id) { mutableStateOf<Int?>(null) }
             var overviewMode by remember { mutableStateOf(OverviewDisplayMode.COVERS) }
             var detailModalIdx by remember { mutableStateOf<Int?>(null) }
 
@@ -445,12 +454,36 @@ internal fun ComicReadingOrderView(
             val scope = rememberCoroutineScope()
             val density = LocalDensity.current
 
-            val jumpToIndex: (Int) -> Unit = { target ->
-                val safe = target.coerceIn(0, (resolvedItems.lastIndex).coerceAtLeast(0))
-                focusedIdx = safe
-                scope.launch {
-                    stripListState.animateScrollToItem((safe - 1).coerceAtLeast(0))
+            val jumpToIndex: (Int) -> Unit = remember(resolvedItems, stripListState) {
+                { target ->
+                    val safe = target.coerceIn(0, (resolvedItems.lastIndex).coerceAtLeast(0))
+                    focusedIdx = safe
+                    scope.launch {
+                        stripListState.animateScrollToItem((safe - 1).coerceAtLeast(0))
+                    }
                 }
+            }
+            val currentClampedFocus by rememberUpdatedState(clampedFocus)
+            val onOverviewTileClick: (Int) -> Unit = remember(activeOrder.id, jumpToIndex) {
+                { itemIdx ->
+                    if (currentClampedFocus == itemIdx) {
+                        detailModalIdx = itemIdx
+                    } else {
+                        jumpToIndex(itemIdx)
+                    }
+                }
+            }
+            val onOverviewTileHover: (Int, Boolean) -> Unit = remember(hoveredIdxState) {
+                { itemIdx, inside ->
+                    if (inside) {
+                        hoveredIdxState.value = itemIdx
+                    } else if (hoveredIdxState.value == itemIdx) {
+                        hoveredIdxState.value = null
+                    }
+                }
+            }
+            val onMatrixHoverChange: (Int?) -> Unit = remember(hoveredIdxState) {
+                { idx -> hoveredIdxState.value = idx }
             }
 
             val toggleReadForResolved: (ResolvedReadingOrderItem) -> Unit = { target ->
@@ -483,8 +516,6 @@ internal fun ComicReadingOrderView(
                     // TIER 2 & 3: Plan d'ensemble card
                     if (tier != ComicReadingOrderTier.SHORT_SINGLE) {
                         val isMulti = tier == ComicReadingOrderTier.MULTI_SERIES
-                        val readoutItem = hoveredIdx?.let { resolvedItems.getOrNull(it) }
-                            ?: resolvedItems.getOrNull(clampedFocus)
                         val cardShape = RoundedCornerShape(14.dp)
 
                         Column(
@@ -513,30 +544,11 @@ internal fun ComicReadingOrderView(
                                         letterSpacing = 0.7.sp,
                                     ),
                                 )
-                                if (readoutItem != null && !isCompact) {
-                                    val readoutParts = buildList {
-                                        add("#${readoutItem.position}")
-                                        val st = buildString {
-                                            append(readoutItem.displaySeries)
-                                            val issueLabel = formatReadingOrderIssueLabel(readoutItem.displayIssue)
-                                            if (issueLabel.isNotBlank()) append(" $issueLabel")
-                                        }
-                                        add(st)
-                                        add(readoutItem.displayTitle)
-                                        if (readoutItem.entry.releaseDateIso.isNotBlank()) {
-                                            add(formatReadingOrderDateShort(readoutItem.entry.releaseDateIso))
-                                        }
-                                    }
-                                    Text(
-                                        text = readoutParts.joinToString(" · "),
-                                        color = colors.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = NoteeStyle().copy(
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            fontFeatureSettings = "tnum",
-                                        ),
+                                if (!isCompact) {
+                                    OverviewReadoutLabel(
+                                        resolvedItems = resolvedItems,
+                                        hoveredIdxState = hoveredIdxState,
+                                        focusedIdx = clampedFocus,
                                         modifier = Modifier.weight(1f),
                                     )
                                 } else {
@@ -610,9 +622,11 @@ internal fun ComicReadingOrderView(
                                     // Scrollable cover track
                                     val extraBottomPad = if (trackLayout.seriesRows.size == 1) 24.dp else 0.dp
                                     val totalH = headerBandH + rowH * trackLayout.seriesRows.size + extraBottomPad
+                                    var trackViewportWidthPx by remember { mutableIntStateOf(0) }
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .onSizeChanged { trackViewportWidthPx = it.width }
                                             .horizontalScroll(trackScrollState),
                                     ) {
                                         Box(
@@ -677,44 +691,20 @@ internal fun ComicReadingOrderView(
                                                 }
                                             }
 
-                                            // Placed miniature covers
-                                            for (p in trackLayout.placements) {
-                                                val item = resolvedItems[p.itemIndex]
-                                                val yOffset = headerBandH + rowH * p.seriesRowIndex + 8.dp
-                                                val isFocused = p.itemIndex == clampedFocus
-                                                val isFrontier = p.itemIndex == frontierIdx
-                                                val pivotX = when {
-                                                    p.xDp < 28f -> 0.12f
-                                                    p.xDp + trackLayout.coverWidthDp > trackLayout.totalWidthDp - 28f -> 0.88f
-                                                    else -> 0.5f
-                                                }
-                                                val pivotY = when {
-                                                    trackLayout.seriesRows.size == 1 -> 0.42f
-                                                    p.seriesRowIndex == 0 -> 0.22f
-                                                    p.seriesRowIndex == trackLayout.seriesRows.lastIndex -> 0.88f
-                                                    else -> 0.5f
-                                                }
-                                                OverviewCoverTile(
-                                                    item = item,
-                                                    width = trackLayout.coverWidthDp.dp,
-                                                    height = trackLayout.coverHeightDp.dp,
-                                                    isFocused = isFocused,
-                                                    isFrontier = isFrontier,
-                                                    transformOrigin = TransformOrigin(pivotX, pivotY),
-                                                    loadCover = loadCover,
-                                                    onHoverChange = { inside ->
-                                                        hoveredIdx = if (inside) p.itemIndex else if (hoveredIdx == p.itemIndex) null else hoveredIdx
-                                                    },
-                                                    onClick = {
-                                                        if (clampedFocus == p.itemIndex) {
-                                                            detailModalIdx = p.itemIndex
-                                                        } else {
-                                                            jumpToIndex(p.itemIndex)
-                                                        }
-                                                    },
-                                                    modifier = Modifier.offset(x = p.xDp.dp, y = yOffset),
-                                                )
-                                            }
+                                            // Viewport-virtualized miniature covers with 220.dp overscan
+                                            OverviewCoverTrackLayer(
+                                                trackLayout = trackLayout,
+                                                resolvedItems = resolvedItems,
+                                                headerBandH = headerBandH,
+                                                rowH = rowH,
+                                                clampedFocus = clampedFocus,
+                                                frontierIdx = frontierIdx,
+                                                trackScrollState = trackScrollState,
+                                                viewportWidthPx = trackViewportWidthPx,
+                                                loadCover = loadCover,
+                                                onTileHover = onOverviewTileHover,
+                                                onTileClick = onOverviewTileClick,
+                                            )
                                         }
                                     }
                                 }
@@ -738,8 +728,8 @@ internal fun ComicReadingOrderView(
                                     focusedIdx = clampedFocus,
                                     showSeriesLabels = isMulti,
                                     labelWidth = if (isCompact) 110.dp else 172.dp,
-                                    onHoverChange = { hoveredIdx = it },
-                                    onSelectIndex = { jumpToIndex(it) },
+                                    onHoverChange = onMatrixHoverChange,
+                                    onSelectIndex = jumpToIndex,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(14.dp),
@@ -1098,6 +1088,158 @@ private fun SeriesBannerCell(
 }
 
 @Composable
+private fun OverviewReadoutLabel(
+    resolvedItems: List<ResolvedReadingOrderItem>,
+    hoveredIdxState: State<Int?>,
+    focusedIdx: Int,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Notee.colors
+    val readoutItem = hoveredIdxState.value?.let { resolvedItems.getOrNull(it) }
+        ?: resolvedItems.getOrNull(focusedIdx)
+    if (readoutItem != null) {
+        val readoutParts = buildList {
+            add("#${readoutItem.position}")
+            val st = buildString {
+                append(readoutItem.displaySeries)
+                val issueLabel = formatReadingOrderIssueLabel(readoutItem.displayIssue)
+                if (issueLabel.isNotBlank()) append(" $issueLabel")
+            }
+            add(st)
+            add(readoutItem.displayTitle)
+            if (readoutItem.entry.releaseDateIso.isNotBlank()) {
+                add(formatReadingOrderDateShort(readoutItem.entry.releaseDateIso))
+            }
+        }
+        Text(
+            text = readoutParts.joinToString(" · "),
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
+            modifier = modifier,
+        )
+    } else {
+        Spacer(modifier)
+    }
+}
+
+private fun findVisiblePlacementRange(
+    placements: List<ReadingOrderTrackPlacement>,
+    coverWidthDp: Float,
+    scrollDp: Float,
+    viewportDp: Float,
+    overscanDp: Float = OVERVIEW_TRACK_OVERSCAN_DP,
+): IntRange {
+    if (placements.isEmpty()) return IntRange.EMPTY
+    val minX = scrollDp - overscanDp - coverWidthDp
+    val maxX = scrollDp + viewportDp + overscanDp
+
+    var lo = 0
+    var hi = placements.lastIndex
+    var startIdx = placements.size
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        if (placements[mid].xDp >= minX) {
+            startIdx = mid
+            hi = mid - 1
+        } else {
+            lo = mid + 1
+        }
+    }
+    if (startIdx >= placements.size) return IntRange.EMPTY
+
+    lo = startIdx
+    hi = placements.lastIndex
+    var endIdx = startIdx - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        if (placements[mid].xDp <= maxX) {
+            endIdx = mid
+            lo = mid + 1
+        } else {
+            hi = mid - 1
+        }
+    }
+    return if (endIdx < startIdx) IntRange.EMPTY else startIdx..endIdx
+}
+
+@Composable
+private fun OverviewCoverTrackLayer(
+    trackLayout: ReadingOrderTrackLayout,
+    resolvedItems: List<ResolvedReadingOrderItem>,
+    headerBandH: Dp,
+    rowH: Dp,
+    clampedFocus: Int,
+    frontierIdx: Int,
+    trackScrollState: ScrollState,
+    viewportWidthPx: Int,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    onTileHover: (itemIndex: Int, inside: Boolean) -> Unit,
+    onTileClick: (itemIndex: Int) -> Unit,
+) {
+    val density = LocalDensity.current
+    val visibleRange by remember(trackLayout, viewportWidthPx, density) {
+        derivedStateOf {
+            val viewportDp = if (viewportWidthPx > 0) {
+                viewportWidthPx / density.density
+            } else {
+                1200f
+            }
+            val scrollDp = trackScrollState.value / density.density
+            findVisiblePlacementRange(
+                placements = trackLayout.placements,
+                coverWidthDp = trackLayout.coverWidthDp,
+                scrollDp = scrollDp,
+                viewportDp = viewportDp,
+            )
+        }
+    }
+    for (idx in visibleRange) {
+        val p = trackLayout.placements[idx]
+        key(p.itemIndex) {
+            val item = resolvedItems[p.itemIndex]
+            val yOffset = headerBandH + rowH * p.seriesRowIndex + 8.dp
+            val isFocused = p.itemIndex == clampedFocus
+            val isFrontier = p.itemIndex == frontierIdx
+            val pivotX = when {
+                p.xDp < 28f -> 0.12f
+                p.xDp + trackLayout.coverWidthDp > trackLayout.totalWidthDp - 28f -> 0.88f
+                else -> 0.5f
+            }
+            val pivotY = when {
+                trackLayout.seriesRows.size == 1 -> 0.42f
+                p.seriesRowIndex == 0 -> 0.22f
+                p.seriesRowIndex == trackLayout.seriesRows.lastIndex -> 0.88f
+                else -> 0.5f
+            }
+            val onHoverTile = remember(p.itemIndex, onTileHover) {
+                { inside: Boolean -> onTileHover(p.itemIndex, inside) }
+            }
+            val onClickTile = remember(p.itemIndex, onTileClick) {
+                { onTileClick(p.itemIndex) }
+            }
+            OverviewCoverTile(
+                item = item,
+                width = trackLayout.coverWidthDp.dp,
+                height = trackLayout.coverHeightDp.dp,
+                isFocused = isFocused,
+                isFrontier = isFrontier,
+                transformOrigin = TransformOrigin(pivotX, pivotY),
+                loadCover = loadCover,
+                onHoverChange = onHoverTile,
+                onClick = onClickTile,
+                modifier = Modifier.offset(x = p.xDp.dp, y = yOffset),
+            )
+        }
+    }
+}
+
+@Composable
 private fun OverviewCoverTile(
     item: ResolvedReadingOrderItem,
     width: Dp,
@@ -1118,13 +1260,15 @@ private fun OverviewCoverTile(
 
     val hasArtwork = item.libraryItem != null
     val maxHoverScale = if (hasArtwork) 2.25f else 1.15f
-    val hoverScale by animateFloatAsState(
+    val hoverScaleState = animateFloatAsState(
         targetValue = if (isHovered) maxHoverScale else 1f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f),
         label = "overviewCoverHoverScale",
     )
-    val hoverProgress = ((hoverScale - 1f) / (maxHoverScale - 1f).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
-    val readOverlayAlpha by animateFloatAsState(
+    val isElevated by remember(hoverScaleState) {
+        derivedStateOf { hoverScaleState.value > 1.02f }
+    }
+    val readOverlayAlphaState = animateFloatAsState(
         targetValue = if (item.isRead && !isHovered) 1f else 0f,
         animationSpec = tween(150),
         label = "tileReadOverlay",
@@ -1143,7 +1287,7 @@ private fun OverviewCoverTile(
             .zIndex(
                 when {
                     isHovered -> 20f
-                    hoverScale > 1.02f -> 10f
+                    isElevated -> 10f
                     isFrontier || isFocused -> 2f
                     else -> 0f
                 },
@@ -1157,10 +1301,12 @@ private fun OverviewCoverTile(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = hoverScale
-                    scaleY = hoverScale
+                    val hs = hoverScaleState.value
+                    val hp = ((hs - 1f) / (maxHoverScale - 1f).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+                    scaleX = hs
+                    scaleY = hs
                     this.transformOrigin = transformOrigin
-                    shadowElevation = with(density) { ((if (hasArtwork) 14.dp else 6.dp) * hoverProgress).toPx() }
+                    shadowElevation = with(density) { ((if (hasArtwork) 14.dp else 6.dp) * hp).toPx() }
                     this.shape = shape
                     clip = true
                 }
@@ -1191,7 +1337,7 @@ private fun OverviewCoverTile(
                 }
             }
             ComicReadFiligreeOverlay(
-                alpha = readOverlayAlpha,
+                alphaProvider = { readOverlayAlphaState.value },
                 ringSize = 22.dp,
                 strokeWidth = 1.3.dp,
             )
@@ -1216,153 +1362,211 @@ private fun OverviewCoverTile(
     }
 }
 
+private class ScrubberMarkerSegment(
+    val tx: Float,
+    val itemW: Float,
+    val centerX: Float,
+    val isRead: Boolean,
+)
+
 @Composable
 private fun ReadingOrderScrubberBar(
     trackLayout: ReadingOrderTrackLayout,
     resolvedItems: List<ResolvedReadingOrderItem>,
     frontierIdx: Int,
-    scrollState: androidx.compose.foundation.ScrollState,
+    scrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    var isDragging by remember { mutableStateOf(false) }
+    val isHoveredState = interactionSource.collectIsHoveredAsState()
+    val isDraggingState = remember { mutableStateOf(false) }
     var barWidthPx by remember { mutableIntStateOf(1) }
 
-    val activeBoost by animateFloatAsState(
-        targetValue = if (isHovered || isDragging) 1f else 0f,
-        animationSpec = tween(140),
-        label = "scrubberActive",
-    )
+    val activeBoostAnim = remember { Animatable(0f) }
+    LaunchedEffect(interactionSource) {
+        snapshotFlow { isHoveredState.value || isDraggingState.value }.collectLatest { active ->
+            activeBoostAnim.animateTo(if (active) 1f else 0f, tween(140))
+        }
+    }
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
-
     val totalTrackPx = with(density) { trackLayout.totalWidthDp.dp.toPx() }.coerceAtLeast(1f)
-    val maxScrollPx = scrollState.maxValue.toFloat()
-    val viewportFraction = if (maxScrollPx <= 0f) 1f else (totalTrackPx - maxScrollPx).coerceAtLeast(1f) / totalTrackPx
-    val thumbStartFraction = if (maxScrollPx <= 0f) 0f else (scrollState.value / totalTrackPx).coerceIn(0f, 1f - viewportFraction)
 
     val jumpToFraction: (Float) -> Unit = { frac ->
+        val maxScrollPx = scrollState.maxValue.toFloat()
         val desiredCenter = frac.coerceIn(0f, 1f) * totalTrackPx
         val viewportPx = totalTrackPx - maxScrollPx
         val targetScroll = (desiredCenter - viewportPx / 2f).coerceIn(0f, maxScrollPx).toInt()
         scope.launch { scrollState.scrollTo(targetScroll) }
     }
 
-    Canvas(
+    Spacer(
         modifier = modifier
             .height(26.dp)
             .hoverable(interactionSource)
             .onSizeChanged { barWidthPx = it.width.coerceAtLeast(1) }
             .pointerHoverIcon(PointerIcon.Hand)
-            .pointerInput(totalTrackPx, maxScrollPx) {
+            .pointerInput(totalTrackPx) {
                 detectTapGestures { offset ->
                     jumpToFraction(offset.x / barWidthPx.toFloat())
                 }
             }
-            .pointerInput(totalTrackPx, maxScrollPx) {
+            .pointerInput(totalTrackPx) {
                 detectHorizontalDragGestures(
-                    onDragStart = { isDragging = true },
-                    onDragEnd = { isDragging = false },
-                    onDragCancel = { isDragging = false },
+                    onDragStart = { isDraggingState.value = true },
+                    onDragEnd = { isDraggingState.value = false },
+                    onDragCancel = { isDraggingState.value = false },
                 ) { change, _ ->
                     change.consume()
                     jumpToFraction(change.position.x / barWidthPx.toFloat())
                 }
-            },
-    ) {
-        val w = size.width
-        val h = size.height
-        val safeTotal = trackLayout.totalWidthDp.coerceAtLeast(1f)
+            }
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val safeTotal = trackLayout.totalWidthDp.coerceAtLeast(1f)
+                val lensH = 18.dp.toPx()
+                val lensY = (h - lensH) / 2f
+                val lensCorner = CornerRadius(lensH / 2f, lensH / 2f)
+                val lensStroke = Stroke(width = 1.25.dp.toPx())
 
-        val thumbW = (viewportFraction * w).coerceIn(32f, w)
-        val thumbX = (thumbStartFraction * w).coerceIn(0f, (w - thumbW).coerceAtLeast(0f))
-        val lensH = 18.dp.toPx()
-        val lensY = (h - lensH) / 2f
-        val lensCorner = CornerRadius(lensH / 2f, lensH / 2f)
-
-        // Subtle translucent backdrop for the monochrome optical loupe
-        drawRoundRect(
-            color = if (colors.isDark) {
-                Color.White.copy(alpha = 0.07f + 0.05f * activeBoost)
-            } else {
-                Color.White.copy(alpha = 0.52f + 0.14f * activeBoost)
-            },
-            topLeft = Offset(thumbX, lensY),
-            size = Size(thumbW, lensH),
-            cornerRadius = lensCorner,
-        )
-
-        // Centered 8dp capsule rail clipped to a single clean band
-        val railH = 8.dp.toPx()
-        val railY = (h - railH) / 2f
-        val railCorner = CornerRadius(railH / 2f, railH / 2f)
-        val railPath = Path().apply {
-            addRoundRect(RoundRect(left = 0f, top = railY, right = w, bottom = railY + railH, cornerRadius = railCorner))
-        }
-        clipPath(railPath) {
-            drawRect(
-                color = colors.text.copy(alpha = if (colors.isDark) 0.09f else 0.07f),
-                topLeft = Offset(0f, railY),
-                size = Size(w, railH),
-            )
-            val gapPx = 1.dp.toPx()
-            for (p in trackLayout.placements) {
-                if (p.itemIndex == frontierIdx) continue
-                val resolved = resolvedItems[p.itemIndex]
-                val isOwned = resolved.libraryItem != null
-                if (!isOwned && !resolved.isRead) continue
-                val tx = (p.xDp / safeTotal) * w
+                val railH = 8.dp.toPx()
+                val railY = (h - railH) / 2f
+                val railCorner = CornerRadius(railH / 2f, railH / 2f)
+                val railPath = Path().apply {
+                    addRoundRect(RoundRect(left = 0f, top = railY, right = w, bottom = railY + railH, cornerRadius = railCorner))
+                }
+                val railBgColor = colors.text.copy(alpha = if (colors.isDark) 0.09f else 0.07f)
+                val gapPx = 1.dp.toPx()
                 val rawItemW = ((trackLayout.coverWidthDp / safeTotal) * w).coerceAtLeast(2f)
                 val itemW = (rawItemW - gapPx).coerceAtLeast(1.5f)
-                val center = tx + itemW / 2f
-                val inLens = center in thumbX..(thumbX + thumbW)
-                val segColor = when {
-                    resolved.isRead -> readGreen.copy(alpha = if (inLens) 0.58f else 0.30f)
-                    else -> colors.textMuted.copy(alpha = if (inLens) 0.18f else 0.10f)
+                val segments = ArrayList<ScrubberMarkerSegment>(trackLayout.placements.size)
+                for (p in trackLayout.placements) {
+                    if (p.itemIndex == frontierIdx) continue
+                    val resolved = resolvedItems[p.itemIndex]
+                    val isOwned = resolved.libraryItem != null
+                    if (!isOwned && !resolved.isRead) continue
+                    val tx = (p.xDp / safeTotal) * w
+                    segments += ScrubberMarkerSegment(
+                        tx = tx,
+                        itemW = itemW,
+                        centerX = tx + itemW / 2f,
+                        isRead = resolved.isRead,
+                    )
                 }
-                drawRect(
-                    color = segColor,
-                    topLeft = Offset(tx, railY),
-                    size = Size(itemW, railH),
-                )
-            }
-        }
 
-        // Crisp monochrome optical loupe border (zero internal grip bars)
-        drawRoundRect(
-            color = colors.text.copy(alpha = 0.24f + 0.26f * activeBoost),
-            topLeft = Offset(thumbX, lensY),
-            size = Size(thumbW, lensH),
-            cornerRadius = lensCorner,
-            style = Stroke(width = 1.25.dp.toPx()),
-        )
+                val readInLensColor = readGreen.copy(alpha = 0.58f)
+                val readOutLensColor = readGreen.copy(alpha = 0.30f)
+                val ownedInLensColor = colors.textMuted.copy(alpha = 0.18f)
+                val ownedOutLensColor = colors.textMuted.copy(alpha = 0.10f)
 
-        // Single focal coral frontier pin with subtle cardBg halo
-        val frontierPlacement = trackLayout.placements.getOrNull(frontierIdx)
-        if (frontierPlacement != null) {
-            val fw = 3.dp.toPx()
-            val fh = 16.dp.toPx()
-            val fx = (((frontierPlacement.xDp + trackLayout.coverWidthDp * 0.5f) / safeTotal) * w - fw / 2f)
-                .coerceIn(1.dp.toPx(), (w - fw - 1.dp.toPx()).coerceAtLeast(1.dp.toPx()))
-            val fy = (h - fh) / 2f
-            val halo = 1.dp.toPx()
-            drawRoundRect(
-                color = colors.cardBg,
-                topLeft = Offset(fx - halo, fy - halo),
-                size = Size(fw + halo * 2f, fh + halo * 2f),
-                cornerRadius = CornerRadius((fw + halo * 2f) / 2f, (fw + halo * 2f) / 2f),
-            )
-            drawRoundRect(
-                color = colors.accent,
-                topLeft = Offset(fx, fy),
-                size = Size(fw, fh),
-                cornerRadius = CornerRadius(fw / 2f, fw / 2f),
-            )
+                val frontierPlacement = trackLayout.placements.getOrNull(frontierIdx)
+                val fw = 3.dp.toPx()
+                val fh = 16.dp.toPx()
+                val halo = 1.dp.toPx()
+                val minFx = 1.dp.toPx()
+                val fx = if (frontierPlacement != null) {
+                    (((frontierPlacement.xDp + trackLayout.coverWidthDp * 0.5f) / safeTotal) * w - fw / 2f)
+                        .coerceIn(minFx, (w - fw - minFx).coerceAtLeast(minFx))
+                } else {
+                    0f
+                }
+                val fy = (h - fh) / 2f
+                val haloCorner = CornerRadius((fw + halo * 2f) / 2f, (fw + halo * 2f) / 2f)
+                val pinCorner = CornerRadius(fw / 2f, fw / 2f)
+
+                onDrawBehind {
+                    val maxScrollPx = scrollState.maxValue.toFloat()
+                    val scrollVal = scrollState.value.toFloat()
+                    val activeBoost = activeBoostAnim.value
+                    val viewportFraction = if (maxScrollPx <= 0f) 1f else (totalTrackPx - maxScrollPx).coerceAtLeast(1f) / totalTrackPx
+                    val thumbStartFraction = if (maxScrollPx <= 0f) 0f else (scrollVal / totalTrackPx).coerceIn(0f, 1f - viewportFraction)
+                    val thumbW = (viewportFraction * w).coerceIn(32f, w)
+                    val thumbX = (thumbStartFraction * w).coerceIn(0f, (w - thumbW).coerceAtLeast(0f))
+                    val thumbEnd = thumbX + thumbW
+
+                    // Subtle translucent backdrop for the monochrome optical loupe
+                    drawRoundRect(
+                        color = if (colors.isDark) {
+                            Color.White.copy(alpha = 0.07f + 0.05f * activeBoost)
+                        } else {
+                            Color.White.copy(alpha = 0.52f + 0.14f * activeBoost)
+                        },
+                        topLeft = Offset(thumbX, lensY),
+                        size = Size(thumbW, lensH),
+                        cornerRadius = lensCorner,
+                    )
+
+                    // Centered 8dp capsule rail clipped to a single clean band
+                    clipPath(railPath) {
+                        drawRect(
+                            color = railBgColor,
+                            topLeft = Offset(0f, railY),
+                            size = Size(w, railH),
+                        )
+                        for (seg in segments) {
+                            val inLens = seg.centerX in thumbX..thumbEnd
+                            val segColor = when {
+                                seg.isRead -> if (inLens) readInLensColor else readOutLensColor
+                                else -> if (inLens) ownedInLensColor else ownedOutLensColor
+                            }
+                            drawRect(
+                                color = segColor,
+                                topLeft = Offset(seg.tx, railY),
+                                size = Size(seg.itemW, railH),
+                            )
+                        }
+                    }
+
+                    // Crisp monochrome optical loupe border (zero internal grip bars)
+                    drawRoundRect(
+                        color = colors.text.copy(alpha = 0.24f + 0.26f * activeBoost),
+                        topLeft = Offset(thumbX, lensY),
+                        size = Size(thumbW, lensH),
+                        cornerRadius = lensCorner,
+                        style = lensStroke,
+                    )
+
+                    // Single focal coral frontier pin with subtle cardBg halo
+                    if (frontierPlacement != null) {
+                        drawRoundRect(
+                            color = colors.cardBg,
+                            topLeft = Offset(fx - halo, fy - halo),
+                            size = Size(fw + halo * 2f, fh + halo * 2f),
+                            cornerRadius = haloCorner,
+                        )
+                        drawRoundRect(
+                            color = colors.accent,
+                            topLeft = Offset(fx, fy),
+                            size = Size(fw, fh),
+                            cornerRadius = pinCorner,
+                        )
+                    }
+                }
+            },
+    )
+}
+
+private fun hitTestMatrixRowPlacement(
+    xPx: Float,
+    widthPx: Float,
+    rowPlacements: List<ReadingOrderTrackPlacement>,
+    coverWidthDp: Float,
+    safeTotalDp: Float,
+    minCellWidthPx: Float,
+): Int? {
+    if (widthPx <= 0f || rowPlacements.isEmpty()) return null
+    for (i in rowPlacements.lastIndex downTo 0) {
+        val p = rowPlacements[i]
+        val bx = widthPx * (p.xDp / safeTotalDp)
+        val bw = (widthPx * (coverWidthDp / safeTotalDp)).coerceAtLeast(minCellWidthPx)
+        if (xPx >= bx && xPx <= bx + bw) {
+            return p.itemIndex
         }
     }
+    return null
 }
 
 @Composable
@@ -1379,14 +1583,24 @@ private fun CondensedOverviewMatrix(
 ) {
     val colors = Notee.colors
     val safeTotal = trackLayout.totalWidthDp.coerceAtLeast(1f)
+    val rowBuckets = remember(trackLayout) {
+        val byRow = Array(trackLayout.seriesRows.size) { ArrayList<ReadingOrderTrackPlacement>() }
+        for (p in trackLayout.placements) {
+            if (p.seriesRowIndex in byRow.indices) {
+                byRow[p.seriesRowIndex].add(p)
+            }
+        }
+        byRow
+    }
+    val frontierPlacement = trackLayout.placements.getOrNull(frontierIdx)
+    val rowShape = RoundedCornerShape(4.dp)
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for ((rowIdx, row) in trackLayout.seriesRows.withIndex()) {
-            val rowPlacements = remember(trackLayout, rowIdx) {
-                trackLayout.placements.filter { it.seriesRowIndex == rowIdx }
-            }
+            val rowPlacements = rowBuckets.getOrNull(rowIdx).orEmpty()
             Row(
                 modifier = Modifier.fillMaxWidth().height(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1402,68 +1616,130 @@ private fun CondensedOverviewMatrix(
                         modifier = Modifier.width(labelWidth),
                     )
                 }
-                BoxWithConstraints(
+                Spacer(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(colors.insetBg),
-                ) {
-                    val trackW = maxWidth
-                    val frontierX = trackLayout.placements.getOrNull(frontierIdx)?.let {
-                        trackW * ((it.xDp + trackLayout.coverWidthDp / 2f) / safeTotal)
-                    }
-                    if (frontierX != null) {
-                        Box(
-                            modifier = Modifier
-                                .offset(x = frontierX - 1.dp)
-                                .width(2.dp)
-                                .fillMaxHeight()
-                                .background(colors.accent),
-                        )
-                    }
-                    for (p in rowPlacements) {
-                        val item = resolvedItems[p.itemIndex]
-                        val isFrontier = p.itemIndex == frontierIdx
-                        val isFocused = p.itemIndex == focusedIdx
-                        val bx = trackW * (p.xDp / safeTotal)
-                        val bw = (trackW * (trackLayout.coverWidthDp / safeTotal)).coerceAtLeast(4.dp)
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val hovered by interactionSource.collectIsHoveredAsState()
-                        LaunchedEffect(hovered) {
-                            onHoverChange(if (hovered) p.itemIndex else null)
+                        .clip(rowShape)
+                        .background(colors.insetBg)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .pointerInput(rowPlacements, safeTotal, trackLayout.coverWidthDp) {
+                            val minCellPx = 4.dp.toPx()
+                            var activeHover: Int? = null
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    when (event.type) {
+                                        PointerEventType.Move, PointerEventType.Enter -> {
+                                            val x = event.changes.firstOrNull()?.position?.x
+                                            val hit = if (x != null) {
+                                                hitTestMatrixRowPlacement(
+                                                    xPx = x,
+                                                    widthPx = size.width.toFloat(),
+                                                    rowPlacements = rowPlacements,
+                                                    coverWidthDp = trackLayout.coverWidthDp,
+                                                    safeTotalDp = safeTotal,
+                                                    minCellWidthPx = minCellPx,
+                                                )
+                                            } else null
+                                            if (hit != activeHover) {
+                                                activeHover = hit
+                                                onHoverChange(hit)
+                                            }
+                                        }
+                                        PointerEventType.Exit -> {
+                                            if (activeHover != null) {
+                                                activeHover = null
+                                                onHoverChange(null)
+                                            }
+                                        }
+                                        else -> Unit
+                                    }
+                                }
+                            }
                         }
-                        Box(
-                            modifier = Modifier
-                                .offset(x = bx, y = if (isFrontier || isFocused) 2.dp else 4.dp)
-                                .width(bw)
-                                .height(if (isFrontier || isFocused) 16.dp else 12.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    when {
+                        .pointerInput(rowPlacements, safeTotal, trackLayout.coverWidthDp) {
+                            val minCellPx = 4.dp.toPx()
+                            detectTapGestures { offset ->
+                                val hit = hitTestMatrixRowPlacement(
+                                    xPx = offset.x,
+                                    widthPx = size.width.toFloat(),
+                                    rowPlacements = rowPlacements,
+                                    coverWidthDp = trackLayout.coverWidthDp,
+                                    safeTotalDp = safeTotal,
+                                    minCellWidthPx = minCellPx,
+                                )
+                                if (hit != null) {
+                                    onSelectIndex(hit)
+                                }
+                            }
+                        }
+                        .drawWithCache {
+                            val trackW = size.width
+                            val trackH = size.height
+                            val borderStroke = Stroke(width = 1.dp.toPx())
+                            val cellCorner = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                            val minCellW = 4.dp.toPx()
+                            val yActive = 2.dp.toPx()
+                            val hActive = 16.dp.toPx()
+                            val yNormal = 4.dp.toPx()
+                            val hNormal = 12.dp.toPx()
+                            val frontierW = 2.dp.toPx()
+                            val frontierHalfW = 1.dp.toPx()
+                            val frontierX = frontierPlacement?.let {
+                                trackW * ((it.xDp + trackLayout.coverWidthDp / 2f) / safeTotal)
+                            }
+                            val readFill = colors.text.copy(alpha = 0.42f)
+                            val ownedFill = colors.text.copy(alpha = 0.14f)
+                            val missingBorder = colors.textMuted.copy(alpha = 0.5f)
+                            onDrawBehind {
+                                if (frontierX != null) {
+                                    drawRect(
+                                        color = colors.accent,
+                                        topLeft = Offset(frontierX - frontierHalfW, 0f),
+                                        size = Size(frontierW, trackH),
+                                    )
+                                }
+                                for (p in rowPlacements) {
+                                    val item = resolvedItems[p.itemIndex]
+                                    val isFrontier = p.itemIndex == frontierIdx
+                                    val isFocused = p.itemIndex == focusedIdx
+                                    val bx = trackW * (p.xDp / safeTotal)
+                                    val bw = (trackW * (trackLayout.coverWidthDp / safeTotal)).coerceAtLeast(minCellW)
+                                    val by = if (isFrontier || isFocused) yActive else yNormal
+                                    val bh = if (isFrontier || isFocused) hActive else hNormal
+                                    val fill = when {
                                         isFrontier -> colors.accent
-                                        item.isRead -> colors.text.copy(alpha = 0.42f)
-                                        item.isOwned -> colors.text.copy(alpha = 0.14f)
+                                        item.isRead -> readFill
+                                        item.isOwned -> ownedFill
                                         else -> Color.Transparent
-                                    },
-                                )
-                                .border(
-                                    1.dp,
-                                    when {
+                                    }
+                                    if (fill != Color.Transparent) {
+                                        drawRoundRect(
+                                            color = fill,
+                                            topLeft = Offset(bx, by),
+                                            size = Size(bw, bh),
+                                            cornerRadius = cellCorner,
+                                        )
+                                    }
+                                    val strokeColor = when {
                                         isFocused || isFrontier -> colors.accent
-                                        item.isMissing -> colors.textMuted.copy(alpha = 0.5f)
+                                        item.isMissing -> missingBorder
                                         else -> Color.Transparent
-                                    },
-                                    RoundedCornerShape(2.dp),
-                                )
-                                .hoverable(interactionSource)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) {
-                                    onSelectIndex(p.itemIndex)
-                                },
-                        )
-                    }
-                }
+                                    }
+                                    if (strokeColor != Color.Transparent) {
+                                        drawRoundRect(
+                                            color = strokeColor,
+                                            topLeft = Offset(bx, by),
+                                            size = Size(bw, bh),
+                                            cornerRadius = cellCorner,
+                                            style = borderStroke,
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                )
             }
         }
     }
@@ -1482,7 +1758,7 @@ private fun ReadingStripCard(
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val readOverlayAlpha by animateFloatAsState(
+    val readOverlayAlphaState = animateFloatAsState(
         targetValue = if (item.isRead && !isHovered) 1f else 0f,
         animationSpec = tween(160),
         label = "stripReadOverlay",
@@ -1547,7 +1823,7 @@ private fun ReadingStripCard(
                 }
             }
             ComicReadFiligreeOverlay(
-                alpha = readOverlayAlpha,
+                alphaProvider = { readOverlayAlphaState.value },
                 ringSize = 44.dp,
                 strokeWidth = 1.6.dp,
             )

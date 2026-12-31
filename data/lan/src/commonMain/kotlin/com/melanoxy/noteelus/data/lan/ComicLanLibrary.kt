@@ -246,6 +246,7 @@ interface ComicLanClient {
     suspend fun fetchSemanticVectors(endpoint: ComicLanEndpoint, ifNoneMatch: String? = null): ComicLanSemanticResult =
         ComicLanSemanticResult.Unreachable
     suspend fun embedSemanticQuery(endpoint: ComicLanEndpoint, query: String): Pair<String, ByteArray>? = null
+    fun close() {}
 }
 
 object UnavailableComicLanHost : ComicLanHost {

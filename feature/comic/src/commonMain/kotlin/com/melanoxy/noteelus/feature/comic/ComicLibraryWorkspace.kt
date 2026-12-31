@@ -86,6 +86,7 @@ internal data class LibraryWorkspaceSnapshot(
  * the Library view renders immediately on Frame 1 with zero spinner or layout jump.
  */
 internal class ComicLibrarySessionCache {
+    val coverMemoryCache: ComicCoverMemoryCache = ComicCoverMemoryCache()
     var hasLoadedLibraryFiles: Boolean = false
     var libraryFiles: List<GalleryFile> = emptyList()
     var comicPosterPaths: Map<String, String?> = emptyMap()
@@ -104,14 +105,52 @@ internal class ComicLibrarySessionCache {
     var derivedFilter: ComicLibraryFilter? = null
     var derivedQuery: String? = null
     var derivedSortOrder: ComicLibrarySort? = null
+    var derivedViewMode: ComicLibraryViewMode? = null
     var derivedFolderPath: List<String>? = null
     var derivedStandaloneLabel: String? = null
     var derivedDismissedContinue: Map<String, Long>? = null
     var derivedIgnoredContinue: Set<String>? = null
     var derivedSemanticHits: Map<String, ComicSemanticHit>? = null
+    var derivedReadingOrders: List<ComicReadingOrderDto>? = null
     var derivedState: DerivedLibraryState? = null
     var selectedContinueEntry: ContinueCarouselSelection? = null
     var lastAutoSemanticSignature: String? = null
+}
+
+/**
+ * Patches only the [ComicLibraryItem.coverPosterPath] of external items whose cover path changed,
+ * preserving the object references (and `lazy` caches) of all untouched [ComicLibraryItem]s.
+ */
+internal fun patchSnapshotCoverPaths(
+    prevSnapshot: LibraryWorkspaceSnapshot,
+    externalCoverPaths: Map<String, String>,
+): LibraryWorkspaceSnapshot {
+    val prevItems = prevSnapshot.items
+    var patchedList: ArrayList<ComicLibraryItem>? = null
+    for (i in prevItems.indices) {
+        val item = prevItems[i]
+        if (item.isExternal) {
+            val nextPath = externalCoverPaths[item.storedName]
+            if (nextPath != item.coverPosterPath) {
+                if (patchedList == null) {
+                    patchedList = ArrayList<ComicLibraryItem>(prevItems.size).apply {
+                        for (j in 0 until i) add(prevItems[j])
+                    }
+                }
+                patchedList.add(item.copy(coverPosterPath = nextPath))
+                continue
+            }
+        }
+        patchedList?.add(item)
+    }
+    return if (patchedList == null) {
+        prevSnapshot
+    } else {
+        LibraryWorkspaceSnapshot(
+            items = patchedList,
+            externalEntryByUniqueKey = prevSnapshot.externalEntryByUniqueKey,
+        )
+    }
 }
 
 internal fun buildLibraryWorkspaceSnapshot(
@@ -532,17 +571,22 @@ fun ComicLibraryWorkspace(
                 delay(INDEXING_SNAPSHOT_COALESCE_MS)
             }
             val posterSnapshot = comicPosterPaths.toMap()
+            val baseSnapshot = cache?.snapshot ?: asyncSnapshot
             val nextSnapshot = withContext(Dispatchers.Default) {
-                buildLibraryWorkspaceSnapshot(
-                    libraryFiles = libraryFiles,
-                    externalEntries = externalEntries,
-                    externalSourceById = externalSourceById,
-                    externalCoverPaths = externalCoverPaths,
-                    comicStates = comicStates,
-                    comicPosterPaths = posterSnapshot,
-                    standaloneOriginLabel = standaloneOriginLabel,
-                    lanAvailableKeys = lanAvailableKeys,
-                )
+                if (onlyCoversChanged) {
+                    patchSnapshotCoverPaths(baseSnapshot, externalCoverPaths)
+                } else {
+                    buildLibraryWorkspaceSnapshot(
+                        libraryFiles = libraryFiles,
+                        externalEntries = externalEntries,
+                        externalSourceById = externalSourceById,
+                        externalCoverPaths = externalCoverPaths,
+                        comicStates = comicStates,
+                        comicPosterPaths = posterSnapshot,
+                        standaloneOriginLabel = standaloneOriginLabel,
+                        lanAvailableKeys = lanAvailableKeys,
+                    )
+                }
             }
             asyncSnapshot = nextSnapshot
             if (cache != null) {
@@ -821,20 +865,27 @@ fun ComicLibraryWorkspace(
         }
     }
 
-    val libraryContentSignature = remember(
+    val effectiveExternalCoverCount = if (semanticSettings.isVisionReady) externalCoverPaths.size else 0
+    var libraryContentSignature by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(
+        workspaceIsLoading,
         externalEntries,
         libraryFiles,
-        externalCoverPaths.size,
+        effectiveExternalCoverCount,
         comicStates,
         semanticIncludeInteriorPages,
     ) {
-        computeComicLibraryContentSignature(
-            externalEntries = externalEntries,
-            libraryFiles = libraryFiles,
-            externalCoverCount = externalCoverPaths.size,
-            comicStates = comicStates,
-            includeInteriorPages = semanticIncludeInteriorPages,
-        )
+        if (workspaceIsLoading) return@LaunchedEffect
+        val nextSig = withContext(Dispatchers.Default) {
+            computeComicLibraryContentSignature(
+                externalEntries = externalEntries,
+                libraryFiles = libraryFiles,
+                externalCoverCount = effectiveExternalCoverCount,
+                comicStates = comicStates,
+                includeInteriorPages = semanticIncludeInteriorPages,
+            )
+        }
+        libraryContentSignature = nextSig
     }
 
     val launchComicSemanticIndex: (Boolean) -> Unit = { silentIfUpToDate ->
@@ -1036,10 +1087,11 @@ fun ComicLibraryWorkspace(
         semanticSettings.isVisionReady,
         semanticIncludeInteriorPages,
     ) {
+        val sig = libraryContentSignature ?: return@LaunchedEffect
         if (!autoSemanticIndex || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
         if (!semanticSettings.isDesktopEngineSupported || !semanticSettings.isTextReady) return@LaunchedEffect
         if (comicLibraryItems.isEmpty()) return@LaunchedEffect
-        val autoKey = "$libraryContentSignature|v=${semanticSettings.isVisionReady}|mv=${semanticSettings.installedVersion}"
+        val autoKey = "$sig|v=${semanticSettings.isVisionReady}|mv=${semanticSettings.installedVersion}"
         if (uiCache?.lastAutoSemanticSignature == autoKey) return@LaunchedEffect
         delay(1200L)
         if (comicSemanticProgress.isRunning) return@LaunchedEffect
@@ -1048,6 +1100,7 @@ fun ComicLibraryWorkspace(
     }
 
     LaunchedEffect(autoMetadataEnrich, libraryContentSignature, workspaceIsLoading, indexingProgress == null, externalEntries.size) {
+        if (libraryContentSignature == null) return@LaunchedEffect
         if (!autoMetadataEnrich || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
         if (comicLibraryItems.isEmpty() || metadataBatchProgress?.isRunning == true) return@LaunchedEffect
         val pending = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)

@@ -14,7 +14,7 @@ import com.melanoxy.noteelus.core.platform.ComicExternalSource
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.ComicMangaMode
 import com.melanoxy.noteelus.core.platform.FileStorageManager
-import com.melanoxy.noteelus.core.platform.decodeComicImageBitmap
+import com.melanoxy.noteelus.core.platform.downscaleComicJpeg
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.platform.isValidPortableComicKey
 import com.melanoxy.noteelus.core.platform.parentFolderNameOfRelativePath
@@ -39,6 +39,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -258,6 +259,25 @@ class ComicExternalLibraryStore(
     // Strictly device-local sources/entries (persisted to COMIC_EXTERNAL_*_FILE)
     private var localSources: List<ComicExternalSource> = emptyList()
     private var localEntries: List<ComicExternalIndexEntry> = emptyList()
+    private data class LocalCatalogSnapshot(
+        val sources: List<ComicExternalSource>,
+        val entries: List<ComicExternalIndexEntry>,
+    )
+    private data class CachedLanCatalog(
+        val serverName: String,
+        val serverId: String,
+        val sourcesRef: List<ComicExternalSource>,
+        val entriesRef: List<ComicExternalIndexEntry>,
+        val payload: ComicLanCatalogPayload,
+    )
+    @kotlin.concurrent.Volatile
+    private var localSnapshot = LocalCatalogSnapshot(emptyList(), emptyList())
+    @kotlin.concurrent.Volatile
+    private var accessibleLocalEntryByKey: Map<String, Pair<ComicExternalIndexEntry, ComicExternalSource>> = emptyMap()
+    @kotlin.concurrent.Volatile
+    private var cachedLanCatalog: CachedLanCatalog? = null
+    private var lastNotifiedLocalSources: List<ComicExternalSource>? = null
+    private var lastNotifiedLocalEntries: List<ComicExternalIndexEntry>? = null
     // Cloud-anchored catalog synced via Google Drive (`comics-catalog.json`)
     private var cloudCatalogSources: List<CloudComicSourceCatalogDto> = emptyList()
     // Ephemeral LAN-served catalog from a connected peer host (e.g., Mac with external drive)
@@ -287,6 +307,17 @@ class ComicExternalLibraryStore(
     val hasLanRemoteCatalog: Boolean get() = lanRemoteCatalog != null
 
     internal val uiCache = ComicLibrarySessionCache()
+    internal val coverMemoryCache: ComicCoverMemoryCache get() = uiCache.coverMemoryCache
+
+    private fun updateLocalStateLocked(
+        sources: List<ComicExternalSource> = localSources,
+        entries: List<ComicExternalIndexEntry> = localEntries,
+    ) {
+        localSources = sources
+        localEntries = entries
+        localSnapshot = LocalCatalogSnapshot(sources, entries)
+        cachedLanCatalog = null
+    }
 
     val isSupported: Boolean get() = access.isSupported
 
@@ -308,19 +339,36 @@ class ComicExternalLibraryStore(
         val loadedEntries = readIndexFromDisk().filter { entry -> entry.sourceId in sourceIds }
         val loadedCloud = readCloudCatalogFromDisk()
         val loadedTombstones = readTombstonesFromDisk()
-        localSources = loadedSources
-        localEntries = loadedEntries
+        updateLocalStateLocked(sources = loadedSources, entries = loadedEntries)
         cloudCatalogSources = loadedCloud
         removedTombstones = loadedTombstones
-        publishCombinedStateLocked()
+        publishCombinedStateLocked(notifyLocalChanged = true)
         loadedFromDisk = true
         _isLoaded.value = true
     }
 
-    private suspend fun publishCombinedStateLocked() {
+    private suspend fun publishCombinedStateLocked(notifyLocalChanged: Boolean = true) {
         val (accessibleLocalSources, inaccessibleLocalSources) = localSources.partition { it.isAccessible }
         val localEntriesBySrc = localEntries.groupBy { it.sourceId }
         val accessibleLocalIds = accessibleLocalSources.mapTo(HashSet(accessibleLocalSources.size)) { it.id }
+        val accessibleById = HashMap<String, ComicExternalSource>(accessibleLocalSources.size * 2)
+        for (src in accessibleLocalSources) {
+            if (!src.isCloudSynced && !src.isLanRemote) {
+                accessibleById[src.id] = src
+            }
+        }
+        val nextAccessibleByKey = HashMap<String, Pair<ComicExternalIndexEntry, ComicExternalSource>>(
+            if (accessibleById.isEmpty()) 0 else localEntries.size,
+        )
+        if (accessibleById.isNotEmpty()) {
+            for (e in localEntries) {
+                val src = accessibleById[e.sourceId] ?: continue
+                if (e.key !in nextAccessibleByKey) {
+                    nextAccessibleByKey[e.key] = e to src
+                }
+            }
+        }
+        accessibleLocalEntryByKey = nextAccessibleByKey
         val accessibleLocalFpKeys = HashSet<String>()
 
         val combinedSources = ArrayList<ComicExternalSource>(
@@ -481,79 +529,113 @@ class ComicExternalLibraryStore(
         _sources.value = combinedSources
         _entries.value = combinedEntries
         _coverPaths.value = covers
-        onLocalSourcesChanged?.invoke()
+        val localChanged = notifyLocalChanged &&
+            (lastNotifiedLocalSources !== localSources || lastNotifiedLocalEntries !== localEntries)
+        if (localChanged) {
+            lastNotifiedLocalSources = localSources
+            lastNotifiedLocalEntries = localEntries
+            onLocalSourcesChanged?.invoke()
+        }
     }
 
     suspend fun setLanRemoteCatalog(catalog: ComicLanCatalogPayload?) = mutex.withLock {
         loadCachedLocked()
         lanRemoteCatalog = catalog
-        publishCombinedStateLocked()
+        publishCombinedStateLocked(notifyLocalChanged = false)
     }
 
     fun exportAccessibleLanCatalog(serverName: String, serverId: String): ComicLanCatalogPayload {
-        val accessibleSources = localSources.filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
-        if (accessibleSources.isEmpty()) {
-            return ComicLanCatalogPayload(serverName = serverName, serverId = serverId, etag = "empty")
+        val snap = localSnapshot
+        val cached = cachedLanCatalog
+        if (cached != null &&
+            cached.serverName == serverName &&
+            cached.serverId == serverId &&
+            cached.sourcesRef === snap.sources &&
+            cached.entriesRef === snap.entries
+        ) {
+            return cached.payload
         }
-        val entriesBySrc = localEntries.groupBy { it.sourceId }
-        val sourcesDto = ArrayList<ComicLanSourceDto>(accessibleSources.size)
-        val entriesDto = ArrayList<ComicLanEntryDto>(localEntries.size)
-        var maxUpdated = 0L
-        for (src in accessibleSources) {
-            val sEntries = entriesBySrc[src.id].orEmpty()
-            if (sEntries.isEmpty()) continue
-            val ts = maxOf(src.lastScannedAtMillis, src.addedAtMillis)
-            if (ts > maxUpdated) maxUpdated = ts
-            sourcesDto += ComicLanSourceDto(
-                id = src.id,
-                displayName = src.displayName,
-                itemCount = sEntries.size,
-                updatedAtMillis = ts,
-            )
-            for (e in sEntries) {
-                entriesDto += ComicLanEntryDto(
-                    key = e.key,
-                    sourceId = src.id,
-                    relativePath = e.relativePath,
-                    fileName = e.fileName,
-                    formatName = e.formatName,
-                    sizeBytes = e.sizeBytes,
-                    lastModifiedMillis = e.lastModifiedMillis,
-                    pageCount = e.pageCount,
-                    metadata = e.metadata?.toLanMetadataDto(),
+        val accessibleSources = snap.sources.filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
+        val payload = if (accessibleSources.isEmpty()) {
+            ComicLanCatalogPayload(serverName = serverName, serverId = serverId, etag = "empty")
+        } else {
+            val entriesBySrc = snap.entries.groupBy { it.sourceId }
+            val sourcesDto = ArrayList<ComicLanSourceDto>(accessibleSources.size)
+            val entriesDto = ArrayList<ComicLanEntryDto>(snap.entries.size)
+            var maxUpdated = 0L
+            for (src in accessibleSources) {
+                val sEntries = entriesBySrc[src.id].orEmpty()
+                if (sEntries.isEmpty()) continue
+                val ts = maxOf(src.lastScannedAtMillis, src.addedAtMillis)
+                if (ts > maxUpdated) maxUpdated = ts
+                sourcesDto += ComicLanSourceDto(
+                    id = src.id,
+                    displayName = src.displayName,
+                    itemCount = sEntries.size,
+                    updatedAtMillis = ts,
                 )
+                for (e in sEntries) {
+                    entriesDto += ComicLanEntryDto(
+                        key = e.key,
+                        sourceId = src.id,
+                        relativePath = e.relativePath,
+                        fileName = e.fileName,
+                        formatName = e.formatName,
+                        sizeBytes = e.sizeBytes,
+                        lastModifiedMillis = e.lastModifiedMillis,
+                        pageCount = e.pageCount,
+                        metadata = e.metadata?.toLanMetadataDto(),
+                    )
+                }
             }
-        }
-        entriesDto.sortWith(compareBy<ComicLanEntryDto> { it.sourceId }.thenBy { it.relativePath }.thenBy { it.key })
-        val sig = buildString(entriesDto.size * 24 + 64) {
-            append(serverId).append('|').append(maxUpdated).append('|').append(entriesDto.size)
-            for (e in entriesDto) {
-                append('|').append(e.key).append(':').append(e.relativePath).append(':').append(e.lastModifiedMillis).append(':').append(e.pageCount)
+            entriesDto.sortWith(compareBy<ComicLanEntryDto> { it.sourceId }.thenBy { it.relativePath }.thenBy { it.key })
+            val sig = buildString(entriesDto.size * 24 + 64) {
+                append(serverId).append('|').append(maxUpdated).append('|').append(entriesDto.size)
+                for (e in entriesDto) {
+                    append('|').append(e.key).append(':').append(e.relativePath).append(':').append(e.lastModifiedMillis).append(':').append(e.pageCount)
+                }
             }
+            ComicLanCatalogPayload(
+                serverName = serverName,
+                serverId = serverId,
+                etag = sha256Hex(sig).take(24),
+                updatedAtMillis = maxUpdated,
+                sources = sourcesDto,
+                entries = entriesDto,
+            )
         }
-        return ComicLanCatalogPayload(
+        cachedLanCatalog = CachedLanCatalog(
             serverName = serverName,
             serverId = serverId,
-            etag = sha256Hex(sig).take(24),
-            updatedAtMillis = maxUpdated,
-            sources = sourcesDto,
-            entries = entriesDto,
+            sourcesRef = snap.sources,
+            entriesRef = snap.entries,
+            payload = payload,
         )
+        return payload
     }
 
-    fun findAccessibleLocalEntry(comicKey: String): Pair<ComicExternalIndexEntry, ComicExternalSource>? {
-        val accessibleById = localSources
-            .filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
-            .associateBy { it.id }
-        val entry = localEntries.firstOrNull { it.key == comicKey && it.sourceId in accessibleById }
-            ?: return null
-        val source = accessibleById[entry.sourceId] ?: return null
-        return entry to source
-    }
+    fun findAccessibleLocalEntry(comicKey: String): Pair<ComicExternalIndexEntry, ComicExternalSource>? =
+        accessibleLocalEntryByKey[comicKey]
 
     fun registerCachedCoverPath(comicKey: String, path: String) {
         if (_coverPaths.value[comicKey] == path) return
-        _coverPaths.value = _coverPaths.value + (comicKey to path)
+        _coverPaths.update { cur ->
+            if (cur[comicKey] == path) cur else cur + (comicKey to path)
+        }
+    }
+
+    fun registerCachedCoverPathsBatch(addedPaths: Map<String, String>) {
+        if (addedPaths.isEmpty()) return
+        _coverPaths.update { cur ->
+            var anyChange = false
+            for ((k, v) in addedPaths) {
+                if (cur[k] != v) {
+                    anyChange = true
+                    break
+                }
+            }
+            if (!anyChange) cur else cur + addedPaths
+        }
     }
 
     private fun canonicalCloudSourceIdForLocal(
@@ -652,7 +734,7 @@ class ComicExternalLibraryStore(
         }
         syncedCatalogHash = mergedHash
         localCatalogDirty = false
-        publishCombinedStateLocked()
+        publishCombinedStateLocked(notifyLocalChanged = false)
         _sources.value != prevSources || _entries.value != prevEntries
     }
 
@@ -723,13 +805,12 @@ class ComicExternalLibraryStore(
                     val nextCount = countsBySource[src.id] ?: 0
                     if (nextCount != src.itemCount) src.copy(itemCount = nextCount) else src
                 }
-                localEntries = nextEntries
-                localSources = nextSources
+                updateLocalStateLocked(sources = nextSources, entries = nextEntries)
                 localCatalogDirty = true
                 syncedCatalogHash = null
                 writeSourcesToDisk(nextSources)
                 writeIndexToDisk(nextEntries)
-                publishCombinedStateLocked()
+                publishCombinedStateLocked(notifyLocalChanged = true)
                 deletedCount = deletedIds.size
                 catalogChanged = true
             }
@@ -748,7 +829,7 @@ class ComicExternalLibraryStore(
                 existing
             } else {
                 val nextSources = localSources + picked
-                localSources = nextSources
+                updateLocalStateLocked(sources = nextSources)
                 if (picked.id in removedTombstones) {
                     removedTombstones = removedTombstones - picked.id
                     writeTombstonesToDisk(removedTombstones)
@@ -756,7 +837,7 @@ class ComicExternalLibraryStore(
                 localCatalogDirty = true
                 syncedCatalogHash = null
                 writeSourcesToDisk(nextSources)
-                publishCombinedStateLocked()
+                publishCombinedStateLocked(notifyLocalChanged = true)
                 picked
             }
         }
@@ -786,8 +867,10 @@ class ComicExternalLibraryStore(
                     val removedEntries = localEntries.filter { it.sourceId == sourceId }
                     tombstoneIds += canonicalCloudSourceIdForLocal(removedLocal, removedEntries)
                     runCatching { access.releaseFolder(removedLocal) }
-                    localSources = localSources.filterNot { it.id == sourceId }
-                    localEntries = localEntries.filterNot { it.sourceId == sourceId }
+                    updateLocalStateLocked(
+                        sources = localSources.filterNot { it.id == sourceId },
+                        entries = localEntries.filterNot { it.sourceId == sourceId },
+                    )
                     writeSourcesToDisk(localSources)
                     writeIndexToDisk(localEntries)
                 }
@@ -804,7 +887,7 @@ class ComicExternalLibraryStore(
 
                 localCatalogDirty = true
                 syncedCatalogHash = null
-                publishCombinedStateLocked()
+                publishCombinedStateLocked(notifyLocalChanged = removedLocal != null)
                 val keepKeys = _entries.value.mapTo(mutableSetOf()) { it.key }
                 runCatching { storage.pruneComicCovers(keepKeys, onlyPrefixes = EXTERNAL_COVER_PREFIXES) }
                 catalogChanged = true
@@ -901,9 +984,9 @@ class ComicExternalLibraryStore(
         if (!scan.isAccessible) {
             if (source.isAccessible) {
                 val updatedSource = source.copy(isAccessible = false)
-                localSources = localSources.map { if (it.id == source.id) updatedSource else it }
+                updateLocalStateLocked(sources = localSources.map { if (it.id == source.id) updatedSource else it })
                 writeSourcesToDisk(localSources)
-                publishCombinedStateLocked()
+                publishCombinedStateLocked(notifyLocalChanged = true)
             }
             return@withContext false
         }
@@ -1059,7 +1142,7 @@ class ComicExternalLibraryStore(
 
         fun buildCheckpointSnapshotLocked(includeRemaining: Boolean): CheckpointSnapshot {
             if (newCoverPaths.isNotEmpty()) {
-                _coverPaths.value = _coverPaths.value + newCoverPaths
+                registerCachedCoverPathsBatch(newCoverPaths)
                 newCoverPaths.clear()
             }
             val mergedForSource = ArrayList<ComicExternalIndexEntry>(
@@ -1072,14 +1155,13 @@ class ComicExternalLibraryStore(
                 mergedForSource.addAll(remainingPrevByRelPath.values)
             }
             val merged = otherEntries + mergedForSource
-            localEntries = merged
             val checkpointSource = source.copy(
                 displayName = scan.resolvedDisplayName?.takeIf { it.isNotBlank() } ?: source.displayName,
                 itemCount = mergedForSource.size,
                 isAccessible = true,
             )
             val nextSources = localSources.map { if (it.id == source.id) checkpointSource else it }
-            localSources = nextSources
+            updateLocalStateLocked(sources = nextSources, entries = merged)
             changedSinceLastWrite = 0
             lastCheckpointMillis = clock.now().toEpochMilliseconds()
             return CheckpointSnapshot(entries = merged, sources = nextSources)
@@ -1157,7 +1239,7 @@ class ComicExternalLibraryStore(
                                         prev.key in existingCovers && resolvedKey !in existingCovers
                                     }
                                     if (needsCopy) {
-                                        val oldBytes = runCatching { storage.readFile(storage.comicCoverPathOf(prev.key)) }.getOrNull()
+                                        val oldBytes = runCatching { storage.readComicCoverBytes(prev.key) }.getOrNull()
                                         if (oldBytes != null) {
                                             migratedCoverPath = runCatching { storage.saveComicCover(resolvedKey, oldBytes) }.getOrNull()
                                         }
@@ -1358,7 +1440,7 @@ class ComicExternalLibraryStore(
         if (isSourceRemoved()) return@withContext false
 
         if (newCoverPaths.isNotEmpty()) {
-            _coverPaths.value = _coverPaths.value + newCoverPaths
+            registerCachedCoverPathsBatch(newCoverPaths)
             newCoverPaths.clear()
         }
 
@@ -1375,10 +1457,10 @@ class ComicExternalLibraryStore(
             source.itemCount != finalForSource.size ||
             source.displayName != resolvedDisplay
 
-        if (entriesChanged) {
-            val finalEntries = otherEntries + finalForSource
-            localEntries = finalEntries
-            writeIndexToDisk(finalEntries)
+        val nextFinalEntries = if (entriesChanged) {
+            (otherEntries + finalForSource).also { writeIndexToDisk(it) }
+        } else {
+            localEntries
         }
         if (entriesChanged || sourceMetaChanged) {
             val updatedSource = source.copy(
@@ -1387,13 +1469,14 @@ class ComicExternalLibraryStore(
                 itemCount = finalForSource.size,
                 isAccessible = true,
             )
-            localSources = localSources.map { if (it.id == source.id) updatedSource else it }
+            val nextSources = localSources.map { if (it.id == source.id) updatedSource else it }
+            updateLocalStateLocked(sources = nextSources, entries = nextFinalEntries)
             writeSourcesToDisk(localSources)
             if (entriesChanged) {
                 localCatalogDirty = true
                 syncedCatalogHash = null
             }
-            publishCombinedStateLocked()
+            publishCombinedStateLocked(notifyLocalChanged = true)
         }
 
         // Best-effort export of portable sidecar cache (`.noteelus-comics/`) so other devices
@@ -1484,7 +1567,7 @@ class ComicExternalLibraryStore(
                 access.writePortableCovers(source, currentCoverKeys) { key ->
                     if (isRemoved()) return@writePortableCovers null
                     if ((++readCounter and 7) == 0) yield()
-                    runCatching { storage.readFile(storage.comicCoverPathOf(key)) }.getOrNull()
+                    runCatching { storage.readComicCoverBytes(key) }.getOrNull()
                 }
             }.getOrDefault(false)
             if (wroteCovers) {
@@ -1520,7 +1603,7 @@ class ComicExternalLibraryStore(
         _coverPaths.value[entry.key]?.let { return@withContext it }
         if (runCatching { storage.comicCoverExists(entry.key) }.getOrDefault(false)) {
             return@withContext storage.comicCoverPathOf(entry.key).also {
-                _coverPaths.value = _coverPaths.value + (entry.key to it)
+                registerCachedCoverPath(entry.key, it)
             }
         }
         val source = _sources.value.firstOrNull { it.id == entry.sourceId } ?: return@withContext null
@@ -1529,7 +1612,7 @@ class ComicExternalLibraryStore(
             yield()
             _coverPaths.value[entry.key]?.let { return@withPermit it }
             cacheCoverInternal(entry.key, entry.toFileEntry(), source, maxWidthPx)?.also {
-                _coverPaths.value = _coverPaths.value + (entry.key to it)
+                registerCachedCoverPath(entry.key, it)
             }
         }
     }
@@ -1554,14 +1637,18 @@ class ComicExternalLibraryStore(
 
     // ---- ComicCoverSyncBridge ----
 
-    override suspend fun listLocalCoverKeysPrioritized(): List<String> = mutex.withLock {
+    override suspend fun listLocalCoverKeysPrioritized(): List<String> {
+        val existingKeys = existingLocalCoverKeys()
+        return listLocalCoverKeysPrioritized(existingKeys)
+    }
+
+    override suspend fun listLocalCoverKeysPrioritized(existingKeys: Set<String>): List<String> = mutex.withLock {
         loadCachedLocked()
+        if (existingKeys.isEmpty()) return@withLock emptyList()
         val accessibleSourceIds = localSources
             .filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
             .mapTo(HashSet()) { it.id }
         if (accessibleSourceIds.isEmpty()) return@withLock emptyList()
-        val existingKeys = runCatching { storage.existingComicCoverKeys() }.getOrDefault(emptySet())
-        if (existingKeys.isEmpty()) return@withLock emptyList()
 
         val candidates = localEntries
             .filter { it.sourceId in accessibleSourceIds && it.key in existingKeys && isSafeComicCoverKey(it.key) }
@@ -1587,14 +1674,16 @@ class ComicExternalLibraryStore(
 
     override suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray? = withContext(IoDispatcher) {
         if (!isSafeComicCoverKey(comicKey)) return@withContext null
-        val path = storage.comicCoverPathOf(comicKey)
-        val raw = runCatching { storage.readFile(path) }.getOrNull() ?: return@withContext null
+        val raw = try {
+            storage.readComicCoverBytes(comicKey)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
+            null
+        } ?: return@withContext null
         if (raw.isEmpty()) return@withContext null
         if (raw.size <= 20_000) return@withContext raw
-        val compact = runCatching {
-            val img = decodeComicImageBitmap(raw, maxWidthPx = 220) ?: return@runCatching null
-            encodeComicBitmapToJpeg(img.picture, normalizedCrop = null, quality = 72)
-        }.getOrNull()
+        val compact = runCatching { downscaleComicJpeg(raw, maxWidthPx = 220, quality = 72) }.getOrNull()
         if (compact != null && compact.isNotEmpty() && compact.size < raw.size) compact else raw
     }
 
@@ -1603,22 +1692,30 @@ class ComicExternalLibraryStore(
 
     override suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int = withContext(IoDispatcher) {
         if (covers.isEmpty()) return@withContext 0
-        val addedPaths = HashMap<String, String>(covers.size)
+        val valid = HashMap<String, ByteArray>(covers.size)
         for ((key, bytes) in covers) {
-            if (!isSafeComicCoverKey(key) || bytes.isEmpty()) continue
-            if (runCatching { storage.comicCoverExists(key) }.getOrDefault(false)) continue
-            val saved = runCatching { storage.saveComicCover(key, bytes) }.getOrNull() ?: continue
-            addedPaths[key] = saved
+            if (isSafeComicCoverKey(key) && bytes.isNotEmpty()) {
+                valid[key] = bytes
+            }
         }
-        if (addedPaths.isNotEmpty()) {
-            _coverPaths.value = _coverPaths.value + addedPaths
+        if (valid.isEmpty()) return@withContext 0
+        val knownExistingKeys = _coverPaths.value.keys
+        val savedPaths = try {
+            storage.saveComicCoverBatch(valid, existingKeys = knownExistingKeys)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
+            emptyMap()
         }
-        addedPaths.size
+        if (savedPaths.isNotEmpty()) {
+            registerCachedCoverPathsBatch(savedPaths)
+        }
+        savedPaths.size
     }
 
     private suspend fun pruneOrphanCovers() {
         val keepKeys = _entries.value.mapTo(mutableSetOf()) { it.key }
-        _coverPaths.value = _coverPaths.value.filterKeys { it in keepKeys }
+        _coverPaths.update { it.filterKeys { k -> k in keepKeys } }
         runCatching { storage.pruneComicCovers(keepKeys, onlyPrefixes = EXTERNAL_COVER_PREFIXES) }
     }
 

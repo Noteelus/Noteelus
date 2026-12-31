@@ -475,9 +475,7 @@ private suspend fun readComicLanRequest(input: ByteReadChannel): ComicLanRequest
         if (read < 0) return null
         val from = (length - 3).coerceAtLeast(0)
         length += read
-        end = (from..length - 4).firstOrNull { at ->
-            HEADER_END_BYTES.indices.all { buffer[at + it] == HEADER_END_BYTES[it] }
-        } ?: -1
+        end = findRequestHeaderEnd(buffer, from, length)
     }
     val lines = buffer.decodeToString(0, end).split("\r\n")
     val requestParts = lines.firstOrNull()?.split(' ') ?: return null
@@ -507,6 +505,22 @@ private suspend fun readComicLanRequest(input: ByteReadChannel): ComicLanRequest
         }
     }
     return ComicLanRequest(method = method, path = path, query = query, headers = headers)
+}
+
+private fun findRequestHeaderEnd(buf: ByteArray, fromIndex: Int, length: Int): Int {
+    val limit = length - 4
+    var i = fromIndex
+    while (i <= limit) {
+        if (buf[i] == HEADER_END_BYTES[0] &&
+            buf[i + 1] == HEADER_END_BYTES[1] &&
+            buf[i + 2] == HEADER_END_BYTES[2] &&
+            buf[i + 3] == HEADER_END_BYTES[3]
+        ) {
+            return i
+        }
+        i++
+    }
+    return -1
 }
 
 private suspend fun ByteWriteChannel.writeResponse(

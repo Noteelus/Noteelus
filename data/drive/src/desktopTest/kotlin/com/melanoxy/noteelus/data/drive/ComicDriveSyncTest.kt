@@ -482,26 +482,37 @@ class ComicDriveSyncTest {
 
         class FakeCoverBridge(
             val local: LinkedHashMap<String, ByteArray> = linkedMapOf(),
-            val uploadOrder: MutableList<String> = mutableListOf(),
-            var saveBatchCalls: Int = 0,
-            var savedCount: Int = 0,
+            val uploadOrder: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()),
         ) : ComicCoverSyncBridge {
-            override suspend fun listLocalCoverKeysPrioritized(): List<String> = local.keys.toList()
+            private val saveBatchCallsCounter = java.util.concurrent.atomic.AtomicInteger(0)
+            private val savedCountCounter = java.util.concurrent.atomic.AtomicInteger(0)
+            val saveBatchCalls: Int get() = saveBatchCallsCounter.get()
+            val savedCount: Int get() = savedCountCounter.get()
+
+            override suspend fun listLocalCoverKeysPrioritized(): List<String> =
+                synchronized(local) { local.keys.toList() }
+
             override suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray? {
                 uploadOrder += comicKey
-                return local[comicKey]
+                return synchronized(local) { local[comicKey] }
             }
-            override suspend fun existingLocalCoverKeys(): Set<String> = local.keys.toSet()
+
+            override suspend fun existingLocalCoverKeys(): Set<String> =
+                synchronized(local) { local.keys.toSet() }
+
             override suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int {
-                saveBatchCalls++
-                var added = 0
-                for ((k, v) in covers) {
-                    if (k !in local) {
-                        local[k] = v
-                        added++
+                saveBatchCallsCounter.incrementAndGet()
+                val added = synchronized(local) {
+                    var count = 0
+                    for ((k, v) in covers) {
+                        if (k !in local) {
+                            local[k] = v
+                            count++
+                        }
                     }
+                    count
                 }
-                savedCount += added
+                savedCountCounter.addAndGet(added)
                 return added
             }
         }

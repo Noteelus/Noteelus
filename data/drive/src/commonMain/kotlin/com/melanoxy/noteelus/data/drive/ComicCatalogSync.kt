@@ -179,6 +179,12 @@ fun mergeComicCoverPacks(
 interface ComicCoverSyncBridge {
     /** Local cached cover keys for accessible local sources, ordered with series-lead covers first. */
     suspend fun listLocalCoverKeysPrioritized(): List<String>
+    /**
+     * Local cached cover keys for accessible local sources, ordered with series-lead covers first,
+     * optionally reusing pre-scanned [existingKeys] to avoid duplicate cover directory scans.
+     */
+    suspend fun listLocalCoverKeysPrioritized(existingKeys: Set<String>): List<String> =
+        listLocalCoverKeysPrioritized()
     /** Returns compact JPEG bytes suitable for Drive upload (re-encoded to <=220px Q72 when >20 KB). */
     suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray?
     /** All cover keys already present on this device (local + cached from LAN/Drive). */

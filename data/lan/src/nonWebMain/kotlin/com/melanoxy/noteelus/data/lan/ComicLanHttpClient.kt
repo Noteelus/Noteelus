@@ -8,8 +8,17 @@ import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Duration
@@ -29,6 +38,57 @@ private val HTTP_HEADER_END = "\r\n\r\n".encodeToByteArray()
  */
 class ComicLanHttpClient : ComicLanClient {
     override val isSupported: Boolean = true
+
+    @OptIn(ExperimentalAtomicApi::class)
+    private val sharedSelector = AtomicReference<SelectorManager?>(null)
+    @OptIn(ExperimentalAtomicApi::class)
+    private val closeGen = AtomicInt(0)
+    private val selectorMutex = Mutex()
+
+    @OptIn(ExperimentalAtomicApi::class)
+    private suspend fun acquireSelector(): SelectorManager? {
+        val current = sharedSelector.load()
+        if (current != null && current.coroutineContext.isActive) {
+            return current
+        }
+        return selectorMutex.withLock {
+            var acquired: SelectorManager? = null
+            var attempts = 0
+            while (acquired == null && attempts < 4) {
+                attempts++
+                val existing = sharedSelector.load()
+                if (existing != null && existing.coroutineContext.isActive) {
+                    acquired = existing
+                } else {
+                    val genBefore = closeGen.load()
+                    val created = SelectorManager(IoDispatcher)
+                    if (closeGen.load() != genBefore) {
+                        runCatching { created.close() }
+                    } else {
+                        val prev = sharedSelector.exchange(created)
+                        if (prev != null && prev !== created) {
+                            runCatching { prev.close() }
+                        }
+                        if (closeGen.load() != genBefore) {
+                            val stale = sharedSelector.exchange(null)
+                            runCatching { stale?.close() }
+                            if (stale !== created) runCatching { created.close() }
+                        } else {
+                            acquired = created
+                        }
+                    }
+                }
+            }
+            acquired
+        }
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    override fun close() {
+        closeGen.incrementAndFetch()
+        val prev = sharedSelector.exchange(null)
+        runCatching { prev?.close() }
+    }
 
     override suspend fun ping(endpoint: ComicLanEndpoint): ComicLanPingResult {
         val res = httpGet(
@@ -204,112 +264,134 @@ class ComicLanHttpClient : ComicLanClient {
         maxBodyBytes: Int,
         extraHeaders: List<Pair<String, String>> = emptyList(),
     ): RawHttpResponse? = withContext(IoDispatcher) {
-        val selector = SelectorManager(IoDispatcher)
+        val selector = acquireSelector() ?: return@withContext null
+        val requestJob = Job(coroutineContext[Job])
+        val closeHandle = selector.coroutineContext[Job]?.invokeOnCompletion {
+            requestJob.cancel(CancellationException("ComicLanHttpClient closed"))
+        }
         try {
-            withTimeout(timeout) {
-                val socket = aSocket(selector).tcp().connect(endpoint.host, endpoint.port)
-                try {
-                    val out = socket.openWriteChannel(autoFlush = false)
-                    val hostHeader = if (':' in endpoint.host) "[${endpoint.host}]:${endpoint.port}" else "${endpoint.host}:${endpoint.port}"
-                    val req = buildString(256) {
-                        append("GET ").append(path).append(" HTTP/1.1\r\n")
-                        append("Host: ").append(hostHeader).append("\r\n")
-                        append(COMIC_LAN_HEADER_CODE).append(": ").append(endpoint.accessCode).append("\r\n")
-                        for ((k, v) in extraHeaders) {
-                            append(k).append(": ").append(v).append("\r\n")
+            withContext(requestJob) {
+                withTimeout(timeout) {
+                    val socket = aSocket(selector).tcp().connect(endpoint.host, endpoint.port)
+                    try {
+                        val out = socket.openWriteChannel(autoFlush = false)
+                        val hostHeader = if (':' in endpoint.host) "[${endpoint.host}]:${endpoint.port}" else "${endpoint.host}:${endpoint.port}"
+                        val req = buildString(256) {
+                            append("GET ").append(path).append(" HTTP/1.1\r\n")
+                            append("Host: ").append(hostHeader).append("\r\n")
+                            append(COMIC_LAN_HEADER_CODE).append(": ").append(endpoint.accessCode).append("\r\n")
+                            for ((k, v) in extraHeaders) {
+                                append(k).append(": ").append(v).append("\r\n")
+                            }
+                            append("Connection: close\r\n\r\n")
                         }
-                        append("Connection: close\r\n\r\n")
-                    }
-                    out.writeFully(req.encodeToByteArray())
-                    out.flush()
+                        out.writeFully(req.encodeToByteArray())
+                        out.flush()
 
-                    val input = socket.openReadChannel()
-                    val headBuf = ByteArray(MAX_RESPONSE_HEADER_BYTES)
-                    var headLen = 0
-                    var headerEnd = -1
-                    while (headerEnd < 0) {
-                        if (headLen >= headBuf.size) return@withTimeout null
-                        val n = input.readAvailable(headBuf, headLen, headBuf.size - headLen)
-                        if (n < 0) return@withTimeout null
-                        val from = (headLen - 3).coerceAtLeast(0)
-                        headLen += n
-                        headerEnd = (from..headLen - 4).firstOrNull { at ->
-                            HTTP_HEADER_END.indices.all { headBuf[at + it] == HTTP_HEADER_END[it] }
-                        } ?: -1
-                    }
+                        val input = socket.openReadChannel()
+                        val headBuf = ByteArray(MAX_RESPONSE_HEADER_BYTES)
+                        var headLen = 0
+                        var headerEnd = -1
+                        while (headerEnd < 0) {
+                            if (headLen >= headBuf.size) return@withTimeout null
+                            val n = input.readAvailable(headBuf, headLen, headBuf.size - headLen)
+                            if (n < 0) return@withTimeout null
+                            val from = (headLen - 3).coerceAtLeast(0)
+                            headLen += n
+                            headerEnd = findHttpHeaderEnd(headBuf, from, headLen)
+                        }
 
-                    val headerLines = headBuf.decodeToString(0, headerEnd).split("\r\n")
-                    val statusLine = headerLines.firstOrNull() ?: return@withTimeout null
-                    val statusCode = statusLine.split(' ').getOrNull(1)?.toIntOrNull() ?: return@withTimeout null
-                    val headers = buildMap {
-                        for (line in headerLines.drop(1)) {
-                            val colon = line.indexOf(':')
-                            if (colon > 0) {
-                                put(line.substring(0, colon).trim().lowercase(), line.substring(colon + 1).trim())
+                        val headerLines = headBuf.decodeToString(0, headerEnd).split("\r\n")
+                        val statusLine = headerLines.firstOrNull() ?: return@withTimeout null
+                        val statusCode = statusLine.split(' ').getOrNull(1)?.toIntOrNull() ?: return@withTimeout null
+                        val headers = buildMap {
+                            for (line in headerLines.drop(1)) {
+                                val colon = line.indexOf(':')
+                                if (colon > 0) {
+                                    put(line.substring(0, colon).trim().lowercase(), line.substring(colon + 1).trim())
+                                }
                             }
                         }
-                    }
 
-                    val bodyStart = headerEnd + HTTP_HEADER_END.size
-                    val alreadyReadBody = (headLen - bodyStart).coerceAtLeast(0)
-                    val contentLength = headers["content-length"]?.toIntOrNull()
-                    if (contentLength != null && (contentLength < 0 || contentLength > maxBodyBytes)) {
-                        return@withTimeout null
-                    }
-                    if (statusCode == 304 || statusCode == 204 || contentLength == 0) {
-                        return@withTimeout RawHttpResponse(statusCode, headers, ByteArray(0))
-                    }
+                        val bodyStart = headerEnd + HTTP_HEADER_END.size
+                        val alreadyReadBody = (headLen - bodyStart).coerceAtLeast(0)
+                        val contentLength = headers["content-length"]?.toIntOrNull()
+                        if (contentLength != null && (contentLength < 0 || contentLength > maxBodyBytes)) {
+                            return@withTimeout null
+                        }
+                        if (statusCode == 304 || statusCode == 204 || contentLength == 0) {
+                            return@withTimeout RawHttpResponse(statusCode, headers, ByteArray(0))
+                        }
 
-                    val bodyBytes = if (contentLength != null) {
-                        val target = ByteArray(contentLength)
-                        val copyLen = minOf(alreadyReadBody, contentLength)
-                        if (copyLen > 0) {
-                            headBuf.copyInto(target, 0, bodyStart, bodyStart + copyLen)
+                        val bodyBytes = if (contentLength != null) {
+                            val target = ByteArray(contentLength)
+                            val copyLen = minOf(alreadyReadBody, contentLength)
+                            if (copyLen > 0) {
+                                headBuf.copyInto(target, 0, bodyStart, bodyStart + copyLen)
+                            }
+                            var pos = copyLen
+                            while (pos < contentLength) {
+                                val n = input.readAvailable(target, pos, contentLength - pos)
+                                if (n < 0) return@withTimeout null
+                                pos += n
+                            }
+                            target
+                        } else {
+                            val chunks = ArrayList<ByteArray>()
+                            var total = 0
+                            if (alreadyReadBody > 0) {
+                                val first = headBuf.copyOfRange(bodyStart, headLen)
+                                chunks += first
+                                total += first.size
+                            }
+                            val tmp = ByteArray(32 * 1024)
+                            while (true) {
+                                val n = input.readAvailable(tmp, 0, tmp.size)
+                                if (n < 0) break
+                                if (total + n > maxBodyBytes) return@withTimeout null
+                                chunks += tmp.copyOf(n)
+                                total += n
+                            }
+                            val merged = ByteArray(total)
+                            var offset = 0
+                            for (c in chunks) {
+                                c.copyInto(merged, offset)
+                                offset += c.size
+                            }
+                            merged
                         }
-                        var pos = copyLen
-                        while (pos < contentLength) {
-                            val n = input.readAvailable(target, pos, contentLength - pos)
-                            if (n < 0) return@withTimeout null
-                            pos += n
-                        }
-                        target
-                    } else {
-                        val chunks = ArrayList<ByteArray>()
-                        var total = 0
-                        if (alreadyReadBody > 0) {
-                            val first = headBuf.copyOfRange(bodyStart, headLen)
-                            chunks += first
-                            total += first.size
-                        }
-                        val tmp = ByteArray(32 * 1024)
-                        while (true) {
-                            val n = input.readAvailable(tmp, 0, tmp.size)
-                            if (n < 0) break
-                            if (total + n > maxBodyBytes) return@withTimeout null
-                            chunks += tmp.copyOf(n)
-                            total += n
-                        }
-                        val merged = ByteArray(total)
-                        var offset = 0
-                        for (c in chunks) {
-                            c.copyInto(merged, offset)
-                            offset += c.size
-                        }
-                        merged
+                        RawHttpResponse(statusCode, headers, bodyBytes)
+                    } finally {
+                        runCatching { socket.close() }
                     }
-                    RawHttpResponse(statusCode, headers, bodyBytes)
-                } finally {
-                    runCatching { socket.close() }
                 }
             }
         } catch (cancelled: CancellationException) {
-            throw cancelled
+            coroutineContext.ensureActive()
+            null
         } catch (_: Throwable) {
             null
         } finally {
-            runCatching { selector.close() }
+            closeHandle?.dispose()
+            requestJob.cancel()
         }
     }
+}
+
+private fun findHttpHeaderEnd(buf: ByteArray, fromIndex: Int, length: Int): Int {
+    val limit = length - 4
+    var i = fromIndex
+    while (i <= limit) {
+        if (buf[i] == HTTP_HEADER_END[0] &&
+            buf[i + 1] == HTTP_HEADER_END[1] &&
+            buf[i + 2] == HTTP_HEADER_END[2] &&
+            buf[i + 3] == HTTP_HEADER_END[3]
+        ) {
+            return i
+        }
+        i++
+    }
+    return -1
 }
 
 private fun percentEncodeUtf8(raw: String): String {

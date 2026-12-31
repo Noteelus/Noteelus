@@ -58,6 +58,10 @@ fun resolveReadingOrderTier(
     else -> ComicReadingOrderTier.SHORT_SINGLE
 }
 
+private val NUMERIC_TOME_REGEX = Regex("""\d+(?:\.\d+)?""")
+private val ISO_ORDER_DATE_REGEX = Regex("""(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?""")
+private val DMY_ORDER_DATE_REGEX = Regex("""^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})""")
+
 internal fun parseNumericTome(raw: String): Double? {
     val cleaned = raw.trim()
         .replace(',', '.')
@@ -66,7 +70,7 @@ internal fun parseNumericTome(raw: String): Double? {
         .removePrefix("#")
         .trim()
     if (cleaned.isEmpty()) return null
-    val match = Regex("""\d+(?:\.\d+)?""").find(cleaned) ?: return null
+    val match = NUMERIC_TOME_REGEX.find(cleaned) ?: return null
     return match.value.toDoubleOrNull()
 }
 
@@ -74,8 +78,8 @@ internal fun normalizeOrderDateKey(raw: String): String {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return ""
     // Already YYYY-MM-DD or YYYY-MM or YYYY
-    val isoMatch = Regex("""(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?""").find(trimmed)
-    val dmyMatch = Regex("""^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})""").find(trimmed)
+    val isoMatch = ISO_ORDER_DATE_REGEX.find(trimmed)
+    val dmyMatch = DMY_ORDER_DATE_REGEX.find(trimmed)
     return when {
         dmyMatch != null -> {
             val d = dmyMatch.groupValues[1].padStart(2, '0')
@@ -173,8 +177,13 @@ internal fun findLibraryItemForReadingOrderEntry(
 fun resolveReadingOrderEntries(
     order: ComicReadingOrderDto,
     libraryItems: List<ComicLibraryItem>,
+): List<ResolvedReadingOrderItem> =
+    resolveReadingOrderEntries(order, LibraryMatchIndex(libraryItems))
+
+private fun resolveReadingOrderEntries(
+    order: ComicReadingOrderDto,
+    index: LibraryMatchIndex,
 ): List<ResolvedReadingOrderItem> {
-    val index = LibraryMatchIndex(libraryItems)
     val matched = order.entries.map { entry ->
         val item = index.match(entry)
         entry to item
@@ -416,11 +425,12 @@ fun findFolderReadingOrders(
     if (orders.isEmpty() || folderItems.isEmpty()) return emptyList()
     val folderUniqueKeys = folderItems.mapTo(HashSet(folderItems.size)) { it.uniqueKey }
     val folderStoredNames = folderItems.mapTo(HashSet(folderItems.size)) { it.storedName }
+    val matchIndex = LibraryMatchIndex(allItems)
     val matches = mutableListOf<Pair<Int, FolderReadingOrderItem>>()
 
     for (order in orders) {
         if (order.deletedAt != null) continue
-        val resolved = resolveReadingOrderEntries(order, allItems)
+        val resolved = resolveReadingOrderEntries(order, matchIndex)
         if (resolved.isEmpty()) continue
         var ownedInFolder = 0
         var ownedTotal = 0

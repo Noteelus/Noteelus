@@ -11,6 +11,18 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private class QuickSearchSeriesIndex(
+    val entriesRef: List<ComicExternalIndexEntry>,
+    val entriesSize: Int,
+    val statesRef: Map<String, ComicReadingStateEntity>,
+    val statesSize: Int,
+    val seriesLeadByKey: Map<String, Pair<String, ComicExternalIndexEntry>>,
+    val seriesNamesByKey: Map<String, String>,
+)
+
+@kotlin.concurrent.Volatile
+private var cachedQuickSearchSeriesIndex: QuickSearchSeriesIndex? = null
+
 @Immutable
 data class ComicQuickSearchHit(
     val uniqueKey: String,
@@ -60,23 +72,44 @@ suspend fun searchComicsForQuickPalette(
 
     val remaining = limit - lexicalHits.size
     val seenKeys = lexicalHits.mapTo(HashSet(lexicalHits.size)) { it.uniqueKey }
-    val seriesLeadByKey = withContext(Dispatchers.Default) {
-        val map = LinkedHashMap<String, Pair<String, ComicExternalIndexEntry>>()
-        for (entry in entries) {
-            val saved = comicStates[entry.key]
-            val series = saved?.seriesOverride?.takeIf { it.isNotBlank() }
-                ?: entry.metadata?.series?.takeIf { it.isNotBlank() }
-                ?: inferComicSeriesAndIssue(entry.fileName).first
-                ?: entry.parentFolderName?.takeIf { it.isNotBlank() }
-                ?: cleanComicDisplayTitle(saved?.titleOverride ?: entry.metadata?.title ?: entry.fileName)
-            val key = "series|$series"
-            if (!map.containsKey(key)) {
-                map[key] = series to entry
+    val cachedIdx = cachedQuickSearchSeriesIndex
+    val seriesIndex = if (
+        cachedIdx != null &&
+        cachedIdx.entriesRef === entries &&
+        cachedIdx.entriesSize == entries.size &&
+        cachedIdx.statesRef === comicStates &&
+        cachedIdx.statesSize == comicStates.size
+    ) {
+        cachedIdx
+    } else {
+        withContext(Dispatchers.Default) {
+            val leadMap = LinkedHashMap<String, Pair<String, ComicExternalIndexEntry>>()
+            val nameMap = LinkedHashMap<String, String>()
+            for (entry in entries) {
+                val saved = comicStates[entry.key]
+                val series = saved?.seriesOverride?.takeIf { it.isNotBlank() }
+                    ?: entry.metadata?.series?.takeIf { it.isNotBlank() }
+                    ?: inferComicSeriesAndIssue(entry.fileName).first
+                    ?: entry.parentFolderName?.takeIf { it.isNotBlank() }
+                    ?: cleanComicDisplayTitle(saved?.titleOverride ?: entry.metadata?.title ?: entry.fileName)
+                val key = "series|$series"
+                if (!leadMap.containsKey(key)) {
+                    leadMap[key] = series to entry
+                    nameMap[key] = series
+                }
             }
+            QuickSearchSeriesIndex(
+                entriesRef = entries,
+                entriesSize = entries.size,
+                statesRef = comicStates,
+                statesSize = comicStates.size,
+                seriesLeadByKey = leadMap,
+                seriesNamesByKey = nameMap,
+            ).also { cachedQuickSearchSeriesIndex = it }
         }
-        map
     }
-    val seriesNamesByKey = seriesLeadByKey.mapValues { it.value.first }
+    val seriesLeadByKey = seriesIndex.seriesLeadByKey
+    val seriesNamesByKey = seriesIndex.seriesNamesByKey
     val likeMatch = ComicSemanticEngine.parseComicLikeQuery(query, seriesNamesByKey)
     val semanticEntries: List<Triple<String, SemanticModality, Float>> = if (likeMatch != null) {
         SemanticSearchBridge.findSimilarComicSeries(

@@ -52,15 +52,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -73,7 +70,6 @@ import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
@@ -331,17 +327,15 @@ internal fun ComicSeriesDetailView(
                             }
                         },
                 ) {
-                    if (lead.coverPosterPath != null) {
-                        AsyncImage(
-                            model = lead.coverPosterPath,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .matchParentSize()
-                                .blur(28.dp)
-                                .alpha(if (colors.isDark) 0.34f else 0.26f),
-                        )
-                    }
+                    ComicBlurredCoverBackdrop(
+                        item = lead,
+                        loadCover = loadCover,
+                        blurRadius = 28.dp,
+                        targetAspect = if (isCompact) 1.3f else 3.8f,
+                        alpha = if (colors.isDark) 0.34f else 0.26f,
+                        widthPx = 180,
+                        modifier = Modifier.matchParentSize(),
+                    )
                     Box(
                         modifier = Modifier
                             .matchParentSize()
@@ -1561,13 +1555,12 @@ private fun ComicSeriesVolumeTile(
     onBrowse: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
-    val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isOffline = issue.isOfflineUnavailable
-    val liftY by animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-4).dp) else 0.dp, animationSpec = tween(140))
-    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
-    val readOverlayAlpha by animateFloatAsState(
+    val liftYState = animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-4).dp) else 0.dp, animationSpec = tween(140))
+    val hoverFractionState = animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
+    val readOverlayAlphaState = animateFloatAsState(
         targetValue = if (issue.progress.isRead && !isHovered) 1f else 0f,
         animationSpec = tween(160),
         label = "volReadOverlay",
@@ -1608,11 +1601,14 @@ private fun ComicSeriesVolumeTile(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { translationY = with(density) { liftY.toPx() } }
+                    .graphicsLayer { translationY = liftYState.value.toPx() }
                     .softCardShadow(
                         cornerRadius = 6.dp,
                         isDark = colors.isDark,
-                        hoverFraction = if (isOffline) hoverFraction * 0.35f else hoverFraction,
+                        hoverFractionProvider = {
+                            val hf = hoverFractionState.value
+                            if (isOffline) hf * 0.35f else hf
+                        },
                     )
                     .clip(coverShape),
             ) {
@@ -1626,7 +1622,7 @@ private fun ComicSeriesVolumeTile(
             )
 
             ComicReadFiligreeOverlay(
-                alpha = readOverlayAlpha,
+                alphaProvider = { readOverlayAlphaState.value },
                 ringSize = 44.dp,
                 strokeWidth = 1.6.dp,
             )

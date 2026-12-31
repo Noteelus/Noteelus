@@ -190,10 +190,9 @@ class SyncedSemanticSearchService(
         if (trimmed.length < 2 || limit <= 0) return emptyMap()
         val (version, quantizedQuery) = runCatching { embedder(trimmed) }.getOrNull() ?: return emptyMap()
         val queryVec = runCatching { SemanticVectorCodec.dequantizeInt8(quantizedQuery) }.getOrNull() ?: return emptyMap()
-        val rows = vectorDao.getLiveByOwnerKind(SEMANTIC_OWNER_COMIC_SERIES)
-            .filter { it.modelId == SEMANTIC_MODEL_ID && it.modelVersion == version }
-        if (rows.isEmpty()) return emptyMap()
-        return ComicSemanticEngine.scoreQueryAgainstComicRows(queryVec, rows, mode, limit)
+        val entries = vectorCache.getComicEntries(modelId = SEMANTIC_MODEL_ID, modelVersion = version)
+        if (entries.isEmpty()) return emptyMap()
+        return ComicSemanticEngine.scoreQueryAgainstComicEntries(queryVec, entries, mode, limit)
     }
 
     override suspend fun findSimilarComicSeries(
@@ -202,9 +201,19 @@ class SyncedSemanticSearchService(
         limit: Int,
     ): List<ComicSimilarSeriesResult> {
         if (targetSeriesKey.isBlank() || limit <= 0) return emptyList()
-        val rows = vectorDao.getLiveByOwnerKind(SEMANTIC_OWNER_COMIC_SERIES)
-        if (rows.isEmpty()) return emptyList()
-        return ComicSemanticEngine.findSimilarSeriesFromRows(targetSeriesKey, rows, mode, limit)
+        val storyCorpus = if (mode == ComicSemanticMode.STORY || mode == ComicSemanticMode.ALL) {
+            vectorCache.getComicSimilarityCorpus(modelVersion = null, modality = SemanticModality.TEXT)
+        } else null
+        val visualCorpus = if (mode == ComicSemanticMode.VISUAL || mode == ComicSemanticMode.ALL) {
+            vectorCache.getComicSimilarityCorpus(modelVersion = null, modality = SemanticModality.IMAGE)
+        } else null
+        return ComicSemanticEngine.findSimilarSeriesFromCorpora(
+            targetSeriesKey = targetSeriesKey,
+            storyCorpus = storyCorpus,
+            visualCorpus = visualCorpus,
+            mode = mode,
+            limit = limit,
+        )
     }
 
     override fun setEnabled(enabled: Boolean) {

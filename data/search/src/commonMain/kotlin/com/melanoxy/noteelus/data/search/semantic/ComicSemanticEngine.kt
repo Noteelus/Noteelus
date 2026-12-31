@@ -64,6 +64,18 @@ data class ComicVectorEntry(
 )
 
 /**
+ * Pre-dequantized and anisotropy-centered similarity corpus for a single comic modality
+ * (`TEXT` or `IMAGE`), allowing `O(1)` target lookup and `O(N)` primitive dot products.
+ */
+class ComicSimilarityCorpus(
+    val modality: SemanticModality,
+    val keys: List<String>,
+    val keyToIndex: Map<String, Int>,
+    val rawVectors: Array<FloatArray>,
+    val centeredVectors: Array<FloatArray>?,
+)
+
+/**
  * Pure commonMain helpers for comic semantic indexing, multimodal query scoring, natural-language
  * similarity query parsing ("comme Djinn", "style de dessin comme Mages"), and peer-to-peer
  * series similarity with anisotropy removal. Works identically on Desktop, iOS, and Android.
@@ -159,15 +171,12 @@ object ComicSemanticEngine {
     )
 
     /**
-     * Detects natural-language similarity queries in French or English (e.g. "comme Djinn",
-     * "style de dessin comme Mages", "histoire similaire à Blacksad") and resolves the target
-     * series key against [seriesByKey] (`seriesKey -> displayName`).
+     * Returns `true` when [rawQuery] begins with a supported French or English similarity prefix
+     * (e.g. "comme ...", "style de dessin comme ...", "like ...") followed by at least 2 characters.
      */
-    fun parseComicLikeQuery(
-        rawQuery: String,
-        seriesByKey: Map<String, String>,
-    ): ComicLikeQueryMatch? {
-        if (seriesByKey.isEmpty()) return null
+    fun hasLikeQueryPrefix(rawQuery: String): Boolean = matchLikePrefix(rawQuery) != null
+
+    private fun matchLikePrefix(rawQuery: String): Pair<ComicSemanticMode, String>? {
         val folded = foldSearchString(rawQuery)
             .trimEnd('?', '.', '!', ',', ';', ':')
             .trim()
@@ -177,6 +186,20 @@ object ComicSemanticEngine {
         val rawTarget = folded.removePrefix(matchedPrefix.prefix).trim()
             .trim('«', '»', '"', '\'', ' ')
         if (rawTarget.length < 2) return null
+        return matchedPrefix.mode to rawTarget
+    }
+
+    /**
+     * Detects natural-language similarity queries in French or English (e.g. "comme Djinn",
+     * "style de dessin comme Mages", "histoire similaire à Blacksad") and resolves the target
+     * series key against [seriesByKey] (`seriesKey -> displayName`).
+     */
+    fun parseComicLikeQuery(
+        rawQuery: String,
+        seriesByKey: Map<String, String>,
+    ): ComicLikeQueryMatch? {
+        if (seriesByKey.isEmpty()) return null
+        val (mode, rawTarget) = matchLikePrefix(rawQuery) ?: return null
 
         val targetTokens = rawTarget.split(' ').filter { it.isNotEmpty() }
         if (targetTokens.isEmpty()) return null
@@ -209,7 +232,7 @@ object ComicSemanticEngine {
             ComicLikeQueryMatch(
                 targetSeriesKey = bestKey,
                 targetSeriesName = bestName,
-                mode = matchedPrefix.mode,
+                mode = mode,
             )
         } else {
             null
@@ -339,6 +362,59 @@ object ComicSemanticEngine {
         return findSimilarSeriesFromEntries(targetSeriesKey, entries, mode, limit)
     }
 
+    fun buildSimilarityCorpus(
+        entries: List<ComicVectorEntry>,
+        modality: SemanticModality,
+    ): ComicSimilarityCorpus {
+        val bySeries = LinkedHashMap<String, FloatArray>()
+        for (entry in entries) {
+            if (entry.modality != modality) continue
+            if (bySeries.containsKey(entry.seriesKey)) continue
+            val vec = runCatching { SemanticVectorCodec.dequantizeInt8(entry.vectorBytes) }.getOrNull() ?: continue
+            bySeries[entry.seriesKey] = vec
+        }
+        val keys = bySeries.keys.toList()
+        val keyToIndex = HashMap<String, Int>(keys.size * 2)
+        for (i in keys.indices) {
+            keyToIndex[keys[i]] = i
+        }
+        val rawVectors = Array(keys.size) { idx -> bySeries.getValue(keys[idx]) }
+        val centeredVectors = SemanticRanking.removeAnisotropy(rawVectors)
+        return ComicSimilarityCorpus(
+            modality = modality,
+            keys = keys,
+            keyToIndex = keyToIndex,
+            rawVectors = rawVectors,
+            centeredVectors = centeredVectors,
+        )
+    }
+
+    fun findSimilarSeriesFromCorpora(
+        targetSeriesKey: String,
+        storyCorpus: ComicSimilarityCorpus?,
+        visualCorpus: ComicSimilarityCorpus?,
+        mode: ComicSemanticMode = ComicSemanticMode.STORY,
+        limit: Int = 12,
+    ): List<ComicSimilarSeriesResult> {
+        if (limit <= 0) return emptyList()
+        return when (mode) {
+            ComicSemanticMode.STORY ->
+                if (storyCorpus != null) findSimilarForModality(targetSeriesKey, storyCorpus, limit) else emptyList()
+            ComicSemanticMode.VISUAL ->
+                if (visualCorpus != null) findSimilarForModality(targetSeriesKey, visualCorpus, limit) else emptyList()
+            ComicSemanticMode.ALL -> {
+                val poolLimit = limit * 3
+                val story = if (storyCorpus != null) {
+                    findSimilarForModality(targetSeriesKey, storyCorpus, poolLimit).associateBy { it.seriesKey }
+                } else emptyMap()
+                val visual = if (visualCorpus != null) {
+                    findSimilarForModality(targetSeriesKey, visualCorpus, poolLimit).associateBy { it.seriesKey }
+                } else emptyMap()
+                mergeAllSimilarResults(story, visual, limit)
+            }
+        }
+    }
+
     fun findSimilarSeriesFromEntries(
         targetSeriesKey: String,
         entries: List<ComicVectorEntry>,
@@ -348,56 +424,65 @@ object ComicSemanticEngine {
         if (entries.isEmpty() || limit <= 0) return emptyList()
 
         return when (mode) {
-            ComicSemanticMode.STORY -> findSimilarForModality(targetSeriesKey, entries, SemanticModality.TEXT, limit)
-            ComicSemanticMode.VISUAL -> findSimilarForModality(targetSeriesKey, entries, SemanticModality.IMAGE, limit)
+            ComicSemanticMode.STORY ->
+                findSimilarForModality(targetSeriesKey, buildSimilarityCorpus(entries, SemanticModality.TEXT), limit)
+            ComicSemanticMode.VISUAL ->
+                findSimilarForModality(targetSeriesKey, buildSimilarityCorpus(entries, SemanticModality.IMAGE), limit)
             ComicSemanticMode.ALL -> {
                 val poolLimit = limit * 3
-                val story = findSimilarForModality(targetSeriesKey, entries, SemanticModality.TEXT, poolLimit)
-                    .associateBy { it.seriesKey }
-                val visual = findSimilarForModality(targetSeriesKey, entries, SemanticModality.IMAGE, poolLimit)
-                    .associateBy { it.seriesKey }
-                val allKeys = (story.keys + visual.keys)
-                if (allKeys.isEmpty()) return emptyList()
-                allKeys.mapNotNull { key ->
-                    val s = story[key]?.score
-                    val v = visual[key]?.score
-                    val mergedScore = when {
-                        s != null && v != null -> (0.60f * s + 0.40f * v).coerceIn(0f, 1f)
-                        s != null -> s
-                        v != null -> v
-                        else -> return@mapNotNull null
-                    }
-                    val modality = if (v != null && (s == null || v > s + 0.05f)) {
-                        SemanticModality.IMAGE
-                    } else {
-                        SemanticModality.TEXT
-                    }
-                    ComicSimilarSeriesResult(seriesKey = key, score = mergedScore, matchedModality = modality)
-                }.sortedByDescending { it.score }.take(limit)
+                val story = findSimilarForModality(
+                    targetSeriesKey,
+                    buildSimilarityCorpus(entries, SemanticModality.TEXT),
+                    poolLimit,
+                ).associateBy { it.seriesKey }
+                val visual = findSimilarForModality(
+                    targetSeriesKey,
+                    buildSimilarityCorpus(entries, SemanticModality.IMAGE),
+                    poolLimit,
+                ).associateBy { it.seriesKey }
+                mergeAllSimilarResults(story, visual, limit)
             }
         }
     }
 
-    private fun findSimilarForModality(
-        targetSeriesKey: String,
-        entries: List<ComicVectorEntry>,
-        modality: SemanticModality,
+    private fun mergeAllSimilarResults(
+        story: Map<String, ComicSimilarSeriesResult>,
+        visual: Map<String, ComicSimilarSeriesResult>,
         limit: Int,
     ): List<ComicSimilarSeriesResult> {
-        val bySeries = LinkedHashMap<String, FloatArray>()
-        for (entry in entries) {
-            if (entry.modality != modality) continue
-            if (bySeries.containsKey(entry.seriesKey)) continue
-            val vec = runCatching { SemanticVectorCodec.dequantizeInt8(entry.vectorBytes) }.getOrNull() ?: continue
-            bySeries[entry.seriesKey] = vec
-        }
-        val keys = bySeries.keys.toList()
-        val targetIdx = keys.indexOf(targetSeriesKey)
-        if (targetIdx < 0 || keys.size < 2) return emptyList()
+        val allKeys = (story.keys + visual.keys)
+        if (allKeys.isEmpty()) return emptyList()
+        return allKeys.mapNotNull { key ->
+            val s = story[key]?.score
+            val v = visual[key]?.score
+            val mergedScore = when {
+                s != null && v != null -> (0.60f * s + 0.40f * v).coerceIn(0f, 1f)
+                s != null -> s
+                v != null -> v
+                else -> return@mapNotNull null
+            }
+            val modality = if (v != null && (s == null || v > s + 0.05f)) {
+                SemanticModality.IMAGE
+            } else {
+                SemanticModality.TEXT
+            }
+            ComicSimilarSeriesResult(seriesKey = key, score = mergedScore, matchedModality = modality)
+        }.sortedByDescending { it.score }.take(limit)
+    }
 
-        val rawVectors = Array(keys.size) { idx -> bySeries.getValue(keys[idx]) }
+    fun findSimilarForModality(
+        targetSeriesKey: String,
+        corpus: ComicSimilarityCorpus,
+        limit: Int,
+    ): List<ComicSimilarSeriesResult> {
+        if (limit <= 0) return emptyList()
+        val targetIdx = corpus.keyToIndex[targetSeriesKey] ?: return emptyList()
+        val keys = corpus.keys
+        if (keys.size < 2) return emptyList()
+
+        val rawVectors = corpus.rawVectors
         val targetRaw = rawVectors[targetIdx]
-        val centeredVectors = SemanticRanking.removeAnisotropy(rawVectors)
+        val centeredVectors = corpus.centeredVectors
         val targetCentered = centeredVectors?.get(targetIdx)
 
         val results = ArrayList<ComicSimilarSeriesResult>()
@@ -416,7 +501,7 @@ object ComicSemanticEngine {
             results += ComicSimilarSeriesResult(
                 seriesKey = keys[i],
                 score = finalScore,
-                matchedModality = modality,
+                matchedModality = corpus.modality,
             )
         }
         results.sortByDescending { it.score }

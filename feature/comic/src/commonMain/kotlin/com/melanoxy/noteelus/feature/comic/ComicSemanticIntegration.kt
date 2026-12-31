@@ -15,6 +15,24 @@ private const val INTERIOR_SAMPLE_WIDTH_PX = 384
 private const val INTERIOR_SAMPLE_JPEG_QUALITY = 78
 private val AUTHOR_SPLIT_REGEX = Regex("""[,;/|&·]+""")
 
+private class CachedContentSignature(
+    val extRef: List<ComicExternalIndexEntry>,
+    val extSize: Int,
+    val extBlock: String,
+    val filesRef: List<GalleryFile>,
+    val filesSize: Int,
+    val filesBlock: String,
+    val statesRef: Map<String, ComicReadingStateEntity>,
+    val statesSize: Int,
+    val metaBlock: String,
+    val coverCount: Int,
+    val includeInteriorPages: Boolean,
+    val fullHash: String,
+)
+
+@kotlin.concurrent.Volatile
+private var cachedContentSignature: CachedContentSignature? = null
+
 /**
  * Computes a deterministic content fingerprint for everything that affects comic semantic vectors
  * or online metadata coverage. Deliberately excludes reading progress (`currentPage`, `pageCount`,
@@ -28,32 +46,47 @@ fun computeComicLibraryContentSignature(
     comicStates: Map<String, ComicReadingStateEntity>,
     includeInteriorPages: Boolean,
 ): String {
-    val sb = StringBuilder(4096)
-    sb.append("v1|int=").append(includeInteriorPages).append("|cov=").append(externalCoverCount).append('\n')
+    val prev = cachedContentSignature
 
-    if (externalEntries.isNotEmpty()) {
+    val extBlock = if (prev != null && prev.extRef === externalEntries && prev.extSize == externalEntries.size) {
+        prev.extBlock
+    } else if (externalEntries.isEmpty()) {
+        ""
+    } else {
         val sortedExt = externalEntries.sortedBy { it.uniqueKey }
-        for (e in sortedExt) {
-            sb.append("E|").append(e.uniqueKey)
-                .append('|').append(e.relativePath)
-                .append('|').append(e.sizeBytes)
-                .append('|').append(e.lastModifiedMillis)
-                .append('\n')
+        buildString(sortedExt.size * 64) {
+            for (e in sortedExt) {
+                append("E|").append(e.uniqueKey)
+                    .append('|').append(e.relativePath)
+                    .append('|').append(e.sizeBytes)
+                    .append('|').append(e.lastModifiedMillis)
+                    .append('\n')
+            }
         }
     }
 
-    if (libraryFiles.isNotEmpty()) {
+    val filesBlock = if (prev != null && prev.filesRef === libraryFiles && prev.filesSize == libraryFiles.size) {
+        prev.filesBlock
+    } else if (libraryFiles.isEmpty()) {
+        ""
+    } else {
         val sortedFiles = libraryFiles.sortedBy { it.storedName }
-        for (f in sortedFiles) {
-            sb.append("F|").append(f.storedName)
-                .append('|').append(f.name.orEmpty())
-                .append('|').append(f.size)
-                .append('|').append(f.addedAtMillis)
-                .append('\n')
+        buildString(sortedFiles.size * 48) {
+            for (f in sortedFiles) {
+                append("F|").append(f.storedName)
+                    .append('|').append(f.name.orEmpty())
+                    .append('|').append(f.size)
+                    .append('|').append(f.addedAtMillis)
+                    .append('\n')
+            }
         }
     }
 
-    if (comicStates.isNotEmpty()) {
+    val metaBlock = if (prev != null && prev.statesRef === comicStates && prev.statesSize == comicStates.size) {
+        prev.metaBlock
+    } else if (comicStates.isEmpty()) {
+        ""
+    } else {
         val metaEntries = comicStates.entries.filter { (_, st) ->
             !st.titleOverride.isNullOrBlank() ||
                 !st.seriesOverride.isNullOrBlank() ||
@@ -66,23 +99,60 @@ fun computeComicLibraryContentSignature(
                 !st.summaryOverride.isNullOrBlank() ||
                 !st.readingDirectionOverride.isNullOrBlank()
         }.sortedBy { it.key }
-        for ((key, st) in metaEntries) {
-            sb.append("M|").append(key)
-                .append('|').append(st.titleOverride.orEmpty())
-                .append('|').append(st.seriesOverride.orEmpty())
-                .append('|').append(st.issueNumberOverride.orEmpty())
-                .append('|').append(st.writerOverride.orEmpty())
-                .append('|').append(st.pencillerOverride.orEmpty())
-                .append('|').append(st.publisherOverride.orEmpty())
-                .append('|').append(st.yearOverride?.toString().orEmpty())
-                .append('|').append(st.genreOverride.orEmpty())
-                .append('|').append(st.summaryOverride.orEmpty())
-                .append('|').append(st.readingDirectionOverride.orEmpty())
-                .append('\n')
+        if (metaEntries.isEmpty()) {
+            ""
+        } else {
+            buildString(metaEntries.size * 48) {
+                for ((key, st) in metaEntries) {
+                    append("M|").append(key)
+                        .append('|').append(st.titleOverride.orEmpty())
+                        .append('|').append(st.seriesOverride.orEmpty())
+                        .append('|').append(st.issueNumberOverride.orEmpty())
+                        .append('|').append(st.writerOverride.orEmpty())
+                        .append('|').append(st.pencillerOverride.orEmpty())
+                        .append('|').append(st.publisherOverride.orEmpty())
+                        .append('|').append(st.yearOverride?.toString().orEmpty())
+                        .append('|').append(st.genreOverride.orEmpty())
+                        .append('|').append(st.summaryOverride.orEmpty())
+                        .append('|').append(st.readingDirectionOverride.orEmpty())
+                        .append('\n')
+                }
+            }
         }
     }
 
-    return sha256Hex(sb.toString())
+    if (prev != null &&
+        prev.coverCount == externalCoverCount &&
+        prev.includeInteriorPages == includeInteriorPages &&
+        prev.extBlock == extBlock &&
+        prev.filesBlock == filesBlock &&
+        prev.metaBlock == metaBlock
+    ) {
+        return prev.fullHash
+    }
+
+    val payload = buildString(64 + extBlock.length + filesBlock.length + metaBlock.length) {
+        append("v1|int=").append(includeInteriorPages).append("|cov=").append(externalCoverCount).append('\n')
+        append(extBlock)
+        append(filesBlock)
+        append(metaBlock)
+    }
+    val hash = sha256Hex(payload)
+    cachedContentSignature = CachedContentSignature(
+        extRef = externalEntries,
+        extSize = externalEntries.size,
+        extBlock = extBlock,
+        filesRef = libraryFiles,
+        filesSize = libraryFiles.size,
+        filesBlock = filesBlock,
+        statesRef = comicStates,
+        statesSize = comicStates.size,
+        metaBlock = metaBlock,
+        coverCount = externalCoverCount,
+        includeInteriorPages = includeInteriorPages,
+        fullHash = hash,
+    )
+    return hash
 }
 
 /**
@@ -228,14 +298,14 @@ fun findSameAuthorsSeries(
     limit: Int = 12,
 ): List<ComicSeriesGroup> {
     if (allSeries.size < 2 || limit <= 0) return emptyList()
-    val targetAuthors = extractNormalizedAuthors(target)
+    val targetAuthors = target.normalizedAuthors
     if (targetAuthors.isEmpty()) return emptyList()
 
     data class Ranked(val sharedCount: Int, val group: ComicSeriesGroup)
     val matches = ArrayList<Ranked>()
     for (candidate in allSeries) {
         if (candidate.uniqueKey == target.uniqueKey) continue
-        val candAuthors = extractNormalizedAuthors(candidate)
+        val candAuthors = candidate.normalizedAuthors
         if (candAuthors.isEmpty()) continue
         var shared = 0
         for (a in targetAuthors) {
@@ -265,7 +335,7 @@ fun splitComicMetaTags(raw: String?): List<String> {
         .distinctBy { normalizeComicSearchText(it) }
 }
 
-private fun extractNormalizedAuthors(group: ComicSeriesGroup): Set<String> {
+internal fun extractNormalizedAuthors(group: ComicSeriesGroup): Set<String> {
     val meta = group.mergedMetadata ?: return emptySet()
     val out = LinkedHashSet<String>()
     for (raw in listOfNotNull(meta.writer, meta.penciller)) {

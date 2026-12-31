@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.common.platformIsWeb
 import com.melanoxy.noteelus.core.crypto.sha256
 import com.melanoxy.noteelus.core.crypto.sha256Hex
@@ -31,12 +32,20 @@ import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicRea
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicStateDtos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 private val comicSyncJson = Json {
     ignoreUnknownKeys = true
@@ -71,7 +80,10 @@ class ComicDriveSyncService(
     private val coverSyncMutex = Mutex()
     private var scheduledJob: Job? = null
     private var coverSyncJob: Job? = null
-    private var coverSyncPending: Boolean = false
+    @OptIn(ExperimentalAtomicApi::class)
+    private val coverSyncRunning = AtomicBoolean(false)
+    @OptIn(ExperimentalAtomicApi::class)
+    private val coverSyncPending = AtomicBoolean(false)
     private val lastCleanCoverSignatureByAccount = HashMap<String, String>()
 
     /**
@@ -232,26 +244,34 @@ class ComicDriveSyncService(
         ComicDriveSyncOutcome(syncedAccounts = synced, localChanged = anyLocalChanged)
     }
 
+    @OptIn(ExperimentalAtomicApi::class)
     private fun triggerCoverPackSync() {
         val targetScope = scope ?: return
-        if (coverSyncJob?.isActive == true) {
-            coverSyncPending = true
+        coverSyncPending.store(true)
+        if (!coverSyncRunning.compareAndSet(expectedValue = false, newValue = true)) {
             return
         }
-        coverSyncPending = false
-        coverSyncJob = targetScope.launch {
-            do {
-                coverSyncPending = false
-                try {
-                    syncCoversNow()
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
-                        AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cover_pack_sync_failed", throwable = e)
+        coverSyncJob = targetScope.launch(IoDispatcher) {
+            var wasCancelled = false
+            try {
+                while (coverSyncPending.exchange(false)) {
+                    try {
+                        syncCoversNow()
+                    } catch (cancelled: CancellationException) {
+                        wasCancelled = true
+                        throw cancelled
+                    } catch (e: Exception) {
+                        if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                            AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cover_pack_sync_failed", throwable = e)
+                        }
                     }
                 }
-            } while (coverSyncPending)
+            } finally {
+                coverSyncRunning.store(false)
+                if (!wasCancelled && coverSyncPending.load()) {
+                    triggerCoverPackSync()
+                }
+            }
         }
     }
 
@@ -303,8 +323,8 @@ class ComicDriveSyncService(
         rootFolderId: String,
         bridge: ComicCoverSyncBridge,
     ): Boolean {
-        val localUploadKeys = bridge.listLocalCoverKeysPrioritized()
         val existingLocalKeys = bridge.existingLocalCoverKeys().toMutableSet()
+        val localUploadKeys = bridge.listLocalCoverKeysPrioritized(existingLocalKeys)
         var coversFolder = accountDrive.findComicCoversFolder(rootFolderId)
         if (coversFolder == null && localUploadKeys.isEmpty()) {
             return false
@@ -316,8 +336,9 @@ class ComicDriveSyncService(
         val manifestFiles = accountDrive.listComicCoverManifestFiles(coversFolder.id)
         var canonicalManifestFile = manifestFiles.firstOrNull()
         val remoteHash = canonicalManifestFile?.appProperties?.get(DRIVE_COMIC_COVER_MANIFEST_HASH)
+        val uploadKeysFingerprint = fingerprintOrderedKeys(localUploadKeys)
         if (manifestFiles.size == 1 && remoteHash != null) {
-            val sig = "$remoteHash|${localUploadKeys.size}|${existingLocalKeys.size}"
+            val sig = "$remoteHash|$uploadKeysFingerprint|${fingerprintKeySet(existingLocalKeys)}"
             if (lastCleanCoverSignatureByAccount[accountKey] == sig) {
                 return false
             }
@@ -337,115 +358,191 @@ class ComicDriveSyncService(
         var hadError = false
         val remoteKeys = mergedPacks.flatMapTo(HashSet()) { it.keys }
 
-        // 1. Download phase (priority packs first, skipping packs with zero missing keys)
-        for (pack in mergedPacks) {
-            val neededKeys = pack.keys.filter { it !in existingLocalKeys }
-            if (neededKeys.isEmpty()) continue
-            val bytes = try {
-                accountDrive.downloadBytes(pack.fileId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                hadError = true
-                continue
-            }
-            val decoded = decodeComicCoverPack(bytes)
-            if (decoded.isEmpty()) continue
-            val missing = LinkedHashMap<String, ByteArray>()
-            for ((k, v) in decoded) {
-                if (k !in existingLocalKeys) {
-                    missing[k] = v
+        // 1. Download phase (priority packs first, skipping packs with zero missing keys; depth-1 prefetch)
+        val packsToDownload = mergedPacks.filter { pack -> pack.keys.any { it !in existingLocalKeys } }
+        if (packsToDownload.isNotEmpty()) {
+            coroutineScope {
+                suspend fun startDownload(pack: ComicCoverPackRefDto): Deferred<Result<ByteArray>> =
+                    async(IoDispatcher) {
+                        try {
+                            Result.success(accountDrive.downloadBytes(pack.fileId))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            Result.failure(e)
+                        }
+                    }
+
+                var nextPrefetch: Deferred<Result<ByteArray>>? = startDownload(packsToDownload[0])
+                try {
+                    for (idx in packsToDownload.indices) {
+                        val currentDeferred = nextPrefetch ?: startDownload(packsToDownload[idx])
+                        nextPrefetch = if (idx + 1 < packsToDownload.size) {
+                            val upcoming = packsToDownload[idx + 1]
+                            if (upcoming.keys.any { it !in existingLocalKeys }) {
+                                startDownload(upcoming)
+                            } else null
+                        } else null
+
+                        val bytes = try {
+                            currentDeferred.await().getOrElse {
+                                hadError = true
+                                continue
+                            }
+                        } catch (cancelled: CancellationException) {
+                            nextPrefetch?.cancel()
+                            throw cancelled
+                        }
+                        val decoded = decodeComicCoverPack(bytes)
+                        if (decoded.isEmpty()) {
+                            if (bytes.isNotEmpty()) hadError = true
+                            continue
+                        }
+                        val missing = LinkedHashMap<String, ByteArray>()
+                        for ((k, v) in decoded) {
+                            if (k !in existingLocalKeys) {
+                                missing[k] = v
+                            }
+                        }
+                        if (missing.isNotEmpty()) {
+                            val saved = bridge.saveCloudCoversBatch(missing)
+                            existingLocalKeys.addAll(missing.keys)
+                            if (saved > 0) localChanged = true
+                        }
+                    }
+                } finally {
+                    nextPrefetch?.cancel()
                 }
-            }
-            if (missing.isNotEmpty()) {
-                val saved = bridge.saveCloudCoversBatch(missing)
-                existingLocalKeys.addAll(missing.keys)
-                if (saved > 0) localChanged = true
             }
         }
 
-        // 2. Upload phase (append-only incremental packs, checkpointing manifest.json after each pack)
+        // 2. Upload phase (append-only incremental packs, parallel downscale/read + pipelined upload)
         val toUpload = localUploadKeys.filter { it !in remoteKeys }
         val mutablePacks = mergedPacks.toMutableList()
         var currentManifestHash = remoteHash
         if (toUpload.isNotEmpty()) {
-            val batch = ArrayList<Pair<String, ByteArray>>()
-            var batchBytes = 0
+            data class PreparedCoverPack(
+                val packId: String,
+                val packBytes: ByteArray,
+                val keys: List<String>,
+            )
 
-            suspend fun flushBatch() {
-                if (batch.isEmpty()) return
-                val packBytes = encodeComicCoverPack(batch)
-                if (packBytes.size <= 8) {
-                    batch.clear()
-                    batchBytes = 0
-                    return
-                }
-                val packId = sha256(packBytes)
-                    .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-                    .take(16)
-                val uploaded = accountDrive.uploadFile(
-                    name = "pack-$packId.nccp",
-                    parentId = coversFolder.id,
-                    appProperties = mapOf(
-                        DRIVE_KIND to DRIVE_KIND_COMIC_COVER_PACK,
-                        DRIVE_COMIC_COVER_PACK_ID to packId,
-                    ),
-                    bytes = packBytes,
-                    mimeType = SEALED_MIME_TYPE,
-                )
-                val keys = batch.map { it.first }.sorted()
-                mutablePacks += ComicCoverPackRefDto(
-                    packId = packId,
-                    fileId = uploaded.id,
-                    byteSize = packBytes.size.toLong(),
-                    keys = keys,
-                )
-                remoteKeys.addAll(keys)
-                val manifestJson = comicSyncJson.encodeToString(
-                    ComicCoverManifestPayload.serializer(),
-                    ComicCoverManifestPayload(packs = mutablePacks),
-                )
-                val hash = sha256Hex(manifestJson)
-                val wire = encodeDeflateWire(manifestJson)
-                val props = mapOf(
-                    DRIVE_KIND to DRIVE_KIND_COMIC_COVER_MANIFEST,
-                    DRIVE_COMIC_COVER_MANIFEST_HASH to hash,
-                )
-                val existingManifest = canonicalManifestFile
-                if (existingManifest == null) {
-                    canonicalManifestFile = accountDrive.createFile(
-                        name = DRIVE_COMIC_COVER_MANIFEST_NAME,
-                        parentId = coversFolder.id,
-                        appProperties = props,
-                        content = wire,
-                        mimeType = "application/json",
-                    )
-                } else {
-                    accountDrive.update(
-                        fileId = existingManifest.id,
-                        appProperties = props,
-                        content = wire,
-                        mimeType = "application/json",
-                    )
-                }
-                currentManifestHash = hash
-                batch.clear()
-                batchBytes = 0
-            }
+            coroutineScope {
+                val preparedChannel = Channel<PreparedCoverPack>(capacity = 1)
+                val readSemaphore = Semaphore(4)
 
-            for (key in toUpload) {
-                val coverBytes = bridge.readCoverBytesForCloudPack(key) ?: continue
-                if (coverBytes.isEmpty()) continue
-                if (batch.isNotEmpty() && batchBytes + coverBytes.size > maxPackBytes) {
-                    flushBatch()
+                val producer = launch(IoDispatcher) {
+                    val batch = ArrayList<Pair<String, ByteArray>>()
+                    var batchBytes = 0
+
+                    suspend fun emitBatch() {
+                        if (batch.isEmpty()) return
+                        val packBytes = encodeComicCoverPack(batch)
+                        if (packBytes.size <= 8) {
+                            batch.clear()
+                            batchBytes = 0
+                            return
+                        }
+                        val packId = sha256(packBytes)
+                            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+                            .take(16)
+                        val keys = batch.map { it.first }.sorted()
+                        batch.clear()
+                        batchBytes = 0
+                        preparedChannel.send(PreparedCoverPack(packId, packBytes, keys))
+                    }
+
+                    try {
+                        val chunkSize = 32
+                        var offset = 0
+                        while (offset < toUpload.size) {
+                            val end = minOf(offset + chunkSize, toUpload.size)
+                            val chunkDeferreds = ArrayList<Deferred<Pair<String, ByteArray?>>>(end - offset)
+                            for (i in offset until end) {
+                                val key = toUpload[i]
+                                chunkDeferreds += async(IoDispatcher) {
+                                    readSemaphore.withPermit {
+                                        key to bridge.readCoverBytesForCloudPack(key)
+                                    }
+                                }
+                            }
+                            for (deferred in chunkDeferreds) {
+                                val (key, coverBytes) = deferred.await()
+                                if (coverBytes == null || coverBytes.isEmpty()) continue
+                                if (batch.isNotEmpty() && batchBytes + coverBytes.size > maxPackBytes) {
+                                    emitBatch()
+                                }
+                                batch += key to coverBytes
+                                batchBytes += coverBytes.size + key.length + 6
+                                if (batchBytes >= maxPackBytes) {
+                                    emitBatch()
+                                }
+                            }
+                            offset = end
+                        }
+                        emitBatch()
+                        preparedChannel.close()
+                    } catch (t: Throwable) {
+                        preparedChannel.close(t)
+                        throw t
+                    }
                 }
-                batch += key to coverBytes
-                batchBytes += coverBytes.size + key.length + 6
-                if (batchBytes >= maxPackBytes) {
-                    flushBatch()
+
+                try {
+                    for (pack in preparedChannel) {
+                        val uploaded = accountDrive.uploadFile(
+                            name = "pack-${pack.packId}.nccp",
+                            parentId = coversFolder.id,
+                            appProperties = mapOf(
+                                DRIVE_KIND to DRIVE_KIND_COMIC_COVER_PACK,
+                                DRIVE_COMIC_COVER_PACK_ID to pack.packId,
+                            ),
+                            bytes = pack.packBytes,
+                            mimeType = SEALED_MIME_TYPE,
+                        )
+                        mutablePacks += ComicCoverPackRefDto(
+                            packId = pack.packId,
+                            fileId = uploaded.id,
+                            byteSize = pack.packBytes.size.toLong(),
+                            keys = pack.keys,
+                        )
+                        remoteKeys.addAll(pack.keys)
+                        val manifestJson = comicSyncJson.encodeToString(
+                            ComicCoverManifestPayload.serializer(),
+                            ComicCoverManifestPayload(packs = mutablePacks),
+                        )
+                        val hash = sha256Hex(manifestJson)
+                        val wire = encodeDeflateWire(manifestJson)
+                        val props = mapOf(
+                            DRIVE_KIND to DRIVE_KIND_COMIC_COVER_MANIFEST,
+                            DRIVE_COMIC_COVER_MANIFEST_HASH to hash,
+                        )
+                        val existingManifest = canonicalManifestFile
+                        if (existingManifest == null) {
+                            canonicalManifestFile = accountDrive.createFile(
+                                name = DRIVE_COMIC_COVER_MANIFEST_NAME,
+                                parentId = coversFolder.id,
+                                appProperties = props,
+                                content = wire,
+                                mimeType = "application/json",
+                            )
+                        } else {
+                            accountDrive.update(
+                                fileId = existingManifest.id,
+                                appProperties = props,
+                                content = wire,
+                                mimeType = "application/json",
+                            )
+                        }
+                        currentManifestHash = hash
+                    }
+                    producer.join()
+                } catch (t: Throwable) {
+                    preparedChannel.cancel()
+                    producer.cancel()
+                    throw t
                 }
             }
-            flushBatch()
         } else if (manifestFiles.size > 1 && mutablePacks.isNotEmpty()) {
             val manifestJson = comicSyncJson.encodeToString(
                 ComicCoverManifestPayload.serializer(),
@@ -471,9 +568,40 @@ class ComicDriveSyncService(
 
         if (!hadError && currentManifestHash != null) {
             lastCleanCoverSignatureByAccount[accountKey] =
-                "$currentManifestHash|${localUploadKeys.size}|${existingLocalKeys.size}"
+                "$currentManifestHash|$uploadKeysFingerprint|${fingerprintKeySet(existingLocalKeys)}"
         }
         return localChanged
+    }
+
+    private fun fnv1a64(value: String): Long {
+        var hash = -3750763034362895579L
+        for (i in value.indices) {
+            hash = (hash xor value[i].code.toLong()) * 1099511628211L
+        }
+        return hash
+    }
+
+    private fun fingerprintOrderedKeys(keys: List<String>): String {
+        var hash = -3750763034362895579L
+        for (key in keys) {
+            hash = (hash xor key.length.toLong()) * 1099511628211L
+            for (i in key.indices) {
+                hash = (hash xor key[i].code.toLong()) * 1099511628211L
+            }
+            hash = (hash xor 0xffL) * 1099511628211L
+        }
+        return "${keys.size}:${hash.toULong().toString(16)}"
+    }
+
+    private fun fingerprintKeySet(keys: Set<String>): String {
+        var xorAcc = 0L
+        var sumAcc = 0L
+        for (key in keys) {
+            val h = fnv1a64(key)
+            xorAcc = xorAcc xor h
+            sumAcc += h
+        }
+        return "${keys.size}:${xorAcc.toULong().toString(16)}:${sumAcc.toULong().toString(16)}"
     }
 
     private suspend fun syncCatalogForAccount(

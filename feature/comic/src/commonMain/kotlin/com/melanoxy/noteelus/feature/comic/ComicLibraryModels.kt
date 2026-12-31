@@ -275,55 +275,78 @@ data class ComicSeriesGroup(
 ) {
     val uniqueKey: String
         get() = "${if (isStandaloneBucket) "standalone" else "series"}|$seriesName"
-    val readCount: Int get() = items.count { it.readStatus == ComicReadStatus.READ }
-    val readingCount: Int get() = items.count { it.readStatus == ComicReadStatus.READING }
+    val readCount: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.count { it.readStatus == ComicReadStatus.READ }
+    }
+    val readingCount: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.count { it.readStatus == ComicReadStatus.READING }
+    }
     val leadItem: ComicLibraryItem get() = items.first()
-    val isFavorite: Boolean get() = items.any { it.isFavorite }
-    val isOfflineUnavailable: Boolean get() = items.all { it.isOfflineUnavailable }
-    val isOnlineOnly: Boolean get() = items.all { it.isOnlineOnly }
-    val isExternal: Boolean get() = items.any { it.isExternal }
-    val effectiveManga: Boolean get() = items.any { it.effectiveManga }
-    val lastReadAt: Long get() = items.maxOfOrNull { it.lastReadAt } ?: 0L
-    val latestUpdatedAtMillis: Long get() = items.maxOfOrNull { it.updatedAtMillis } ?: 0L
-    val totalPageCount: Int get() = items.sumOf { it.progress.pageCount.coerceAtLeast(0) }
-    val yearSpanLabel: String?
-        get() {
-            val years = items.mapNotNull {
-                it.effectiveMetadata?.year ?: extractYearFromComicTitle(it.effectiveTitle)
-            }
-            if (years.isEmpty()) return null
-            val min = years.min()
-            val max = years.max()
-            return if (min == max) "$min" else "$min–$max"
+    val isFavorite: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.any { it.isFavorite }
+    }
+    val isOfflineUnavailable: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.all { it.isOfflineUnavailable }
+    }
+    val isOnlineOnly: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.all { it.isOnlineOnly }
+    }
+    val isExternal: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.any { it.isExternal }
+    }
+    val effectiveManga: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.any { it.effectiveManga }
+    }
+    val lastReadAt: Long by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.maxOfOrNull { it.lastReadAt } ?: 0L
+    }
+    val latestUpdatedAtMillis: Long by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.maxOfOrNull { it.updatedAtMillis } ?: 0L
+    }
+    val totalPageCount: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.sumOf { it.progress.pageCount.coerceAtLeast(0) }
+    }
+    val yearSpanLabel: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val years = items.mapNotNull {
+            it.effectiveMetadata?.year ?: extractYearFromComicTitle(it.effectiveTitle)
         }
-    val progressFraction: Float
-        get() = when {
+        if (years.isEmpty()) return@lazy null
+        val min = years.min()
+        val max = years.max()
+        if (min == max) "$min" else "$min–$max"
+    }
+    val progressFraction: Float by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        when {
             items.isEmpty() -> 0f
             items.size == 1 -> leadItem.progress.progressFraction
             else -> (items.sumOf { it.progress.progressFraction.toDouble() } / items.size).toFloat().coerceIn(0f, 1f)
         }
-    val nextToReadItem: ComicLibraryItem
-        get() = items.filter { it.readStatus == ComicReadStatus.READING }.maxByOrNull { it.lastReadAt }
+    }
+    val nextToReadItem: ComicLibraryItem by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.filter { it.readStatus == ComicReadStatus.READING }.maxByOrNull { it.lastReadAt }
             ?: items.firstOrNull { it.readStatus == ComicReadStatus.UNREAD }
             ?: leadItem
-    val mergedMetadata: ComicBookMetadata?
-        get() {
-            val metas = items.mapNotNull { it.effectiveMetadata }
-            if (metas.isEmpty()) return null
-            val first = metas.first()
-            return ComicBookMetadata(
-                title = seriesName,
-                series = seriesName,
-                writer = metas.firstNotNullOfOrNull { it.writer?.takeIf(String::isNotBlank) },
-                penciller = metas.firstNotNullOfOrNull { it.penciller?.takeIf(String::isNotBlank) },
-                publisher = metas.firstNotNullOfOrNull { it.publisher?.takeIf(String::isNotBlank) },
-                year = metas.mapNotNull { it.year }.minOrNull(),
-                genre = metas.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) },
-                summary = metas.firstNotNullOfOrNull { it.summary?.takeIf(String::isNotBlank) },
-                languageIso = first.languageIso,
-                manga = first.manga,
-            )
-        }
+    }
+    val mergedMetadata: ComicBookMetadata? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val metas = items.mapNotNull { it.effectiveMetadata }
+        if (metas.isEmpty()) return@lazy null
+        val first = metas.first()
+        ComicBookMetadata(
+            title = seriesName,
+            series = seriesName,
+            writer = metas.firstNotNullOfOrNull { it.writer?.takeIf(String::isNotBlank) },
+            penciller = metas.firstNotNullOfOrNull { it.penciller?.takeIf(String::isNotBlank) },
+            publisher = metas.firstNotNullOfOrNull { it.publisher?.takeIf(String::isNotBlank) },
+            year = metas.mapNotNull { it.year }.minOrNull(),
+            genre = metas.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) },
+            summary = metas.firstNotNullOfOrNull { it.summary?.takeIf(String::isNotBlank) },
+            languageIso = first.languageIso,
+            manga = first.manga,
+        )
+    }
+    internal val normalizedAuthors: Set<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        extractNormalizedAuthors(this)
+    }
 }
 
 private val SERIES_PATTERNS = listOf(
@@ -1432,25 +1455,37 @@ data class ComicFolderNode(
         val withoutCovers = items.filter { it.coverPosterPath == null }
         (withCovers + withoutCovers).take(3)
     }
-    val readCount: Int get() = items.count { it.readStatus == ComicReadStatus.READ }
-    val isFavorite: Boolean get() = items.any { it.isFavorite }
-    val isOfflineUnavailable: Boolean get() = items.all { it.isOfflineUnavailable }
-    val lastReadAt: Long get() = items.maxOfOrNull { it.lastReadAt } ?: 0L
-    val latestUpdatedAtMillis: Long get() = items.maxOfOrNull { it.updatedAtMillis } ?: 0L
-    val totalPageCount: Int get() = items.sumOf { it.progress.pageCount.coerceAtLeast(0) }
-    val yearSpanLabel: String?
-        get() {
-            val years = items.mapNotNull {
-                it.effectiveMetadata?.year ?: extractYearFromComicTitle(it.effectiveTitle)
-            }
-            if (years.isEmpty()) return null
-            val min = years.min()
-            val max = years.max()
-            return if (min == max) "$min" else "$min–$max"
+    val readCount: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.count { it.readStatus == ComicReadStatus.READ }
+    }
+    val isFavorite: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.any { it.isFavorite }
+    }
+    val isOfflineUnavailable: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.all { it.isOfflineUnavailable }
+    }
+    val lastReadAt: Long by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.maxOfOrNull { it.lastReadAt } ?: 0L
+    }
+    val latestUpdatedAtMillis: Long by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.maxOfOrNull { it.updatedAtMillis } ?: 0L
+    }
+    val totalPageCount: Int by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.sumOf { it.progress.pageCount.coerceAtLeast(0) }
+    }
+    val yearSpanLabel: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val years = items.mapNotNull {
+            it.effectiveMetadata?.year ?: extractYearFromComicTitle(it.effectiveTitle)
         }
-    val progressFraction: Float
-        get() = if (items.isEmpty()) 0f
+        if (years.isEmpty()) return@lazy null
+        val min = years.min()
+        val max = years.max()
+        if (min == max) "$min" else "$min–$max"
+    }
+    val progressFraction: Float by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        if (items.isEmpty()) 0f
         else (items.sumOf { it.progress.progressFraction.toDouble() } / items.size).toFloat().coerceIn(0f, 1f)
+    }
 }
 
 @Immutable
@@ -1516,26 +1551,124 @@ fun leadCoversForStack(items: List<ComicLibraryItem>): List<ComicLibraryItem> {
     }
 }
 
-private fun hasMultipleExternalSources(items: List<ComicLibraryItem>): Boolean =
-    items.asSequence()
-        .filter { it.isExternal }
-        .mapNotNull { it.externalSourceId }
-        .distinct()
-        .take(2)
-        .count() > 1
+private fun hasMultipleExternalSources(items: List<ComicLibraryItem>): Boolean {
+    var firstId: String? = null
+    for (i in items.indices) {
+        val item = items[i]
+        if (!item.isExternal) continue
+        val id = item.externalSourceId ?: continue
+        if (firstId == null) {
+            firstId = id
+        } else if (id != firstId) {
+            return true
+        }
+    }
+    return false
+}
+
+private fun isRangeNonBlank(s: String, start: Int, end: Int): Boolean {
+    for (i in start until end) {
+        if (!s[i].isWhitespace()) return true
+    }
+    return false
+}
+
+/**
+ * Returns the exclusive end index in [rawRel] before the final non-blank filename segment,
+ * or 0 if [rawRel] has <= 1 non-blank slash-delimited segments.
+ */
+private fun findFolderSegmentsEnd(rawRel: String): Int {
+    var i = rawRel.length
+    while (i > 0) {
+        while (i > 0 && (rawRel[i - 1] == '/' || rawRel[i - 1] == '\\')) i--
+        val segEnd = i
+        while (i > 0 && rawRel[i - 1] != '/' && rawRel[i - 1] != '\\') i--
+        val segStart = i
+        if (segStart < segEnd && isRangeNonBlank(rawRel, segStart, segEnd)) {
+            return segStart
+        }
+    }
+    return 0
+}
+
+/**
+ * Finds the next non-blank slash-delimited segment `[start, end)` in `rawRel[from..limit)` and
+ * returns packed `Long` (`(start.toLong() shl 32) or (end.toLong() and 0xFFFFFFFFL)`), or `-1L`.
+ */
+private fun nextNonBlankSegment(rawRel: String, from: Int, limit: Int): Long {
+    var i = from
+    while (i < limit) {
+        while (i < limit && (rawRel[i] == '/' || rawRel[i] == '\\')) i++
+        if (i >= limit) return -1L
+        val segStart = i
+        while (i < limit && rawRel[i] != '/' && rawRel[i] != '\\') i++
+        val segEnd = i
+        if (isRangeNonBlank(rawRel, segStart, segEnd)) {
+            return (segStart.toLong() shl 32) or (segEnd.toLong() and 0xFFFF_FFFFL)
+        }
+    }
+    return -1L
+}
+
+private fun segStart(packed: Long): Int = (packed ushr 32).toInt()
+private fun segEnd(packed: Long): Int = packed.toInt()
+
+/**
+ * Matches [prefix] case-insensitively against [item]'s external folder segments without allocating
+ * any intermediate lists or substrings. Returns the scan offset inside `rawRel[0 until folderEnd]`
+ * right after matching [prefix], or `-1` if [item]'s folder segments do not start with [prefix].
+ */
+private fun matchExternalFolderPrefix(
+    item: ComicLibraryItem,
+    includeOriginPrefix: Boolean,
+    prefix: List<String>,
+    rawRel: String,
+    folderEnd: Int,
+): Int {
+    val hasOrigin = includeOriginPrefix && item.originLabel.isNotBlank()
+    var segIdx = 0
+    var pos = 0
+    if (hasOrigin && prefix.isNotEmpty()) {
+        if (!item.originLabel.equals(prefix[0], ignoreCase = true)) return -1
+        segIdx = 1
+    }
+    while (segIdx < prefix.size) {
+        val packed = nextNonBlankSegment(rawRel, pos, folderEnd)
+        if (packed < 0L) return -1
+        val s = segStart(packed)
+        val e = segEnd(packed)
+        val target = prefix[segIdx]
+        if (e - s != target.length || !rawRel.regionMatches(s, target, 0, target.length, ignoreCase = true)) {
+            return -1
+        }
+        pos = e + 1
+        segIdx++
+    }
+    return pos
+}
 
 private fun externalItemFolderSegments(
     item: ComicLibraryItem,
     includeOriginPrefix: Boolean,
 ): List<String> {
     val rawRel = item.externalRelativePath.orEmpty()
-    val parts = rawRel.split('/', '\\').filter { it.isNotBlank() }
-    val folderParts = if (parts.size > 1) parts.dropLast(1) else emptyList()
-    return if (includeOriginPrefix && item.originLabel.isNotBlank()) {
-        listOf(item.originLabel) + folderParts
-    } else {
-        folderParts
+    val folderEnd = findFolderSegmentsEnd(rawRel)
+    val hasOrigin = includeOriginPrefix && item.originLabel.isNotBlank()
+    if (folderEnd <= 0 && !hasOrigin) return emptyList()
+    val result = ArrayList<String>(4)
+    if (hasOrigin) {
+        result += item.originLabel
     }
+    var pos = 0
+    while (pos < folderEnd) {
+        val packed = nextNonBlankSegment(rawRel, pos, folderEnd)
+        if (packed < 0L) break
+        val s = segStart(packed)
+        val e = segEnd(packed)
+        result += rawRel.substring(s, e)
+        pos = e + 1
+    }
+    return result
 }
 
 /**
@@ -1547,13 +1680,17 @@ fun itemsInsideComicFolder(
 ): List<ComicLibraryItem> {
     if (folderPath.isEmpty()) return emptyList()
     val multiSource = hasMultipleExternalSources(items)
-    return items.filter { item ->
-        if (!item.isExternal) return@filter false
-        val segments = externalItemFolderSegments(item, multiSource)
-        segments.size >= folderPath.size && folderPath.indices.all { idx ->
-            segments[idx].equals(folderPath[idx], ignoreCase = true)
+    val out = ArrayList<ComicLibraryItem>()
+    for (i in items.indices) {
+        val item = items[i]
+        if (!item.isExternal) continue
+        val rawRel = item.externalRelativePath.orEmpty()
+        val folderEnd = findFolderSegmentsEnd(rawRel)
+        if (matchExternalFolderPrefix(item, multiSource, folderPath, rawRel, folderEnd) >= 0) {
+            out += item
         }
     }
+    return out
 }
 
 /**
@@ -1588,26 +1725,24 @@ fun resolveSeriesParentFolderPath(
     val commonPath = first.take(prefixLen)
 
     val groupKeys = group.items.mapTo(HashSet()) { it.uniqueKey }
-    fun startsWithCommonPath(segments: List<String>): Boolean {
-        if (segments.size < commonPath.size) return false
-        for (i in commonPath.indices) {
-            if (!segments[i].equals(commonPath[i], ignoreCase = true)) return false
-        }
-        return true
-    }
 
     return if (group.items.size == 1) {
         val hasSiblingInCommonPath = allItems.any { item ->
-            item.isExternal &&
-                item.uniqueKey !in groupKeys &&
-                startsWithCommonPath(externalItemFolderSegments(item, multiSource))
+            if (!item.isExternal || item.uniqueKey in groupKeys) return@any false
+            val rawRel = item.externalRelativePath.orEmpty()
+            val folderEnd = findFolderSegmentsEnd(rawRel)
+            matchExternalFolderPrefix(item, multiSource, commonPath, rawRel, folderEnd) >= 0
         }
         if (hasSiblingInCommonPath) commonPath else commonPath.dropLast(1)
     } else {
         val hasSiblingSubfolderInCommonPath = allItems.any { item ->
             if (!item.isExternal || item.uniqueKey in groupKeys) return@any false
-            val segs = externalItemFolderSegments(item, multiSource)
-            segs.size > commonPath.size && startsWithCommonPath(segs)
+            val rawRel = item.externalRelativePath.orEmpty()
+            val folderEnd = findFolderSegmentsEnd(rawRel)
+            val afterPos = matchExternalFolderPrefix(item, multiSource, commonPath, rawRel, folderEnd)
+            if (afterPos < 0) return@any false
+            val usingOriginAtZero = multiSource && item.originLabel.isNotBlank() && commonPath.isEmpty()
+            usingOriginAtZero || nextNonBlankSegment(rawRel, afterPos, folderEnd) >= 0L
         }
         if (hasSiblingSubfolderInCommonPath) commonPath else commonPath.dropLast(1)
     }
@@ -1649,37 +1784,54 @@ fun buildComicFolderView(
     val depth = currentPath.size
 
     for (item in items) {
-        val segments: List<String> = if (item.isExternal) {
-            externalItemFolderSegments(item, hasMultipleExternalSources)
-        } else {
-            val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
-            val info = series?.let { internalSeriesCounts[it.lowercase()] }
-            if (info != null && info.second >= 2) listOf(info.first) else emptyList()
-        }
+        if (item.isExternal) {
+            val rawRel = item.externalRelativePath.orEmpty()
+            val folderEnd = findFolderSegmentsEnd(rawRel)
+            val afterPos = matchExternalFolderPrefix(item, hasMultipleExternalSources, currentPath, rawRel, folderEnd)
+            if (afterPos < 0) continue
 
-        if (segments.size < depth) continue
-        var prefixMatches = true
-        for (i in 0 until depth) {
-            if (!segments[i].equals(currentPath[i], ignoreCase = true)) {
-                prefixMatches = false
-                break
+            val hasOrigin = hasMultipleExternalSources && item.originLabel.isNotBlank()
+            val childFromOrigin = hasOrigin && depth == 0
+            val childName: String
+            var scanPos = afterPos
+            if (childFromOrigin) {
+                childName = item.originLabel
+            } else {
+                val childPacked = nextNonBlankSegment(rawRel, scanPos, folderEnd)
+                if (childPacked < 0L) {
+                    directAlbums += ComicBrowseEntry.Album(item)
+                    continue
+                }
+                childName = rawRel.substring(segStart(childPacked), segEnd(childPacked))
+                scanPos = segEnd(childPacked) + 1
             }
-        }
-        if (!prefixMatches) continue
 
-        if (segments.size == depth) {
-            directAlbums += ComicBrowseEntry.Album(item)
-        } else {
-            val childName = segments[depth]
             val childKey = childName.lowercase()
             val bucket = childBuckets.getOrPut(childKey) { FolderBucket(displayName = childName) }
             bucket.items += item
-            if (segments.size > depth + 1) {
-                val subKey = segments[depth + 1].lowercase()
+
+            val subPacked = nextNonBlankSegment(rawRel, scanPos, folderEnd)
+            if (subPacked >= 0L) {
+                val subKey = rawRel.substring(segStart(subPacked), segEnd(subPacked)).lowercase()
                 bucket.subCounts[subKey] = (bucket.subCounts[subKey] ?: 0) + 1
-                if (segments.size > depth + 2) {
+                if (nextNonBlankSegment(rawRel, segEnd(subPacked) + 1, folderEnd) >= 0L) {
                     bucket.subHasDeeperSubfolder += subKey
                 }
+            }
+        } else {
+            val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
+            val info = series?.let { internalSeriesCounts[it.lowercase()] }
+            val internalSeg = if (info != null && info.second >= 2) info.first else null
+            if (depth == 0) {
+                if (internalSeg == null) {
+                    directAlbums += ComicBrowseEntry.Album(item)
+                } else {
+                    val childKey = internalSeg.lowercase()
+                    val bucket = childBuckets.getOrPut(childKey) { FolderBucket(displayName = internalSeg) }
+                    bucket.items += item
+                }
+            } else if (depth == 1 && internalSeg != null && internalSeg.equals(currentPath[0], ignoreCase = true)) {
+                directAlbums += ComicBrowseEntry.Album(item)
             }
         }
     }

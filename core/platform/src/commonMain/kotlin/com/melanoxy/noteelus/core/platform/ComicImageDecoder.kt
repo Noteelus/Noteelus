@@ -19,3 +19,31 @@ expect fun encodeComicBitmapToJpeg(
     normalizedCrop: Rect? = null,
     quality: Int = 88,
 ): ByteArray?
+
+/**
+ * Downscales encoded image [bytes] to at most [maxWidthPx] width and re-encodes as JPEG at
+ * [quality] when the source width exceeds [maxWidthPx]. Returns `null` when the source width is
+ * already `<= maxWidthPx` (or invalid), allowing callers to keep the original bytes untouched.
+ */
+expect fun downscaleComicJpeg(
+    bytes: ByteArray,
+    maxWidthPx: Int = 220,
+    quality: Int = 72,
+): ByteArray?
+
+/**
+ * Produces an offscreen center-cropped (when [targetAspect] > 0f), downscaled, and Gaussian-blurred
+ * [ImageBitmap] matching Compose's `Modifier.blur(radius)` (`sigma = 0.57735f * radiusPx + 0.5f`,
+ * `FilterTileMode.CLAMP`), or `null` on platforms where UI falls back to `Modifier.blur`.
+ *
+ * When [targetDisplayWidthPx] > 0f, blur sigma is scaled by `outWidth / targetDisplayWidthPx` so a
+ * small cover stretched across a wide container blurs with the exact same screen-space fraction as
+ * `Modifier.blur(radius)` on the full-size container.
+ */
+expect fun blurComicImageBitmap(
+    bitmap: ImageBitmap,
+    radiusPx: Float,
+    targetAspect: Float = 0f,
+    maxDimPx: Int = 180,
+    targetDisplayWidthPx: Float = 0f,
+): ImageBitmap?

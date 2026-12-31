@@ -1,11 +1,16 @@
 package com.melanoxy.noteelus.data.search.semantic
 
 import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 
 data class CachedSemanticVector(
     val itemKey: String,
@@ -33,6 +38,11 @@ class SemanticVectorMemoryCache(
     private val vault: ContainerVault?,
     private val appLock: AppLock? = null,
 ) {
+    private data class CorpusCacheKey(
+        val modelVersion: String?,
+        val modality: SemanticModality,
+    )
+
     private val mutex = Mutex()
 
     private var cachedModelId: String? = null
@@ -41,12 +51,22 @@ class SemanticVectorMemoryCache(
     private var cachedKeySwaps: Int = -1
     private var cachedGeneration: Long = -1L
     private var entries: List<CachedSemanticVector> = emptyList()
+    private var cachedModelComicEntries: List<ComicVectorEntry> = emptyList()
 
-    @kotlin.concurrent.Volatile
-    private var generation: Long = 0L
+    private var cachedAllComicGeneration: Long = -1L
+    private var allComicEntries: List<ComicVectorEntry> = emptyList()
 
+    private var cachedCorpusGeneration: Long = -1L
+    @Volatile
+    private var comicCorpora: Map<CorpusCacheKey, ComicSimilarityCorpus> = emptyMap()
+
+    @OptIn(ExperimentalAtomicApi::class)
+    private val generation = AtomicLong(0L)
+
+    @OptIn(ExperimentalAtomicApi::class)
     fun invalidate() {
-        generation++
+        generation.incrementAndFetch()
+        comicCorpora = emptyMap()
     }
 
     suspend fun clearAndZero() {
@@ -97,34 +117,139 @@ class SemanticVectorMemoryCache(
                 clearLocked()
                 return@withLock emptyList()
             }
-            val vaultState = vault?.state?.value
-            val openNow = vaultState?.open.orEmpty()
-            val swapsNow = vaultState?.keySwaps ?: 0
-            val genNow = generation
-
-            if (cachedModelId == modelId &&
-                cachedModelVersion == modelVersion &&
-                cachedOpenContainers == openNow &&
-                cachedKeySwaps == swapsNow &&
-                cachedGeneration == genNow
-            ) {
-                return@withLock entries
-            }
-
-            clearLocked()
-            val rows = vectorDao.getLiveForModel(modelId, modelVersion)
-            val decoded = ArrayList<CachedSemanticVector>(rows.size)
-            for (row in rows) {
-                decodeRow(row, openNow)?.let { decoded += it }
-            }
-            cachedModelId = modelId
-            cachedModelVersion = modelVersion
-            cachedOpenContainers = openNow
-            cachedKeySwaps = swapsNow
-            cachedGeneration = genNow
-            entries = decoded
-            decoded
+            getLiveForModelLocked(modelId, modelVersion)
         }
+    }
+
+    suspend fun getComicEntries(
+        modelId: String = SEMANTIC_MODEL_ID,
+        modelVersion: String? = null,
+    ): List<ComicVectorEntry> {
+        if (appLock?.state?.value?.isLocked == true) {
+            clearAndZero()
+            return emptyList()
+        }
+        return mutex.withLock {
+            if (appLock?.state?.value?.isLocked == true) {
+                clearLocked()
+                return@withLock emptyList()
+            }
+            if (modelVersion != null) {
+                getLiveForModelLocked(modelId, modelVersion)
+                cachedModelComicEntries
+            } else {
+                getAllComicEntriesLocked()
+            }
+        }
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    suspend fun getComicSimilarityCorpus(
+        modelVersion: String? = null,
+        modality: SemanticModality,
+        modelId: String = SEMANTIC_MODEL_ID,
+    ): ComicSimilarityCorpus? {
+        if (appLock?.state?.value?.isLocked == true) {
+            clearAndZero()
+            return null
+        }
+        return mutex.withLock {
+            if (appLock?.state?.value?.isLocked == true) {
+                clearLocked()
+                return@withLock null
+            }
+            val genNow = generation.load()
+            if (cachedCorpusGeneration != genNow) {
+                comicCorpora = emptyMap()
+                cachedCorpusGeneration = genNow
+            }
+            val cacheKey = CorpusCacheKey(modelVersion = modelVersion, modality = modality)
+            comicCorpora[cacheKey]?.let { return@withLock it }
+
+            val sourceEntries = if (modelVersion != null) {
+                getLiveForModelLocked(modelId, modelVersion)
+                cachedModelComicEntries
+            } else {
+                getAllComicEntriesLocked()
+            }
+            if (sourceEntries.isEmpty()) return@withLock null
+            val corpus = ComicSemanticEngine.buildSimilarityCorpus(sourceEntries, modality)
+            if (generation.load() == genNow) {
+                comicCorpora = comicCorpora + (cacheKey to corpus)
+            }
+            corpus
+        }
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    private suspend fun getLiveForModelLocked(
+        modelId: String,
+        modelVersion: String,
+    ): List<CachedSemanticVector> {
+        val vaultState = vault?.state?.value
+        val openNow = vaultState?.open.orEmpty()
+        val swapsNow = vaultState?.keySwaps ?: 0
+        val genNow = generation.load()
+
+        if (cachedModelId == modelId &&
+            cachedModelVersion == modelVersion &&
+            cachedOpenContainers == openNow &&
+            cachedKeySwaps == swapsNow &&
+            cachedGeneration == genNow
+        ) {
+            return entries
+        }
+
+        val versionChanged = cachedModelId != modelId || cachedModelVersion != modelVersion
+        clearModelLocked()
+        if (versionChanged || cachedCorpusGeneration != genNow) {
+            comicCorpora = emptyMap()
+            cachedCorpusGeneration = genNow
+        }
+        val rows = vectorDao.getLiveForModel(modelId, modelVersion)
+        val decoded = ArrayList<CachedSemanticVector>(rows.size)
+        val comicDecoded = ArrayList<ComicVectorEntry>()
+        for (row in rows) {
+            decodeRow(row, openNow)?.let { cached ->
+                decoded += cached
+                if (cached.ownerKind == SEMANTIC_OWNER_COMIC_SERIES) {
+                    comicDecoded += ComicVectorEntry(
+                        seriesKey = cached.ownerUuid,
+                        modality = cached.modality,
+                        vectorBytes = cached.vectorBytes,
+                    )
+                }
+            }
+        }
+        cachedModelId = modelId
+        cachedModelVersion = modelVersion
+        cachedOpenContainers = openNow
+        cachedKeySwaps = swapsNow
+        cachedGeneration = genNow
+        entries = decoded
+        cachedModelComicEntries = comicDecoded
+        return decoded
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    private suspend fun getAllComicEntriesLocked(): List<ComicVectorEntry> {
+        val genNow = generation.load()
+        if (cachedAllComicGeneration == genNow) {
+            return allComicEntries
+        }
+        val rows = vectorDao.getLiveByOwnerKind(SEMANTIC_OWNER_COMIC_SERIES)
+        val decoded = rows.mapNotNull { row ->
+            val bytes = row.vectorBytes ?: return@mapNotNull null
+            val modality = SemanticModality.fromWire(row.modality) ?: SemanticModality.TEXT
+            ComicVectorEntry(
+                seriesKey = row.ownerUuid,
+                modality = modality,
+                vectorBytes = bytes,
+            )
+        }
+        allComicEntries = decoded
+        cachedAllComicGeneration = genNow
+        return decoded
     }
 
     private suspend fun decodeRow(
@@ -174,17 +299,26 @@ class SemanticVectorMemoryCache(
         }
     }
 
-    private fun clearLocked() {
+    private fun clearModelLocked() {
         for (entry in entries) {
             if (entry.containerUuid != null) {
                 entry.vectorBytes.fill(0)
             }
         }
         entries = emptyList()
+        cachedModelComicEntries = emptyList()
         cachedModelId = null
         cachedModelVersion = null
         cachedOpenContainers = emptySet()
         cachedKeySwaps = -1
         cachedGeneration = -1L
+    }
+
+    private fun clearLocked() {
+        clearModelLocked()
+        allComicEntries = emptyList()
+        cachedAllComicGeneration = -1L
+        comicCorpora = emptyMap()
+        cachedCorpusGeneration = -1L
     }
 }

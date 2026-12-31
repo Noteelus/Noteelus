@@ -35,7 +35,6 @@ import com.melanoxy.noteelus.data.search.semantic.ComicSemanticMode
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticSeriesInput
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticStats
 import com.melanoxy.noteelus.data.search.semantic.ComicSimilarSeriesResult
-import com.melanoxy.noteelus.data.search.semantic.ComicVectorEntry
 import com.melanoxy.noteelus.data.search.semantic.DesktopAgendaSemanticRanker
 import com.melanoxy.noteelus.data.search.semantic.DesktopSemanticIndexer
 import com.melanoxy.noteelus.data.search.semantic.DesktopSettingsSemanticIndex
@@ -552,7 +551,8 @@ class DesktopSemanticCoordinator(
                 var indexedVisual = 0
                 var mutated = false
                 var newlyIndexedSinceSync = 0
-                val pendingUpserts = ArrayList<SemanticVectorEntity>(4)
+                var pendingItemsSinceFlush = 0
+                val pendingUpserts = ArrayList<SemanticVectorEntity>(40)
 
                 try {
                     val existingByKey = vectorDao.getAllPlainForSpaceIncludingDeleted(SEMANTIC_COMIC_SPACE_UUID)
@@ -635,23 +635,29 @@ class DesktopSemanticCoordinator(
                         )
                         _comicIndexProgress.value = initial
                         SemanticSearchBridge.updateComicProgress(initial)
+                        var lastProgressEmitAt = System.currentTimeMillis()
 
                         for (dirty in dirtyInputs) {
                             coroutineContext.ensureActive()
                             val input = dirty.input
                             processed++
-                            val textProgress = ComicSemanticIndexProgress(
-                                processed = processed,
-                                total = total,
-                                indexedText = indexedText,
-                                indexedVisual = indexedVisual,
-                                isRunning = true,
-                                isFinished = false,
-                                currentLabel = input.seriesName,
-                            )
-                            _comicIndexProgress.value = textProgress
-                            SemanticSearchBridge.updateComicProgress(textProgress)
+                            val nowMs = System.currentTimeMillis()
+                            if (processed == alreadyDone + 1 || processed == total || nowMs - lastProgressEmitAt >= 150L) {
+                                lastProgressEmitAt = nowMs
+                                val textProgress = ComicSemanticIndexProgress(
+                                    processed = processed,
+                                    total = total,
+                                    indexedText = indexedText,
+                                    indexedVisual = indexedVisual,
+                                    isRunning = true,
+                                    isFinished = false,
+                                    currentLabel = input.seriesName,
+                                )
+                                _comicIndexProgress.value = textProgress
+                                SemanticSearchBridge.updateComicProgress(textProgress)
+                            }
 
+                            var itemProducedVector = false
                             if (dirty.needsText) {
                                 val textKey = ComicSemanticEngine.itemKeyText(input.seriesKey)
                                 val vec = runCatching {
@@ -677,6 +683,7 @@ class DesktopSemanticCoordinator(
                                         deletedAt = null,
                                     )
                                     indexedText++
+                                    itemProducedVector = true
                                     mutated = true
                                 }
                             }
@@ -727,21 +734,35 @@ class DesktopSemanticCoordinator(
                                             deletedAt = null,
                                         )
                                         indexedVisual++
+                                        itemProducedVector = true
                                         mutated = true
                                     }
                                 }
                             }
 
-                            if (pendingUpserts.isNotEmpty()) {
+                            if (itemProducedVector) {
+                                pendingItemsSinceFlush++
+                            }
+                            if (pendingItemsSinceFlush >= 20 && pendingUpserts.isNotEmpty()) {
+                                val flushedCount = pendingItemsSinceFlush
                                 vectorDao.upsertAll(pendingUpserts.toList())
                                 pendingUpserts.clear()
+                                pendingItemsSinceFlush = 0
                                 vectorCache.invalidate()
-                                newlyIndexedSinceSync++
+                                newlyIndexedSinceSync += flushedCount
                                 if (newlyIndexedSinceSync >= 50) {
                                     newlyIndexedSinceSync = 0
                                     driveSyncService?.scheduleSync()
                                 }
                             }
+                        }
+                        if (pendingUpserts.isNotEmpty()) {
+                            val flushedCount = pendingItemsSinceFlush
+                            vectorDao.upsertAll(pendingUpserts.toList())
+                            pendingUpserts.clear()
+                            pendingItemsSinceFlush = 0
+                            vectorCache.invalidate()
+                            newlyIndexedSinceSync += flushedCount
                         }
                     }
 
@@ -820,15 +841,7 @@ class DesktopSemanticCoordinator(
         if (!snap.isTextReady) return emptyMap()
         val version = snap.installedVersion ?: return emptyMap()
         val queryVec = getOrComputeQueryVector(version, trimmed, task = SemanticQueryTask.SEARCH) ?: return emptyMap()
-        val rows = vectorCache.getLiveForModel(SEMANTIC_MODEL_ID, version)
-        val entries = rows.mapNotNull { row ->
-            if (row.ownerKind != SEMANTIC_OWNER_COMIC_SERIES) return@mapNotNull null
-            ComicVectorEntry(
-                seriesKey = row.ownerUuid,
-                modality = row.modality,
-                vectorBytes = row.vectorBytes,
-            )
-        }
+        val entries = vectorCache.getComicEntries(modelId = SEMANTIC_MODEL_ID, modelVersion = version)
         if (entries.isEmpty()) return emptyMap()
         return ComicSemanticEngine.scoreQueryAgainstComicEntries(queryVec, entries, mode, limit)
     }
@@ -840,24 +853,19 @@ class DesktopSemanticCoordinator(
     ): List<ComicSimilarSeriesResult> {
         if (targetSeriesKey.isBlank() || limit <= 0) return emptyList()
         val version = _settings.value.installedVersion
-        val entries = if (version != null) {
-            vectorCache.getLiveForModel(SEMANTIC_MODEL_ID, version).mapNotNull { row ->
-                if (row.ownerKind != SEMANTIC_OWNER_COMIC_SERIES) return@mapNotNull null
-                ComicVectorEntry(
-                    seriesKey = row.ownerUuid,
-                    modality = row.modality,
-                    vectorBytes = row.vectorBytes,
-                )
-            }
-        } else {
-            vectorDao.getLiveByOwnerKind(SEMANTIC_OWNER_COMIC_SERIES).mapNotNull { row ->
-                val bytes = row.vectorBytes ?: return@mapNotNull null
-                val mod = SemanticModality.fromWire(row.modality) ?: SemanticModality.TEXT
-                ComicVectorEntry(seriesKey = row.ownerUuid, modality = mod, vectorBytes = bytes)
-            }
-        }
-        if (entries.isEmpty()) return emptyList()
-        return ComicSemanticEngine.findSimilarSeriesFromEntries(targetSeriesKey, entries, mode, limit)
+        val storyCorpus = if (mode == ComicSemanticMode.STORY || mode == ComicSemanticMode.ALL) {
+            vectorCache.getComicSimilarityCorpus(modelVersion = version, modality = SemanticModality.TEXT)
+        } else null
+        val visualCorpus = if (mode == ComicSemanticMode.VISUAL || mode == ComicSemanticMode.ALL) {
+            vectorCache.getComicSimilarityCorpus(modelVersion = version, modality = SemanticModality.IMAGE)
+        } else null
+        return ComicSemanticEngine.findSimilarSeriesFromCorpora(
+            targetSeriesKey = targetSeriesKey,
+            storyCorpus = storyCorpus,
+            visualCorpus = visualCorpus,
+            mode = mode,
+            limit = limit,
+        )
     }
 
     override fun setEnabled(enabled: Boolean) {

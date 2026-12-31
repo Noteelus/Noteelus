@@ -78,3 +78,55 @@ actual fun encodeComicBitmapToJpeg(
         if (cropped !== src) cropped.recycle()
     }
 }.getOrNull()
+
+actual fun downscaleComicJpeg(
+    bytes: ByteArray,
+    maxWidthPx: Int,
+    quality: Int,
+): ByteArray? {
+    if (bytes.isEmpty() || maxWidthPx <= 0) return null
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0 || rawW <= maxWidthPx) return@runCatching null
+
+        var inSampleSize = 1
+        while ((rawW / (inSampleSize * 2)) >= maxWidthPx && (rawH / (inSampleSize * 2)) >= 64) {
+            inSampleSize *= 2
+        }
+        val opts = BitmapFactory.Options().apply {
+            this.inSampleSize = inSampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return@runCatching null
+        var scaled: Bitmap? = null
+        try {
+            val target = if (decoded.width > maxWidthPx) {
+                val scale = maxWidthPx.toFloat() / decoded.width
+                val tw = maxWidthPx.coerceAtLeast(1)
+                val th = (decoded.height * scale).roundToInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(decoded, tw, th, true).also {
+                    if (it !== decoded) scaled = it
+                }
+            } else {
+                decoded
+            }
+            val out = ByteArrayOutputStream()
+            if (!target.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(40, 100), out)) return@runCatching null
+            out.toByteArray()
+        } finally {
+            scaled?.recycle()
+            decoded.recycle()
+        }
+    }.getOrNull()
+}
+
+actual fun blurComicImageBitmap(
+    bitmap: ImageBitmap,
+    radiusPx: Float,
+    targetAspect: Float,
+    maxDimPx: Int,
+    targetDisplayWidthPx: Float,
+): ImageBitmap? = null
