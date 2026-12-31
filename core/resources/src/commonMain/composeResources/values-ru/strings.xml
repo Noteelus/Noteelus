@@ -3135,7 +3135,7 @@
     <string name="comic_drive_clear_all">Удалить всё из Drive</string>
     <string name="comic_drive_badge_available">Drive</string>
     <string name="comic_drive_badge_requested">Запрошено</string>
-    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_badge_uploading">%1$d%</string>
     <string name="comic_drive_request_action">Запросить в Drive</string>
     <string name="comic_drive_stage_action">Загрузить в Drive</string>
     <string name="comic_drive_cancel_request">Отменить запрос</string>

@@ -3042,7 +3042,7 @@
     <string name="comic_drive_clear_all">从 Drive 全部移除</string>
     <string name="comic_drive_badge_available">Drive</string>
     <string name="comic_drive_badge_requested">已请求</string>
-    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_badge_uploading">%1$d%</string>
     <string name="comic_drive_request_action">请求上传到 Drive</string>
     <string name="comic_drive_stage_action">上传到 Drive</string>
     <string name="comic_drive_cancel_request">取消请求</string>

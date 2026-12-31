@@ -3073,7 +3073,7 @@
     <string name="comic_drive_clear_all">Remover tudo do Drive</string>
     <string name="comic_drive_badge_available">Drive</string>
     <string name="comic_drive_badge_requested">Solicitado</string>
-    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_badge_uploading">%1$d%</string>
     <string name="comic_drive_request_action">Solicitar no Drive</string>
     <string name="comic_drive_stage_action">Enviar ao Drive</string>
     <string name="comic_drive_cancel_request">Cancelar solicitação</string>

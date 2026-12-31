@@ -3073,7 +3073,7 @@
     <string name="comic_drive_clear_all">Tümünü Drive'dan kaldır</string>
     <string name="comic_drive_badge_available">Drive</string>
     <string name="comic_drive_badge_requested">İstendi</string>
-    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_badge_uploading">%1$d%</string>
     <string name="comic_drive_request_action">Drive'dan iste</string>
     <string name="comic_drive_stage_action">Drive'a yükle</string>
     <string name="comic_drive_cancel_request">İsteği iptal et</string>
