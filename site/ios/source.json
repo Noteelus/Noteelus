@@ -15,6 +15,16 @@
       "iconURL": "https://noteelus.github.io/assets/icon-256.png",
       "versions": [
         {
+          "version": "1.0.357",
+          "buildVersion": "358",
+          "date": "2026-12-31",
+          "localizedDescription": "• Full-stack Comic Library performance pass (16k+ libraries): bounded LRU cover memory cache with single-flight dedup and pre-blurred backdrops, direct Skia JPEG downscaling and blur, 4-way parallel cover I/O and pipelined Drive cover pack sync, cached O(1) LAN catalog lookups with zero-allocation LAN header scanning, pre-dequantized in-memory semantic similarity corpus (zero SQLite queries per lookup), viewport-virtualized Reading Order timeline (220 dp overscan) with Canvas condensed matrix, and zero-recomposition hover animations.\n• Google Drive cover pack GC & explorer-order.json deduplication: Drive cover sync now filters downloads strictly to live catalog keys (preventing deleted covers from resurrecting), safely garbage-collects 100%-dead packs and compacts ≥50%-dead mixed packs, merges and cleans duplicate cover manifests, and automatically deduplicates explorer-order.json while preserving the newest reorder.",
+          "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-1.0.357-ios-unsigned.ipa",
+          "size": 45682783,
+          "sha256": "e1891a5bee271411f2742b24bd8ec3504385a145ce66fa1e648c696ce36ba4f8",
+          "minOSVersion": "15.3"
+        },
+        {
           "version": "1.0.347",
           "buildVersion": "348",
           "date": "2026-12-30",
@@ -58,8 +68,8 @@
       "appPermissions": {
         "entitlements": [],
         "privacy": {
-          "NSPhotoLibraryAddUsageDescription": "Noteelus saves the pictures and videos you share from a note to your photo library.",
-          "NSLocalNetworkUsageDescription": "Noteelus connects to your Noteelus Comic Library server over local Wi-Fi to browse and stream your comics."
+          "NSLocalNetworkUsageDescription": "Noteelus uses the local network to connect to your comic library hosted on another device on the same Wi-Fi.",
+          "NSPhotoLibraryAddUsageDescription": "Noteelus saves the pictures and videos you share from a note to your photo library."
         }
       }
     }
