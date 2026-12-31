@@ -239,7 +239,8 @@ build_ipa() {
     rm -rf "$app"
     run_xcodebuild -configuration Release -sdk iphoneos -destination "generic/platform=iOS" \
         -derivedDataPath "$ios_build/DerivedData-ipa" \
-        CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+        CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+        DEBUG_INFORMATION_FORMAT=dwarf build
     [ -d "$app" ] || die "The build ended without $app"
 
     # Zipped inside the temporary folder, then moved: dist/ never holds a half-written file

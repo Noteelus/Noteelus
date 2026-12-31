@@ -8,6 +8,13 @@
   <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.362</id>
+    <title>Noteelus v1.0.362</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.362"/>
+    <summary type="text">- Google Drive cloud backing &amp; on-demand requisition for Comic Library: external comic volumes actively being read are automatically backed to Noteelus/ComicCloud on Google Drive so they remain readable on any device without the disk (HTTP Range streaming for .cbz/.cbt, streamed temp caching for .cbr/.cb7/.pdf). Volumes are permanently deleted from Drive once marked read to free quota immediately. Offline or local portable volumes can also be requested/staged on demand via Drive (comics-state.json sync), with status badges (Drive, Requested, %) and a dedicated management section in Sources → G</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.357</id>
     <title>Noteelus v1.0.357</title>
     <updated>2026-12-31T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-26T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.313"/>
     <summary type="text">- Opt-in Beta update channel: added a Receive beta updates toggle in Settings → About (defaults to the Stable channel) with a Beta badge on beta update notifications so early builds can be tested without interrupting stable users. - Media Library trash filtering: attachments referenced only by notes currently in the Trash no longer appear as unused files in the Media Library (and reappear automatically if the note is restored).</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.312</id>
-    <title>Noteelus v1.0.312</title>
-    <updated>2026-12-26T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.312"/>
-    <summary type="text">- Agenda &quot;+ Task&quot; button prominence: switched the &quot;+ Task&quot; action in both full and compact/mobile agenda board headers to a solid accent fill with high-contrast text. - Mobile touch long-press context menus: fixed long-press gestures in the rendered view (file chips, PDF/comic cards, note links, whiteboard previews, audio, web clips) so releasing the finger no longer triggers the underlying tap/open action, removed redundant row long-press drag in favor of block handles, and aligned touch long-press in the Media/Files library with the context menu (with double-tap to open).</summary>
   </entry>
 </feed>

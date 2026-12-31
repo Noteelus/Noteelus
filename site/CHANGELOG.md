@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.362] - 2026-12-31
+- **Google Drive cloud backing & on-demand requisition for Comic Library**: external comic volumes actively being read are automatically backed to `Noteelus/ComicCloud` on Google Drive so they remain readable on any device without the disk (HTTP Range streaming for `.cbz`/`.cbt`, streamed temp caching for `.cbr`/`.cb7`/`.pdf`). Volumes are permanently deleted from Drive once marked read to free quota immediately. Offline or local portable volumes can also be requested/staged on demand via Drive (`comics-state.json` sync), with status badges (`Drive`, `Requested`, `%`) and a dedicated management section in **Sources → Google Drive backing**.
+- **Interactive 1:1 touch pager & tap-centered double-tap zoom**: Comic Reader touch swiping now tracks the finger 1:1 with velocity/spring physics, rubber-band edges, and adjacent spread preloading. Double-tap zoom centers directly on the tapped point with smooth spring animation and viewport-flush pan clamping.
+- **iPad external folder picker & bookmark persistence**: fixed folder picker presentation on iPadOS and hardened security-scoped bookmark persistence and `NSFileCoordinator` scanning across launches.
+
 ## [1.0.357] - 2026-12-31
 - **Full-stack Comic Library performance pass (`16k+` libraries)**: bounded LRU cover memory cache with single-flight dedup and pre-blurred backdrops, direct Skia JPEG downscaling and blur, 4-way parallel cover I/O and pipelined Drive cover pack sync, cached O(1) LAN catalog lookups with zero-allocation LAN header scanning, pre-dequantized in-memory semantic similarity corpus (zero SQLite queries per lookup), viewport-virtualized Reading Order timeline (`220 dp` overscan) with `Canvas` condensed matrix, and zero-recomposition hover animations.
 - **Google Drive cover pack GC & `explorer-order.json` deduplication**: Drive cover sync now filters downloads strictly to live catalog keys (preventing deleted covers from resurrecting), safely garbage-collects 100%-dead packs and compacts ≥50%-dead mixed packs, merges and cleans duplicate cover manifests, and automatically deduplicates `explorer-order.json` while preserving the newest reorder.

@@ -131,7 +131,8 @@ kotlin {
         }
     }
 
-    val iosBackendThreads = providers.gradleProperty("noteelus.iosBackendThreads").orElse("4").get()
+    val defaultIosBackendThreads = Runtime.getRuntime().availableProcessors().coerceIn(4, 10).toString()
+    val iosBackendThreads = providers.gradleProperty("noteelus.iosBackendThreads").orElse(defaultIosBackendThreads).get()
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -377,7 +378,7 @@ compose.desktop {
             targetFormats(TargetFormat.Pkg, TargetFormat.Deb)
             // The name the installed app goes by; its data folder is named apart, in appDataDirectory()
             packageName = "Noteelus"
-            packageVersion = "1.0.361"
+            packageVersion = "1.0.362"
             // Only the Java modules the app needs go in the installer. The list is a file, shared
             // with the Windows build; a module missing from it only fails when the feature that
             // needs it is first used, so it says why each one is there
