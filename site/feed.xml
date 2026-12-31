@@ -8,6 +8,13 @@
   <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.363</id>
+    <title>Noteelus v1.0.363</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.363"/>
+    <summary type="text">- Google Drive Comic Cover sync fix &amp; live status: cached local comic covers now sync to Drive (Noteelus/ComicCovers) even when the external drive is unplugged, prioritizing ongoing and recent readings in a fast initial 2 MiB pack, with HTTP error logging and a dedicated Thumbnails progress and manual sync section in Sources → Google Drive backing. - Transparent Drive comic backing queue &amp; dismissed-item exclusion: comics dismissed from *Continue reading* are excluded from automatic Drive backing (and removed from Drive if previously backed, while manual requests still take precedence). Source</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.362</id>
     <title>Noteelus v1.0.362</title>
     <updated>2026-12-31T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-26T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.314"/>
     <summary type="text">- Mobile Explorer pull-to-refresh: pulling down in the Explorer list (including in the empty space below the last container) now triggers a Google Drive sync with a themed refresh indicator.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.313</id>
-    <title>Noteelus v1.0.313</title>
-    <updated>2026-12-26T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.313"/>
-    <summary type="text">- Opt-in Beta update channel: added a Receive beta updates toggle in Settings → About (defaults to the Stable channel) with a Beta badge on beta update notifications so early builds can be tested without interrupting stable users. - Media Library trash filtering: attachments referenced only by notes currently in the Trash no longer appear as unused files in the Media Library (and reappear automatically if the note is restored).</summary>
   </entry>
 </feed>

@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.363] - 2026-12-31
+- **Google Drive Comic Cover sync fix & live status**: cached local comic covers now sync to Drive (`Noteelus/ComicCovers`) even when the external drive is unplugged, prioritizing ongoing and recent readings in a fast initial 2 MiB pack, with HTTP error logging and a dedicated **Thumbnails** progress and manual sync section in **Sources → Google Drive backing**.
+- **Transparent Drive comic backing queue & dismissed-item exclusion**: comics dismissed from *Continue reading* are excluded from automatic Drive backing (and removed from Drive if previously backed, while manual requests still take precedence). **Sources → Google Drive backing** now lists every backed, uploading, queued, waiting-for-disk, or failed volume with live status and one-click cancellation for manual requests.
+
 ## [1.0.362] - 2026-12-31
 - **Google Drive cloud backing & on-demand requisition for Comic Library**: external comic volumes actively being read are automatically backed to `Noteelus/ComicCloud` on Google Drive so they remain readable on any device without the disk (HTTP Range streaming for `.cbz`/`.cbt`, streamed temp caching for `.cbr`/`.cb7`/`.pdf`). Volumes are permanently deleted from Drive once marked read to free quota immediately. Offline or local portable volumes can also be requested/staged on demand via Drive (`comics-state.json` sync), with status badges (`Drive`, `Requested`, `%`) and a dedicated management section in **Sources → Google Drive backing**.
 - **Interactive 1:1 touch pager & tap-centered double-tap zoom**: Comic Reader touch swiping now tracks the finger 1:1 with velocity/spring physics, rubber-band edges, and adjacent spread preloading. Double-tap zoom centers directly on the tapped point with smooth spring animation and viewport-flush pan clamping.
