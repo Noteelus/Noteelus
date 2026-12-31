@@ -65,7 +65,9 @@ class ComicLanServer(
     private var activeCode: String = ""
 
     private var activeSelector: SelectorManager? = null
+    @Volatile
     private var activeServer: ServerSocket? = null
+    @Volatile
     private var activeScope: CoroutineScope? = null
     private var activeProvider: ComicLanServerProvider? = null
 
@@ -147,10 +149,6 @@ class ComicLanServer(
         activeSelector = null
         activeProvider = null
 
-        runCatching { server?.close() }
-        runCatching { scope?.cancel() }
-        runCatching { provider?.closeIdleSessions() }
-        runCatching { selector?.close() }
         mutableState.update {
             ComicLanServerState(
                 isRunning = false,
@@ -163,6 +161,10 @@ class ComicLanServer(
                 error = null,
             )
         }
+        runCatching { scope?.cancel() }
+        runCatching { server?.close() }
+        runCatching { provider?.closeIdleSessions() }
+        runCatching { selector?.close() }
     }
 
     private suspend fun acceptLoop(
@@ -201,7 +203,7 @@ class ComicLanServer(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
-            if (mutableState.value.isRunning) {
+            if (mutableState.value.isRunning && activeServer === server) {
                 AppDiagnostics.recordError(
                     tag = "comic-lan",
                     event = "accept_failed",

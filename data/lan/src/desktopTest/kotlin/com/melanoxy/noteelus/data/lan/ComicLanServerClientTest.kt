@@ -1,5 +1,8 @@
 package com.melanoxy.noteelus.data.lan
 
+import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import com.melanoxy.noteelus.testing.core.InMemoryFileStorageManager
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -206,6 +209,30 @@ class ComicLanServerClientTest {
         } finally {
             advertiser.stopAdvertising()
             listener.stopListening()
+        }
+    }
+
+    @Test
+    fun cleanStopDoesNotRecordAcceptFailed() = runBlocking {
+        val storage = InMemoryFileStorageManager()
+        AppDiagnostics.install(storage) { false }
+        val server = ComicLanServer(hostAddress = { "127.0.0.1" })
+        try {
+            repeat(5) {
+                assertTrue(server.start(preferredPort = 0, accessCode = "1234", provider = FakeProvider()))
+                delay(25)
+                server.stop()
+                delay(25)
+                assertTrue(!server.state.value.isRunning)
+            }
+            val crashLog = storage.crashLog.joinToString("\n")
+            assertTrue(
+                !crashLog.contains("accept_failed"),
+                "Clean stop must not log accept_failed, got:\n$crashLog",
+            )
+        } finally {
+            server.stop()
+            AppDiagnostics.reset()
         }
     }
 }
