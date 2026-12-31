@@ -2845,6 +2845,7 @@
     <string name="comic_reading_order_empty_title">No reading order yet</string>
     <string name="comic_reading_order_empty_subtitle">Group a series with its spin-offs, track missing volumes, or import a Markdown table from your notes.</string>
     <string name="comic_reading_order_create_cta">Create a reading order</string>
+    <string name="comic_reading_order_open_timeline">Open timeline</string>
     <string name="comic_reading_order_import_note_cta">Import from a note</string>
     <string name="comic_reading_order_overview_heading">Overview</string>
     <string name="comic_reading_order_mode_covers">Covers</string>

@@ -2842,6 +2842,7 @@
     <string name="comic_reading_order_empty_title">Okuma sırası yok</string>
     <string name="comic_reading_order_empty_subtitle">Bir seriyi yan serileriyle birleştirin, eksik ciltleri takip edin veya notlarınızdan Markdown tablosu içe aktarın.</string>
     <string name="comic_reading_order_create_cta">Okuma sırası oluştur</string>
+    <string name="comic_reading_order_open_timeline">Zaman çizelgesini aç</string>
     <string name="comic_reading_order_import_note_cta">Nottan içe aktar</string>
     <string name="comic_reading_order_overview_heading">Genel bakış</string>
     <string name="comic_reading_order_mode_covers">Kapaklar</string>
