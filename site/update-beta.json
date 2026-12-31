@@ -1,173 +1,173 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.356",
+  "version": "1.0.357",
   "channel": "beta",
   "publishedAt": "2026-12-31",
-  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.356",
-  "summary": "- **Automatic Google Drive Comic Cover Pack sync**: external comic library cover thumbnails now sync automatically across Desktop, iOS, and Android via compact, immutable 10 MB binary packs (`Noteelus/ComicCovers/pack-*.nccp`, \u2264 220 px Q72), prioritizing series-lead covers first, checkpointing after each pack for seamless resume, and skipping already-cached covers without overwriting local originals.",
+  "releaseNotesUrl": "https://noteelus.github.io/release-notes/#v1.0.357",
+  "summary": "- **Full-stack Comic Library performance pass (`16k+` libraries)**: bounded LRU cover memory cache with single-flight dedup and pre-blurred backdrops, direct Skia JPEG downscaling and blur, 4-way parallel cover I/O and pipelined Drive cover pack sync, cached O(1) LAN catalog lookups with zero-allocation LAN header scanning, pre-dequantized in-memory semantic similarity corpus (zero SQLite queries per lookup), viewport-virtualized Reading Order timeline (`220 dp` overscan) with `Canvas` condensed matrix, and zero-recomposition hover animations. - **Google Drive cover pack GC & `explorer-order.json` deduplication**: Drive cover sync now filters downloads strictly to live catalog keys (preventing deleted covers from resurrecting), safely garbage-collects 100%-dead packs and compacts \u226550%-dead mixed packs, merges and cleans duplicate cover manifests, and automatically deduplicates `explorer-order.json` while preserving the newest reorder.",
   "assets": {
     "mac-apple-silicon": {
-      "name": "Noteelus-1.0.356-mac-apple-silicon.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-1.0.356-mac-apple-silicon.pkg",
-      "size": 185275537,
-      "sha256": "1287071424ac8c17b7f6315ac2653e201298ca8e5e08a82c003cc34a31335911",
+      "name": "Noteelus-1.0.357-mac-apple-silicon.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-1.0.357-mac-apple-silicon.pkg",
+      "size": 185473852,
+      "sha256": "51c6598e9408636ca51f81281422f57286bac886b0fd495dccfd47aec6493cc3",
       "deltas": [
         {
           "fromVersion": "1.0.347",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.347-to-1.0.356-mac-apple-silicon.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.347-to-1.0.356-mac-apple-silicon.ndelta",
-          "size": 16440330,
-          "sha256": "d2c1836824eb6e9ae2c261ef205a02559f025e3ea27589e2d8d6d8406cf03653"
+          "name": "Noteelus-delta-1.0.347-to-1.0.357-mac-apple-silicon.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.347-to-1.0.357-mac-apple-silicon.ndelta",
+          "size": 17098646,
+          "sha256": "e5b0c611f954f62cc5362a5a5ef3e911f55790a1ba1783a6fe90542851162520"
         },
         {
           "fromVersion": "1.0.346",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.346-to-1.0.356-mac-apple-silicon.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.346-to-1.0.356-mac-apple-silicon.ndelta",
-          "size": 16645145,
-          "sha256": "7c02b4e1b59783ec1f58b751ce570e9bcb70a2fec200e111be7d8bf38e83ef23"
+          "name": "Noteelus-delta-1.0.346-to-1.0.357-mac-apple-silicon.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.346-to-1.0.357-mac-apple-silicon.ndelta",
+          "size": 17269954,
+          "sha256": "2175780e1600c6353cf0793efb2a643191353c33f8d3c344454dc68071bcab60"
         },
         {
           "fromVersion": "1.0.344",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.344-to-1.0.356-mac-apple-silicon.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.344-to-1.0.356-mac-apple-silicon.ndelta",
-          "size": 16758175,
-          "sha256": "8d973bd733974cdbebdc06d1f23ed3cf6e8a004ee92c5fb962240ca6c5ce03d0"
+          "name": "Noteelus-delta-1.0.344-to-1.0.357-mac-apple-silicon.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.344-to-1.0.357-mac-apple-silicon.ndelta",
+          "size": 17370248,
+          "sha256": "1d1916297190633767c988504735e59867c22624497045d914164e2eea9e3516"
         }
       ]
     },
     "mac-intel": {
-      "name": "Noteelus-1.0.356-mac-intel.pkg",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-1.0.356-mac-intel.pkg",
-      "size": 198766269,
-      "sha256": "024ab07075c21eae691cb3ac447acd9b465a8394901ffae4190735d7344adf49",
+      "name": "Noteelus-1.0.357-mac-intel.pkg",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-1.0.357-mac-intel.pkg",
+      "size": 198964517,
+      "sha256": "4ac4ec86b65522ec33442981df0d9ca6820fcaff77086c6ac77ac1c8e8d72ade",
       "deltas": [
         {
           "fromVersion": "1.0.347",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.347-to-1.0.356-mac-intel.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.347-to-1.0.356-mac-intel.ndelta",
-          "size": 16440093,
-          "sha256": "c8ad5ce34869bd710fed5e54af6791ea1a4124530b77a49388cb4f70b1909b0b"
+          "name": "Noteelus-delta-1.0.347-to-1.0.357-mac-intel.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.347-to-1.0.357-mac-intel.ndelta",
+          "size": 17098421,
+          "sha256": "99b1534d709ab1180f086bd7d28d09bfd2961c781d77d86130eee0109c831198"
         },
         {
           "fromVersion": "1.0.346",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.346-to-1.0.356-mac-intel.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.346-to-1.0.356-mac-intel.ndelta",
-          "size": 16644907,
-          "sha256": "79fa3e69ae1b0a2e57a533910784c22ccbb079b1c48752b163c013b9dcefd706"
+          "name": "Noteelus-delta-1.0.346-to-1.0.357-mac-intel.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.346-to-1.0.357-mac-intel.ndelta",
+          "size": 17269729,
+          "sha256": "e74f6d51ddf3a63157574e31409035b96ddb2ec9d001bc1072f8c251cdf86d59"
         },
         {
           "fromVersion": "1.0.344",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.344-to-1.0.356-mac-intel.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.344-to-1.0.356-mac-intel.ndelta",
-          "size": 16757941,
-          "sha256": "b8706055680bd88320cd67ee946803eb8b8770ded7840b5647289309ce98e156"
+          "name": "Noteelus-delta-1.0.344-to-1.0.357-mac-intel.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.344-to-1.0.357-mac-intel.ndelta",
+          "size": 17370026,
+          "sha256": "3973eccb5139af7273e25e1ae6cf8e85846f9cf1858543e690e52bb9d04aa89e"
         }
       ]
     },
     "windows": {
-      "name": "Noteelus-1.0.356-windows.exe",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-1.0.356-windows.exe",
-      "size": 141349249,
-      "sha256": "818a571934a338667cd40853f37e3dc5b19b224d5e8e554ab7fee45b8851ca3c",
+      "name": "Noteelus-1.0.357-windows.exe",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-1.0.357-windows.exe",
+      "size": 141537959,
+      "sha256": "a6aab758b70a71ebcc09d7959f0b0ed6f300c3330823f348bc5aacdd5265dda8",
       "deltas": [
         {
           "fromVersion": "1.0.347",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.347-to-1.0.356-windows.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.347-to-1.0.356-windows.ndelta",
-          "size": 16423623,
-          "sha256": "1850dee99b15af71b1a6869b8e79f93eb2d93d9838432eeb62a1a00e45ba7b1f"
+          "name": "Noteelus-delta-1.0.347-to-1.0.357-windows.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.347-to-1.0.357-windows.ndelta",
+          "size": 17081937,
+          "sha256": "9340a706d75cc049ae24bc9fec23d05c86bc8f8e12ee002dffbc7eaee35d4041"
         },
         {
           "fromVersion": "1.0.346",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.346-to-1.0.356-windows.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.346-to-1.0.356-windows.ndelta",
-          "size": 16628434,
-          "sha256": "8eeadd0d35cd3bb7500bef4889f2763fe51bf05a09cd69f12b9ae8da0a0990ec"
+          "name": "Noteelus-delta-1.0.346-to-1.0.357-windows.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.346-to-1.0.357-windows.ndelta",
+          "size": 17253252,
+          "sha256": "fbb61438b10f533f5c914c070906d3c6800ab272310c5a9cc22199fdda3fd703"
         },
         {
           "fromVersion": "1.0.344",
           "kind": "tree",
-          "name": "Noteelus-delta-1.0.344-to-1.0.356-windows.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.344-to-1.0.356-windows.ndelta",
-          "size": 16741474,
-          "sha256": "0fec1fa8db48b12af5bb94bd65f49f0cf5f90839edb6ac4d6833acf3c868db4f"
+          "name": "Noteelus-delta-1.0.344-to-1.0.357-windows.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.344-to-1.0.357-windows.ndelta",
+          "size": 17353548,
+          "sha256": "ff5067d0093b98fb96d29bd34304e0ce8febaa023018a51a0a6efb3a078987d3"
         }
       ]
     },
     "linux-x64": {
-      "name": "Noteelus-1.0.356-linux-x86_64.AppImage",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-1.0.356-linux-x86_64.AppImage",
-      "size": 168073720,
-      "sha256": "4cc4c7812428996de9f40af9f3814ad2cdb17a0752c88f764757d212d642959c",
+      "name": "Noteelus-1.0.357-linux-x86_64.AppImage",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-1.0.357-linux-x86_64.AppImage",
+      "size": 168278520,
+      "sha256": "3029ae5a5ea79d06a19e2ac2b6f4f1e176de1852738b799d9f661f4a6fe48c56",
       "deltas": [
         {
           "fromVersion": "1.0.347",
           "kind": "file",
-          "name": "Noteelus-delta-1.0.347-to-1.0.356-linux-x64.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.347-to-1.0.356-linux-x64.ndelta",
-          "size": 20191533,
-          "sha256": "f5c0d1a421f9fb8efbc70747f3724b9f2d33c04e4aff47244266465394e5f3fe",
+          "name": "Noteelus-delta-1.0.347-to-1.0.357-linux-x64.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.347-to-1.0.357-linux-x64.ndelta",
+          "size": 21027869,
+          "sha256": "0354f4ff2334b0946b2a2ba65a3d4f173093182712dbce2c36127459905386f1",
           "fromSha256": "079afc32ec71882bf5803b92db4a4eecfe9d717e8c27183e9ce88e1e21a5147d"
         },
         {
           "fromVersion": "1.0.346",
           "kind": "file",
-          "name": "Noteelus-delta-1.0.346-to-1.0.356-linux-x64.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.346-to-1.0.356-linux-x64.ndelta",
-          "size": 20436513,
-          "sha256": "72aed77b45621a2e55350a0e5dc250b2d57650adb172696fb808b38791376be3",
+          "name": "Noteelus-delta-1.0.346-to-1.0.357-linux-x64.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.346-to-1.0.357-linux-x64.ndelta",
+          "size": 21217475,
+          "sha256": "476662df3f1827b01b80491e5629859226d472039002ad12f1ad61dda6b72da0",
           "fromSha256": "ca82e838cc5c0ebdd57915c89b1a05fffdc7b4ef8206c7faefa719022951d6e8"
         },
         {
           "fromVersion": "1.0.344",
           "kind": "file",
-          "name": "Noteelus-delta-1.0.344-to-1.0.356-linux-x64.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.344-to-1.0.356-linux-x64.ndelta",
-          "size": 20677589,
-          "sha256": "02a7d9bc287993c3fc491c70c17f5ddb887ae375c83545204d4df58dc5fe76a8",
+          "name": "Noteelus-delta-1.0.344-to-1.0.357-linux-x64.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.344-to-1.0.357-linux-x64.ndelta",
+          "size": 21334599,
+          "sha256": "f1dfb497d2f42442f7d3eb4bca28a85f098fad691a321b76edcda73d781c2d35",
           "fromSha256": "d600c7ad3e3f093b31d0862fa249b74d1ed3474e3a6247e1fec41c8398fd5200"
         }
       ]
     },
     "android": {
-      "name": "Noteelus-1.0.356-android.apk",
-      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-1.0.356-android.apk",
-      "size": 48714750,
-      "sha256": "3d9f974c19bc936c411b66ad867d272046c511e20610808a944dc5045539869d",
+      "name": "Noteelus-1.0.357-android.apk",
+      "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-1.0.357-android.apk",
+      "size": 48773030,
+      "sha256": "52b096571e333feebfb6f45bea213f080c113cc03e635da737e89990450ca6ec",
       "deltas": [
         {
           "fromVersion": "1.0.347",
           "kind": "file",
-          "name": "Noteelus-delta-1.0.347-to-1.0.356-android.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.347-to-1.0.356-android.ndelta",
-          "size": 8303052,
-          "sha256": "0b983eae6749719e0aeb35cafd29d5c65dd615856d17b757b1e4eb8096172760",
+          "name": "Noteelus-delta-1.0.347-to-1.0.357-android.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.347-to-1.0.357-android.ndelta",
+          "size": 8346923,
+          "sha256": "9c0344777016033b1ab8d302c7056e0b8952e4ca2b586e2e719d4bec67dd071c",
           "fromSha256": "b8b5ecf2b1e16a976dc0ab0f7e8765caa93d1fcaa31b6010862bf4e0f23812a7"
         },
         {
           "fromVersion": "1.0.346",
           "kind": "file",
-          "name": "Noteelus-delta-1.0.346-to-1.0.356-android.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.346-to-1.0.356-android.ndelta",
-          "size": 8306811,
-          "sha256": "d0bdf0b25a903d7f0a9831f490fc146376b2f8e355611350f35ad9908c625099",
+          "name": "Noteelus-delta-1.0.346-to-1.0.357-android.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.346-to-1.0.357-android.ndelta",
+          "size": 8352390,
+          "sha256": "d975335fdb7d53f200e9389b3b320713cd1907c2f5627dc743ff5550ceb10212",
           "fromSha256": "e14025fa5fc9d88c6bb25f52122fe4b33eeb6b6cc1d959e7864c828f40393d22"
         },
         {
           "fromVersion": "1.0.344",
           "kind": "file",
-          "name": "Noteelus-delta-1.0.344-to-1.0.356-android.ndelta",
-          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.356/Noteelus-delta-1.0.344-to-1.0.356-android.ndelta",
-          "size": 8321708,
-          "sha256": "9a3fa6571b597f5f56ab735575aca0c16860871f34e0b0dd1cfe71c43f21fc46",
+          "name": "Noteelus-delta-1.0.344-to-1.0.357-android.ndelta",
+          "url": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.357/Noteelus-delta-1.0.344-to-1.0.357-android.ndelta",
+          "size": 8363636,
+          "sha256": "982f847af77e8ceb30433b1a9ca434912aeb3d39e60817b39d9f7645af61744c",
           "fromSha256": "146b96a3177cf73a2d5d33e8e0a77a4609c72881f12d60af18301d829f9631c4"
         }
       ]

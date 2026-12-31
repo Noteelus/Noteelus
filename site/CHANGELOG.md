@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.357] - 2026-12-31
+- **Full-stack Comic Library performance pass (`16k+` libraries)**: bounded LRU cover memory cache with single-flight dedup and pre-blurred backdrops, direct Skia JPEG downscaling and blur, 4-way parallel cover I/O and pipelined Drive cover pack sync, cached O(1) LAN catalog lookups with zero-allocation LAN header scanning, pre-dequantized in-memory semantic similarity corpus (zero SQLite queries per lookup), viewport-virtualized Reading Order timeline (`220 dp` overscan) with `Canvas` condensed matrix, and zero-recomposition hover animations.
+- **Google Drive cover pack GC & `explorer-order.json` deduplication**: Drive cover sync now filters downloads strictly to live catalog keys (preventing deleted covers from resurrecting), safely garbage-collects 100%-dead packs and compacts ≥50%-dead mixed packs, merges and cleans duplicate cover manifests, and automatically deduplicates `explorer-order.json` while preserving the newest reorder.
+
 ## [1.0.356] - 2026-12-31
 - **Automatic Google Drive Comic Cover Pack sync**: external comic library cover thumbnails now sync automatically across Desktop, iOS, and Android via compact, immutable 10 MB binary packs (`Noteelus/ComicCovers/pack-*.nccp`, ≤ 220 px Q72), prioritizing series-lead covers first, checkpointing after each pack for seamless resume, and skipping already-cached covers without overwriting local originals.
 
