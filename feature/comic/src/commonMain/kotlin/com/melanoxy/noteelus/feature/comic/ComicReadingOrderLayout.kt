@@ -381,7 +381,28 @@ data class FolderReadingOrderItem(
     val readCount: Int,
     val totalCount: Int,
     val coverItems: List<ComicLibraryItem>,
-)
+) {
+    val seriesCount: Int
+        get() = resolvedItems.mapTo(HashSet(resolvedItems.size)) { it.seriesKey }.size.coerceAtLeast(1)
+}
+
+/**
+ * Selects a compact chronological slice around [frontierItem] (aiming for 3 prior items before
+ * the active frontier, clamped cleanly to the bounds of [resolvedItems]) for the folder banner.
+ */
+fun selectFolderBannerWindow(
+    resolvedItems: List<ResolvedReadingOrderItem>,
+    frontierItem: ResolvedReadingOrderItem?,
+    maxItems: Int = 9,
+): List<ResolvedReadingOrderItem> {
+    if (resolvedItems.isEmpty() || maxItems <= 0) return emptyList()
+    if (resolvedItems.size <= maxItems) return resolvedItems
+    val frontierIdx = frontierItem?.entry?.uid?.let { uid ->
+        resolvedItems.indexOfFirst { it.entry.uid == uid }.takeIf { it >= 0 }
+    } ?: resolvedItems.indexOfFirst { !it.isRead }.let { if (it >= 0) it else resolvedItems.lastIndex }
+    val start = (frontierIdx - 3).coerceIn(0, resolvedItems.size - maxItems)
+    return resolvedItems.subList(start, start + maxItems)
+}
 
 /**
  * Finds saved reading orders that meaningfully cover the comics inside a Collection folder

@@ -252,14 +252,14 @@ internal fun ComicReadingOrderView(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
-                        imageVector = if (isSavedOrder && seriesCnt >= 2) ActionbarIconPack.Pencil else ActionbarIconPack.Plus,
+                        imageVector = if (isSavedOrder) ActionbarIconPack.Pencil else ActionbarIconPack.Plus,
                         contentDescription = null,
                         tint = colors.icon,
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
                         text = stringResource(
-                            if (isSavedOrder && seriesCnt >= 2) Res.string.comic_reading_order_edit
+                            if (isSavedOrder) Res.string.comic_reading_order_edit
                             else Res.string.comic_reading_order_add_spinoff,
                         ),
                         color = colors.text,
@@ -1121,7 +1121,6 @@ private fun OverviewCoverTile(
         label = "overviewCoverHoverScale",
     )
     val hoverProgress = ((hoverScale - 1f) / (maxHoverScale - 1f).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
-    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val readOverlayAlpha by animateFloatAsState(
         targetValue = if (item.isRead && !isHovered) 1f else 0f,
         animationSpec = tween(150),
@@ -1188,30 +1187,11 @@ private fun OverviewCoverTile(
                     )
                 }
             }
-            if (readOverlayAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.38f * readOverlayAlpha)),
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(22.dp)
-                        .graphicsLayer {
-                            alpha = readOverlayAlpha
-                            val s = 0.86f + 0.14f * readOverlayAlpha
-                            scaleX = s
-                            scaleY = s
-                        }
-                        .clip(CircleShape)
-                        .background(readGreen.copy(alpha = 0.92f))
-                        .border(1.dp, Color.White.copy(alpha = 0.88f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                }
-            }
+            ComicReadFiligreeOverlay(
+                alpha = readOverlayAlpha,
+                ringSize = 22.dp,
+                strokeWidth = 1.3.dp,
+            )
             // Compact #pos badge
             Box(
                 modifier = Modifier
@@ -1508,7 +1488,6 @@ private fun ReadingStripCard(
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val readOverlayAlpha by animateFloatAsState(
         targetValue = if (item.isRead && !isHovered) 1f else 0f,
         animationSpec = tween(160),
@@ -1573,30 +1552,11 @@ private fun ReadingStripCard(
                     )
                 }
             }
-            if (readOverlayAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.38f * readOverlayAlpha)),
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(44.dp)
-                        .graphicsLayer {
-                            alpha = readOverlayAlpha
-                            val s = 0.86f + 0.14f * readOverlayAlpha
-                            scaleX = s
-                            scaleY = s
-                        }
-                        .clip(CircleShape)
-                        .background(readGreen.copy(alpha = 0.92f))
-                        .border(1.5.dp, Color.White.copy(alpha = 0.88f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                }
-            }
+            ComicReadFiligreeOverlay(
+                alpha = readOverlayAlpha,
+                ringSize = 44.dp,
+                strokeWidth = 1.6.dp,
+            )
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)

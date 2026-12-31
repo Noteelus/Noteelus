@@ -434,4 +434,39 @@ class ComicReadingOrderTest {
             ),
         )
     }
+
+    @Test
+    fun selectFolderBannerWindowCentersAroundFrontierAndClampsBounds() {
+        val items = (1..20).map { n ->
+            fakeItem(storedName = "it_$n", series = "Elfes", issue = n.toString().padStart(2, '0'), title = "Tome $n", isRead = n <= 10)
+        }
+        val order = ComicReadingOrderDto(
+            id = "ro_win",
+            title = "Saga",
+            sortRule = ComicReadingOrderDto.SORT_RULE_MANUAL,
+            entries = items.mapIndexed { idx, it ->
+                ComicReadingOrderEntryDto(
+                    uid = "u_${idx + 1}",
+                    comicKey = it.storedName,
+                    seriesName = "Elfes",
+                    tomeNumber = (idx + 1).toString().padStart(2, '0'),
+                    title = "Tome ${idx + 1}",
+                    manualOrder = idx,
+                )
+            },
+        )
+        val resolved = resolveReadingOrderEntries(order, items)
+
+        // Frontier at #11 (index 10): 3 prior items (#8, #9, #10) + #11 + 5 next (#12..#16)
+        val midWindow = selectFolderBannerWindow(resolved, resolved[10], maxItems = 9)
+        assertEquals((8..16).toList(), midWindow.map { it.position })
+
+        // Frontier near start (#2): clamped to 1..9
+        val startWindow = selectFolderBannerWindow(resolved, resolved[1], maxItems = 9)
+        assertEquals((1..9).toList(), startWindow.map { it.position })
+
+        // Frontier near end (#19): clamped to 12..20
+        val endWindow = selectFolderBannerWindow(resolved, resolved[18], maxItems = 9)
+        assertEquals((12..20).toList(), endWindow.map { it.position })
+    }
 }

@@ -121,6 +121,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
 import com.melanoxy.noteelus.core.resources.comic_library_view_folders
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
+import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_story
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_visual
 import com.melanoxy.noteelus.core.resources.comic_semantic_like_banner
@@ -145,6 +146,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import androidx.compose.runtime.rememberCoroutineScope
 import org.jetbrains.compose.resources.stringResource
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 private const val ASYNC_DERIVE_THRESHOLD = 300
 private const val SEARCH_DEBOUNCE_MS = 150L
@@ -826,16 +829,35 @@ private fun ComicLibraryScreenImpl(
         }
     }
     val isFolderBrowseMode = viewMode == ComicLibraryViewMode.SERIES && searchQuery.isBlank()
-    val folderReadingOrders = remember(isFolderBrowseMode, currentFolderPath, readingOrders, items, filter) {
+    val folderItems = remember(isFolderBrowseMode, currentFolderPath, items) {
+        if (isFolderBrowseMode && currentFolderPath.isNotEmpty()) {
+            itemsInsideComicFolder(items, currentFolderPath)
+        } else {
+            emptyList()
+        }
+    }
+    val folderReadingOrders = remember(isFolderBrowseMode, currentFolderPath, readingOrders, items, folderItems, filter) {
         if (isFolderBrowseMode && currentFolderPath.isNotEmpty() && filter == ComicLibraryFilter.ALL && readingOrders.isNotEmpty()) {
             findFolderReadingOrders(
                 orders = readingOrders,
-                folderItems = itemsInsideComicFolder(items, currentFolderPath),
+                folderItems = folderItems,
                 allItems = items,
             )
         } else {
             emptyList()
         }
+    }
+    val folderSeriesGroups = remember(folderItems, derived.allSeriesGroups) {
+        if (folderItems.size < 2) emptyList()
+        else {
+            val keys = folderItems.mapTo(HashSet(folderItems.size)) { it.uniqueKey }
+            derived.allSeriesGroups.filter { sg ->
+                !sg.isStandaloneBucket && sg.items.any { it.uniqueKey in keys }
+            }
+        }
+    }
+    var folderStudioDraft by remember {
+        mutableStateOf<Pair<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto, Boolean>?>(null)
     }
     val expandedAlbumItem = remember(expandedAlbumKey, items) {
         expandedAlbumKey?.let { key -> items.firstOrNull { it.uniqueKey == key } }
@@ -1511,6 +1533,43 @@ private fun ComicLibraryScreenImpl(
                                     onNavigate = navigateToFolder,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
+                                if (folderReadingOrders.isEmpty() && folderSeriesGroups.isNotEmpty() && onSaveReadingOrder != null) {
+                                    @OptIn(ExperimentalUuidApi::class)
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.11f))
+                                            .border(1.dp, colors.accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable(role = Role.Button) {
+                                                val draft = buildReadingOrderFromSeriesGroups(
+                                                    id = "ro_${Uuid.random()}",
+                                                    title = currentFolderPath.last(),
+                                                    groups = folderSeriesGroups,
+                                                    sortRule = com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto.SORT_RULE_DATE,
+                                                    includeMissing = true,
+                                                )
+                                                folderStudioDraft = draft to false
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = ActionbarIconPack.Plus,
+                                            contentDescription = null,
+                                            tint = colors.accent,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.comic_reading_order_title),
+                                            color = colors.accent,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                }
                                 Spacer(modifier = Modifier.weight(1f))
                             }
 
@@ -1856,14 +1915,18 @@ private fun ComicLibraryScreenImpl(
                             if (displayLayout == ComicLibraryDisplayLayout.LIST) {
                                 if (isFolderBrowseMode) {
                                     items(folderReadingOrders, key = { "folder_ro_list_${it.order.id}" }) { folderOrder ->
-                                        ComicFolderReadingOrderListCard(
+                                        ComicFolderReadingOrderBanner(
                                             item = folderOrder,
+                                            compact = isPhoneGrid,
                                             loadCover = loadCover,
                                             onClick = {
                                                 selectedReadingOrderId = folderOrder.order.id
                                                 adHocReadingOrderSeries = null
                                                 readingOrderScreenOpen = true
                                             },
+                                            onEdit = if (onSaveReadingOrder != null) {
+                                                { folderStudioDraft = folderOrder.order to true }
+                                            } else null,
                                         )
                                     }
                                     items(browseEntries, key = { "blist_${it.uniqueKey}" }) { entry ->
@@ -1939,8 +2002,12 @@ private fun ComicLibraryScreenImpl(
                                 }
                             } else {
                                 if (isFolderBrowseMode) {
-                                    items(folderReadingOrders, key = { "folder_ro_grid_${it.order.id}" }) { folderOrder ->
-                                        ComicFolderReadingOrderTile(
+                                    items(
+                                        items = folderReadingOrders,
+                                        key = { "folder_ro_grid_${it.order.id}" },
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) { folderOrder ->
+                                        ComicFolderReadingOrderBanner(
                                             item = folderOrder,
                                             compact = isPhoneGrid,
                                             loadCover = loadCover,
@@ -1949,6 +2016,10 @@ private fun ComicLibraryScreenImpl(
                                                 adHocReadingOrderSeries = null
                                                 readingOrderScreenOpen = true
                                             },
+                                            onEdit = if (onSaveReadingOrder != null) {
+                                                { folderStudioDraft = folderOrder.order to true }
+                                            } else null,
+                                            modifier = Modifier.padding(bottom = 6.dp),
                                         )
                                     }
                                     items(browseEntries, key = { "bgrid_${it.uniqueKey}" }) { entry ->
@@ -2077,6 +2148,30 @@ private fun ComicLibraryScreenImpl(
                     }
                 }
             },
+        )
+    }
+
+    val studioDraft = folderStudioDraft
+    if (studioDraft != null) {
+        ComicReadingOrderStudioDialog(
+            initialOrder = studioDraft.first,
+            initialTab = ReadingOrderStudioTab.LIBRARY,
+            isExistingSavedOrder = studioDraft.second,
+            allSeriesGroups = derived.allSeriesGroups,
+            allLibraryItems = items,
+            loadCover = loadCover,
+            loadNoteTableCandidates = loadNoteTableCandidates,
+            onSave = { saved ->
+                onSaveReadingOrder?.invoke(saved)
+                folderStudioDraft = null
+            },
+            onDelete = if (studioDraft.second && onDeleteReadingOrder != null) {
+                { id ->
+                    onDeleteReadingOrder(id)
+                    folderStudioDraft = null
+                }
+            } else null,
+            onDismiss = { folderStudioDraft = null },
         )
     }
 }
