@@ -37,7 +37,9 @@ import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.gallery_standalone_label
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
 import com.melanoxy.noteelus.data.drive.ComicCloudTransferState
+import com.melanoxy.noteelus.data.drive.ComicCoverSyncStatus
 import com.melanoxy.noteelus.data.drive.ComicDriveSyncService
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.openDriveAwareComicSession
@@ -329,6 +331,7 @@ fun ComicLibraryWorkspace(
     val driveRequestedKeys by (cloudBackingStore?.requestedKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
     val driveTransferStates by (cloudBackingStore?.transferStates ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
     val autoBackOngoingReading by (cloudBackingStore?.autoBackOngoingReading ?: remember { MutableStateFlow(true) }).collectAsState()
+    val coverSyncStatus by (comicDriveSync?.coverSyncStatus ?: remember { MutableStateFlow(ComicCoverSyncStatus()) }).collectAsState()
     val primaryDriveAccount by (driveAuth?.account ?: remember { MutableStateFlow(DriveAccount.SignedOut) }).collectAsState()
     val secondaryDriveAccounts by (driveAuth?.secondaryAccounts ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val isDriveSignedIn = primaryDriveAccount is DriveAccount.SignedIn ||
@@ -1324,6 +1327,7 @@ fun ComicLibraryWorkspace(
                     scope.launch(IoDispatcher) {
                         runCatching { svc.syncAllAccounts() }
                         runCatching { svc.syncCloudFilesNow() }
+                        svc.triggerCoverPackSyncNow()
                     }
                 }
             },
@@ -1336,6 +1340,63 @@ fun ComicLibraryWorkspace(
                     }
                 }
             } else null,
+            driveCloudItems = remember(
+                sourcesDialogOpen,
+                comicLibraryItems,
+                externalSourceById,
+                driveAvailableFiles,
+                driveRequestedKeys,
+                driveTransferStates,
+                ignoredContinue,
+                autoBackOngoingReading,
+            ) {
+                if (!sourcesDialogOpen) emptyList() else {
+                    val rowsByKey = LinkedHashMap<String, DriveCloudItemRow>()
+                    for (item in comicLibraryItems) {
+                        if (!item.isExternal || !item.storedName.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) continue
+                        val key = item.storedName
+                        if (key in rowsByKey) continue
+                        val source = item.externalSourceId?.let { externalSourceById[it] }
+                        val localAccessible = source?.isAccessible == true && !source.isCloudSynced && !source.isLanRemote
+                        val isManual = key in driveRequestedKeys
+                        val bKey = continueBucketKeyOf(item)
+                        val isIgnored = isContinueKeyIgnored("item:$key", ignoredContinue) ||
+                            (bKey != null && isContinueKeyIgnored("series:$bKey", ignoredContinue))
+                        val isOngoing = autoBackOngoingReading && !item.progress.isRead && item.progress.currentPage > 0 && !isIgnored
+                        val transfer = driveTransferStates[key]
+                        val inDrive = key in driveAvailableFiles
+                        if (!inDrive && !isManual && !isOngoing && transfer == null) continue
+                        val status = when {
+                            transfer is ComicCloudTransferState.Uploading -> DriveCloudItemStatus.UPLOADING
+                            transfer is ComicCloudTransferState.Failed -> DriveCloudItemStatus.FAILED
+                            inDrive -> DriveCloudItemStatus.AVAILABLE
+                            localAccessible -> DriveCloudItemStatus.QUEUED_LOCAL
+                            else -> DriveCloudItemStatus.WAITING_DISK
+                        }
+                        rowsByKey[key] = DriveCloudItemRow(
+                            comicKey = key,
+                            title = cleanComicDisplayTitle(item.effectiveTitle),
+                            sizeBytes = driveAvailableFiles[key]?.byteSize?.takeIf { it > 0L } ?: item.sizeBytes,
+                            status = status,
+                            isManualRequest = isManual,
+                            uploadProgress = (transfer as? ComicCloudTransferState.Uploading)?.progress,
+                            errorReason = (transfer as? ComicCloudTransferState.Failed)?.reason,
+                        )
+                    }
+                    rowsByKey.values.sortedBy { it.status.ordinal }
+                }
+            },
+            onCancelDriveRequest = cloudBackingStore?.let { store ->
+                { comicKey -> store.setRequested(comicKey, false) }
+            },
+            coverSyncStatus = coverSyncStatus,
+            onSyncCoversNow = comicDriveSync?.let { svc ->
+                {
+                    scope.launch(IoDispatcher) {
+                        runCatching { svc.syncCoversNow() }
+                    }
+                }
+            },
             onDismiss = { sourcesDialogOpen = false },
         )
     }

@@ -61,6 +61,8 @@ import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
@@ -168,14 +170,45 @@ import com.melanoxy.noteelus.core.resources.comic_sources_title
 import com.melanoxy.noteelus.core.resources.comic_sources_unavailable
 import com.melanoxy.noteelus.core.resources.comic_sources_unsupported
 import com.melanoxy.noteelus.core.resources.comic_drive_auto_back_toggle
+import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
+import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
+import com.melanoxy.noteelus.core.resources.comic_drive_cancel_request
 import com.melanoxy.noteelus.core.resources.comic_drive_clear_all
+import com.melanoxy.noteelus.core.resources.comic_drive_covers_heading
+import com.melanoxy.noteelus.core.resources.comic_drive_covers_summary
+import com.melanoxy.noteelus.core.resources.comic_drive_covers_sync_now
+import com.melanoxy.noteelus.core.resources.comic_drive_covers_syncing
 import com.melanoxy.noteelus.core.resources.comic_drive_section_hint
 import com.melanoxy.noteelus.core.resources.comic_drive_section_title
 import com.melanoxy.noteelus.core.resources.comic_drive_status_empty
+import com.melanoxy.noteelus.core.resources.comic_drive_status_failed
+import com.melanoxy.noteelus.core.resources.comic_drive_status_queued
 import com.melanoxy.noteelus.core.resources.comic_drive_status_summary
 import com.melanoxy.noteelus.core.resources.comic_drive_sync_now
+import com.melanoxy.noteelus.core.resources.comic_drive_tag_ongoing
+import com.melanoxy.noteelus.core.resources.comic_drive_tag_requested
 import com.melanoxy.noteelus.core.resources.comic_drive_uploading_label
+import com.melanoxy.noteelus.core.resources.comic_drive_waiting_disk
+import com.melanoxy.noteelus.data.drive.ComicCoverSyncStatus
 import org.jetbrains.compose.resources.stringResource
+
+internal enum class DriveCloudItemStatus {
+    UPLOADING,
+    FAILED,
+    QUEUED_LOCAL,
+    WAITING_DISK,
+    AVAILABLE,
+}
+
+internal data class DriveCloudItemRow(
+    val comicKey: String,
+    val title: String,
+    val sizeBytes: Long?,
+    val status: DriveCloudItemStatus,
+    val isManualRequest: Boolean,
+    val uploadProgress: Float? = null,
+    val errorReason: String? = null,
+)
 
 internal sealed interface ComicBackupImportResult {
     data object Cancelled : ComicBackupImportResult
@@ -244,6 +277,10 @@ internal fun ComicSourcesDialog(
     onToggleAutoBackOngoingReading: ((Boolean) -> Unit)? = null,
     onSyncDriveCloudNow: (() -> Unit)? = null,
     onClearDriveCloudFiles: (() -> Unit)? = null,
+    driveCloudItems: List<DriveCloudItemRow> = emptyList(),
+    onCancelDriveRequest: ((String) -> Unit)? = null,
+    coverSyncStatus: ComicCoverSyncStatus = ComicCoverSyncStatus(),
+    onSyncCoversNow: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -1608,6 +1645,92 @@ internal fun ComicSourcesDialog(
                             color = colors.textMuted,
                             style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
                         )
+                        if (driveCloudItems.isNotEmpty()) {
+                            val readGreen = if (colors.isDark) androidx.compose.ui.graphics.Color(0xFF4CC38A) else androidx.compose.ui.graphics.Color(0xFF1E7E4B)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.cardBg)
+                                    .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                for (row in driveCloudItems.take(12)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        val statusColor = when (row.status) {
+                                            DriveCloudItemStatus.AVAILABLE -> readGreen
+                                            DriveCloudItemStatus.UPLOADING, DriveCloudItemStatus.WAITING_DISK -> colors.accent
+                                            DriveCloudItemStatus.FAILED -> colors.error
+                                            DriveCloudItemStatus.QUEUED_LOCAL -> colors.textMuted
+                                        }
+                                        val statusLabel = when (row.status) {
+                                            DriveCloudItemStatus.AVAILABLE -> stringResource(Res.string.comic_drive_badge_available)
+                                            DriveCloudItemStatus.UPLOADING -> stringResource(
+                                                Res.string.comic_drive_badge_uploading,
+                                                ((row.uploadProgress ?: 0f) * 100f).toInt().coerceIn(0, 99),
+                                            )
+                                            DriveCloudItemStatus.QUEUED_LOCAL -> stringResource(Res.string.comic_drive_status_queued)
+                                            DriveCloudItemStatus.WAITING_DISK -> stringResource(Res.string.comic_drive_waiting_disk)
+                                            DriveCloudItemStatus.FAILED -> stringResource(Res.string.comic_drive_status_failed)
+                                        }
+                                        val originTag = stringResource(
+                                            if (row.isManualRequest) Res.string.comic_drive_tag_requested
+                                            else Res.string.comic_drive_tag_ongoing,
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = row.title,
+                                                color = colors.text,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                            )
+                                            val meta = buildList {
+                                                add(originTag)
+                                                row.sizeBytes?.takeIf { it > 0L }?.let { add(formatComicByteSize(it)) }
+                                                row.errorReason?.takeIf { it.isNotBlank() && row.status == DriveCloudItemStatus.FAILED }?.let(::add)
+                                            }.joinToString(" · ")
+                                            Text(
+                                                text = meta,
+                                                color = if (row.status == DriveCloudItemStatus.FAILED) colors.error else colors.textHint,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                style = NoteeStyle().copy(fontSize = 10.sp, fontFeatureSettings = "tnum"),
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(statusColor.copy(alpha = if (colors.isDark) 0.18f else 0.12f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = statusLabel,
+                                                color = statusColor,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                            )
+                                        }
+                                        if (row.isManualRequest && onCancelDriveRequest != null) {
+                                            NoteeIconButton(
+                                                icon = NoteeIconPack.X,
+                                                onClick = { onCancelDriveRequest(row.comicKey) },
+                                                tooltip = Res.string.comic_drive_cancel_request,
+                                                size = 22.dp,
+                                                iconSize = 12.dp,
+                                                tint = colors.textMuted,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1634,6 +1757,60 @@ internal fun ComicSourcesDialog(
                                         maxLines = 1,
                                         softWrap = false,
                                         style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                    )
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = colors.dividerSoft)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(Res.string.comic_drive_covers_heading),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                text = if (coverSyncStatus.isRunning) {
+                                    stringResource(Res.string.comic_drive_covers_syncing)
+                                } else {
+                                    stringResource(
+                                        Res.string.comic_drive_covers_summary,
+                                        coverSyncStatus.remoteCoverCount,
+                                        coverSyncStatus.remotePackCount,
+                                        coverSyncStatus.localCoverCount,
+                                    )
+                                },
+                                color = if (coverSyncStatus.isRunning) colors.accent else colors.textMuted,
+                                style = NoteeStyle().copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+                            )
+                            if (coverSyncStatus.isRunning) {
+                                LinearProgressIndicator(
+                                    color = colors.accent,
+                                    trackColor = colors.cardBorder,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            val coverError = coverSyncStatus.lastError
+                            if (!coverError.isNullOrBlank()) {
+                                Text(
+                                    text = coverError,
+                                    color = colors.error,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = NoteeStyle().copy(fontSize = 10.5.sp),
+                                )
+                            }
+                            if (onSyncCoversNow != null) {
+                                OutlinedButton(
+                                    onClick = onSyncCoversNow,
+                                    enabled = !coverSyncStatus.isRunning,
+                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_drive_covers_sync_now),
+                                        color = if (coverSyncStatus.isRunning) colors.textHint else colors.text,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                                     )
                                 }
                             }

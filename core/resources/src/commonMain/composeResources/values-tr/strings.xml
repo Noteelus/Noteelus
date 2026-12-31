@@ -3086,4 +3086,12 @@
     <string name="comic_drive_dialog_not_signed_in">Bu cildi okumak için Ayarlar'dan Google Drive'a giriş yapın veya klasörü bu cihazda bağlayın.</string>
     <string name="comic_drive_manage_sources">Kaynakları yönet</string>
     <string name="comic_drive_field_label">Google Drive</string>
+    <string name="comic_drive_status_queued">Sırada</string>
+    <string name="comic_drive_status_failed">Başarısız</string>
+    <string name="comic_drive_tag_ongoing">Devam ediyor</string>
+    <string name="comic_drive_tag_requested">İstendi</string>
+    <string name="comic_drive_covers_heading">Küçük resimler</string>
+    <string name="comic_drive_covers_summary">Drive'da %1$d (%2$d paket) · %3$d yerel</string>
+    <string name="comic_drive_covers_syncing">Küçük resimler eşitleniyor…</string>
+    <string name="comic_drive_covers_sync_now">Kapakları eşitle</string>
 </resources>

@@ -52,6 +52,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -107,6 +110,8 @@ class ComicDriveSyncService(
     @OptIn(ExperimentalAtomicApi::class)
     private val cloudFilesSyncPending = AtomicBoolean(false)
     private val lastCleanCoverSignatureByAccount = HashMap<String, String>()
+    private val _coverSyncStatus = MutableStateFlow(ComicCoverSyncStatus())
+    val coverSyncStatus: StateFlow<ComicCoverSyncStatus> = _coverSyncStatus.asStateFlow()
 
     val isDriveSignedIn: Boolean
         get() = auth.account.value is DriveAccount.SignedIn ||
@@ -355,7 +360,8 @@ class ComicDriveSyncService(
 
         val states = repository.exportPlainDtos()
         val requests = bridge.exportLocalCloudRequests()
-        val plan = computeWantedCloudComicKeys(states, requests)
+        val ignoredOngoing = runCatching { bridge.ignoredOngoingComicKeys() }.getOrDefault(emptySet())
+        val plan = computeWantedCloudComicKeys(states, requests, ignoredOngoing)
         if (plan.completedRequestsToClear.isNotEmpty()) {
             val cleared = bridge.clearCompletedCloudRequests(plan.completedRequestsToClear)
             if (cleared) {
@@ -492,9 +498,11 @@ class ComicDriveSyncService(
                 break
             } catch (e: DriveException.Http) {
                 bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.reason ?: e.message))
+                AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cloud_files_sync_failed", throwable = e)
                 if (e.reason == "storageQuotaExceeded" || e.status == 403) break
             } catch (e: Exception) {
                 bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.message))
+                AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cloud_files_sync_failed", throwable = e)
             }
         }
         changed
@@ -595,6 +603,10 @@ class ComicDriveSyncService(
         return buffer
     }
 
+    fun triggerCoverPackSyncNow() {
+        triggerCoverPackSync()
+    }
+
     @OptIn(ExperimentalAtomicApi::class)
     private fun triggerCoverPackSync() {
         val targetScope = scope ?: return
@@ -612,9 +624,13 @@ class ComicDriveSyncService(
                         wasCancelled = true
                         throw cancelled
                     } catch (e: Exception) {
-                        if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                        if (e !is DriveException.Offline && e !is DriveException.Unauthorized) {
                             AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cover_pack_sync_failed", throwable = e)
                         }
+                        _coverSyncStatus.value = _coverSyncStatus.value.copy(
+                            isRunning = false,
+                            lastError = e.message ?: e::class.simpleName,
+                        )
                     }
                 }
             } finally {
@@ -645,25 +661,33 @@ class ComicDriveSyncService(
         if (signedInPairs.isEmpty()) return@withLock false
         val driveDao = database.driveDao()
         var anyChanged = false
-        for ((accountKey, accountAuth) in signedInPairs) {
-            val rootFolderId = if (accountAuth === auth) {
-                driveDao.accountRoot("")?.rootFolderId?.takeIf { it.isNotBlank() }
-                    ?: driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
-            } else {
-                driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
-            } ?: continue
-            val accountDrive = if (accountAuth === auth) drive else drive.withAuth(accountAuth)
-            try {
-                if (syncCoversForAccount(accountKey, accountDrive, rootFolderId, bridge)) {
-                    anyChanged = true
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
-                    AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cover_pack_sync_failed", throwable = e)
+        _coverSyncStatus.value = _coverSyncStatus.value.copy(isRunning = true, lastError = null)
+        try {
+            for ((accountKey, accountAuth) in signedInPairs) {
+                val rootFolderId = if (accountAuth === auth) {
+                    driveDao.accountRoot("")?.rootFolderId?.takeIf { it.isNotBlank() }
+                        ?: driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+                } else {
+                    driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+                } ?: continue
+                val accountDrive = if (accountAuth === auth) drive else drive.withAuth(accountAuth)
+                try {
+                    if (syncCoversForAccount(accountKey, accountDrive, rootFolderId, bridge)) {
+                        anyChanged = true
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    if (e !is DriveException.Offline && e !is DriveException.Unauthorized) {
+                        AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cover_pack_sync_failed", throwable = e)
+                    }
+                    _coverSyncStatus.value = _coverSyncStatus.value.copy(
+                        lastError = e.message ?: e::class.simpleName,
+                    )
                 }
             }
+        } finally {
+            _coverSyncStatus.value = _coverSyncStatus.value.copy(isRunning = false)
         }
         anyChanged
     }
@@ -715,6 +739,20 @@ class ComicDriveSyncService(
         val packsToDownload = mergedPacks.filter { pack ->
             pack.keys.any { it !in existingLocalKeys && isWantedKey(it) }
         }
+        var downloadedPacksRemaining = packsToDownload.size
+        fun countUniqueKeys(packs: List<ComicCoverPackRefDto>): Int {
+            val set = HashSet<String>()
+            for (p in packs) set.addAll(p.keys)
+            return set.size
+        }
+        _coverSyncStatus.value = _coverSyncStatus.value.copy(
+            isRunning = true,
+            remotePackCount = mergedPacks.size,
+            remoteCoverCount = countUniqueKeys(mergedPacks),
+            localCoverCount = existingLocalKeys.size,
+            pendingDownloadPacks = downloadedPacksRemaining,
+            lastError = null,
+        )
         if (packsToDownload.isNotEmpty()) {
             coroutineScope {
                 suspend fun startDownload(pack: ComicCoverPackRefDto): Deferred<Result<ByteArray>> =
@@ -740,8 +778,11 @@ class ComicDriveSyncService(
                         } else null
 
                         val bytes = try {
-                            currentDeferred.await().getOrElse {
+                            currentDeferred.await().getOrElse { err ->
                                 hadError = true
+                                _coverSyncStatus.value = _coverSyncStatus.value.copy(
+                                    lastError = err.message ?: err::class.simpleName,
+                                )
                                 continue
                             }
                         } catch (cancelled: CancellationException) {
@@ -764,6 +805,11 @@ class ComicDriveSyncService(
                             existingLocalKeys.addAll(missing.keys)
                             if (saved > 0) localChanged = true
                         }
+                        downloadedPacksRemaining = (downloadedPacksRemaining - 1).coerceAtLeast(0)
+                        _coverSyncStatus.value = _coverSyncStatus.value.copy(
+                            localCoverCount = existingLocalKeys.size,
+                            pendingDownloadPacks = downloadedPacksRemaining,
+                        )
                     }
                 } finally {
                     nextPrefetch?.cancel()
@@ -804,7 +850,30 @@ class ComicDriveSyncService(
             .asSequence()
             .filter { it.packId !in mixedPackIds }
             .flatMapTo(HashSet()) { it.keys }
-        val toUpload = localUploadKeys.filter { it !in survivingRemoteKeys }
+        val rawToUpload = localUploadKeys.filter { it !in survivingRemoteKeys }
+        val toUpload = if (rawToUpload.size > 1) {
+            val stateDtos = runCatching { repository.exportPlainDtos() }.getOrDefault(emptyList())
+            val priorityRank = HashMap<String, Int>(stateDtos.size)
+            val orderedStates = stateDtos.sortedWith(
+                compareByDescending<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingStateDto> {
+                    !it.isRead && it.currentPage > 0
+                }.thenByDescending { it.lastReadAt },
+            )
+            for ((idx, s) in orderedStates.withIndex()) {
+                if (s.storedName !in priorityRank) priorityRank[s.storedName] = idx
+            }
+            if (priorityRank.isEmpty()) rawToUpload
+            else rawToUpload.sortedBy { priorityRank[it] ?: Int.MAX_VALUE }
+        } else {
+            rawToUpload
+        }
+        var pendingUploadsRemaining = toUpload.size
+        _coverSyncStatus.value = _coverSyncStatus.value.copy(
+            remotePackCount = mutablePacks.size,
+            remoteCoverCount = countUniqueKeys(mutablePacks),
+            localCoverCount = existingLocalKeys.size,
+            pendingUploadCount = pendingUploadsRemaining,
+        )
         var currentManifestHash = remoteHash
         var manifestWritten = false
 
@@ -872,6 +941,8 @@ class ComicDriveSyncService(
                         preparedChannel.send(PreparedCoverPack(packId, packBytes, keys))
                     }
 
+                    var emittedAnyPack = false
+                    val firstPackCap = minOf(maxPackBytes, 2 * 1024 * 1024)
                     try {
                         val chunkSize = 32
                         var offset = 0
@@ -889,13 +960,16 @@ class ComicDriveSyncService(
                             for (deferred in chunkDeferreds) {
                                 val (key, coverBytes) = deferred.await()
                                 if (coverBytes == null || coverBytes.isEmpty()) continue
-                                if (batch.isNotEmpty() && batchBytes + coverBytes.size > maxPackBytes) {
+                                val activeCap = if (mutablePacks.isEmpty() && !emittedAnyPack) firstPackCap else maxPackBytes
+                                if (batch.isNotEmpty() && batchBytes + coverBytes.size > activeCap) {
                                     emitBatch()
+                                    emittedAnyPack = true
                                 }
                                 batch += key to coverBytes
                                 batchBytes += coverBytes.size + key.length + 6
-                                if (batchBytes >= maxPackBytes) {
+                                if (batchBytes >= activeCap) {
                                     emitBatch()
+                                    emittedAnyPack = true
                                 }
                             }
                             offset = end
@@ -927,6 +1001,12 @@ class ComicDriveSyncService(
                             keys = pack.keys,
                         )
                         writeManifest(mutablePacks)
+                        pendingUploadsRemaining = (pendingUploadsRemaining - pack.keys.size).coerceAtLeast(0)
+                        _coverSyncStatus.value = _coverSyncStatus.value.copy(
+                            remotePackCount = mutablePacks.size,
+                            remoteCoverCount = countUniqueKeys(mutablePacks),
+                            pendingUploadCount = pendingUploadsRemaining,
+                        )
                     }
                     producer.join()
                 } catch (t: Throwable) {
@@ -984,6 +1064,13 @@ class ComicDriveSyncService(
             lastCleanCoverSignatureByAccount[accountKey] =
                 "$currentManifestHash|$uploadKeysFingerprint|${fingerprintKeySet(existingLocalKeys)}|$knownLiveFingerprint"
         }
+        _coverSyncStatus.value = _coverSyncStatus.value.copy(
+            remotePackCount = mutablePacks.size,
+            remoteCoverCount = countUniqueKeys(mutablePacks),
+            localCoverCount = existingLocalKeys.size,
+            pendingUploadCount = if (!hadError) 0 else pendingUploadsRemaining,
+            pendingDownloadPacks = if (!hadError) 0 else downloadedPacksRemaining,
+        )
         return localChanged
     }
 

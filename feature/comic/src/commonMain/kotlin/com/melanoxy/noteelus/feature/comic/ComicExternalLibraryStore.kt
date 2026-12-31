@@ -1720,6 +1720,33 @@ class ComicExternalLibraryStore(
         null
     }
 
+    suspend fun resolveIgnoredOngoingComicKeys(ignoredContinueKeys: Set<String>): Set<String> = mutex.withLock {
+        if (ignoredContinueKeys.isEmpty()) return@withLock emptySet()
+        loadCachedLocked()
+        val ignored = HashSet<String>()
+        fun checkEntry(key: String, sourceId: String, relativePath: String) {
+            if (!key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) return
+            if (isContinueKeyIgnored("item:$key", ignoredContinueKeys)) {
+                ignored += key
+                return
+            }
+            val rel = relativePath.replace('\\', '/')
+            val slash = rel.lastIndexOf('/')
+            if (slash > 0) {
+                val seriesKey = "series:$sourceId|${rel.substring(0, slash).lowercase()}"
+                if (isContinueKeyIgnored(seriesKey, ignoredContinueKeys)) {
+                    ignored += key
+                }
+            }
+        }
+        for (entry in localEntries) checkEntry(entry.key, entry.sourceId, entry.relativePath)
+        for (cloud in cloudCatalogSources) {
+            if (cloud.deletedAtMillis != null) continue
+            for (entry in cloud.entries) checkEntry(entry.key, cloud.sourceId, entry.relativePath)
+        }
+        ignored
+    }
+
     // ---- ComicCoverSyncBridge ----
 
     override suspend fun listLocalCoverKeysPrioritized(): List<String> {
@@ -1730,13 +1757,15 @@ class ComicExternalLibraryStore(
     override suspend fun listLocalCoverKeysPrioritized(existingKeys: Set<String>): List<String> = mutex.withLock {
         loadCachedLocked()
         if (existingKeys.isEmpty()) return@withLock emptyList()
-        val accessibleSourceIds = localSources
-            .filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
+        // Include locally cached covers even when an external drive is currently unplugged:
+        // existingKeys guarantees every key is physically present in local SSD storage.
+        val localSourceIds = localSources
+            .filter { !it.isCloudSynced && !it.isLanRemote }
             .mapTo(HashSet()) { it.id }
-        if (accessibleSourceIds.isEmpty()) return@withLock emptyList()
+        if (localSourceIds.isEmpty()) return@withLock emptyList()
 
         val candidates = localEntries
-            .filter { it.sourceId in accessibleSourceIds && it.key in existingKeys && isSafeComicCoverKey(it.key) }
+            .filter { it.sourceId in localSourceIds && it.key in existingKeys && isSafeComicCoverKey(it.key) }
             .sortedWith(compareBy<ComicExternalIndexEntry> { it.relativePath }.thenBy { it.key })
 
         val seenSeries = HashSet<String>()

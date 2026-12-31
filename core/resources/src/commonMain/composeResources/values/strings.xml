@@ -3089,4 +3089,12 @@
     <string name="comic_drive_dialog_not_signed_in">Sign in to Google Drive in Settings or link the folder on this device to read this volume.</string>
     <string name="comic_drive_manage_sources">Manage sources</string>
     <string name="comic_drive_field_label">Google Drive</string>
+    <string name="comic_drive_status_queued">Queued</string>
+    <string name="comic_drive_status_failed">Failed</string>
+    <string name="comic_drive_tag_ongoing">Ongoing</string>
+    <string name="comic_drive_tag_requested">Requested</string>
+    <string name="comic_drive_covers_heading">Cover thumbnails</string>
+    <string name="comic_drive_covers_summary">%1$d on Drive (%2$d packs) · %3$d local</string>
+    <string name="comic_drive_covers_syncing">Syncing cover thumbnails…</string>
+    <string name="comic_drive_covers_sync_now">Sync covers</string>
 </resources>

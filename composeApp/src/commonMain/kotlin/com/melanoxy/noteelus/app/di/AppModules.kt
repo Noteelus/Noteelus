@@ -287,7 +287,10 @@ val repositoryModule = module {
             },
             onLocalSourcesChanged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.notifyLocalCatalogChanged()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.triggerCloudFilesSync()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.let { svc ->
+                    svc.triggerCloudFilesSync()
+                    svc.triggerCoverPackSyncNow()
+                }
             },
         )
     }
@@ -298,6 +301,11 @@ val repositoryModule = module {
             preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
             storage = get(),
             openLocalForUpload = store::openLocalComicForCloudUpload,
+            ignoredOngoingKeysProvider = {
+                val ignored = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicContinueIgnoreStore>()
+                    ?.ignoredKeys?.value.orEmpty()
+                store.resolveIgnoredOngoingComicKeys(ignored)
+            },
             onChanged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
             },

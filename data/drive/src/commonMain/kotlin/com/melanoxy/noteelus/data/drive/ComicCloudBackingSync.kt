@@ -78,8 +78,21 @@ fun mimeTypeForComicExt(ext: String): String = when (ext.lowercase().trimStart('
 }
 
 /**
+ * Live progress and error status of Google Drive comic cover pack sync (`ComicCovers`).
+ */
+data class ComicCoverSyncStatus(
+    val isRunning: Boolean = false,
+    val remotePackCount: Int = 0,
+    val remoteCoverCount: Int = 0,
+    val localCoverCount: Int = 0,
+    val pendingUploadCount: Int = 0,
+    val pendingDownloadPacks: Int = 0,
+    val lastError: String? = null,
+)
+
+/**
  * Classifies portable external comics (`fp_...`) into:
- * - [ComicCloudWantedPlan.ongoingReading]: actively being read (`!isRead && currentPage > 0`)
+ * - [ComicCloudWantedPlan.ongoingReading]: actively being read (`!isRead && currentPage > 0`) and not ignored
  * - [ComicCloudWantedPlan.manualRequested]: explicitly requested and not superseded by a newer `isRead`
  * - [ComicCloudWantedPlan.keepOnDrive]: union of ongoing reading + manual requests (anything else is deleted)
  * - [ComicCloudWantedPlan.completedRequestsToClear]: active requests superseded by `isRead` with `updatedAt >= req.updatedAt`
@@ -87,13 +100,14 @@ fun mimeTypeForComicExt(ext: String): String = when (ext.lowercase().trimStart('
 fun computeWantedCloudComicKeys(
     states: List<ComicReadingStateDto>,
     requests: List<ComicCloudRequestDto>,
+    ignoredOngoingKeys: Set<String> = emptySet(),
 ): ComicCloudWantedPlan {
     val stateByKey = HashMap<String, ComicReadingStateDto>(states.size)
     val ongoing = LinkedHashSet<String>()
     for (state in states) {
         if (!state.storedName.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) continue
         stateByKey[state.storedName] = state
-        if (state.deletedAt == null && !state.isRead && state.currentPage > 0) {
+        if (state.deletedAt == null && !state.isRead && state.currentPage > 0 && state.storedName !in ignoredOngoingKeys) {
             ongoing += state.storedName
         }
     }
@@ -133,6 +147,7 @@ interface ComicCloudBackingBridge {
     suspend fun applyMergedCloudRequests(merged: List<ComicCloudRequestDto>): Boolean
     suspend fun clearCompletedCloudRequests(completedAtByKey: Map<String, Long>): Boolean
     fun isAutoBackOngoingReadingEnabled(): Boolean
+    suspend fun ignoredOngoingComicKeys(): Set<String> = emptySet()
     suspend fun openLocalFileForUpload(comicKey: String): LocalComicUploadSource?
     fun updateAvailableCloudFiles(files: Map<String, ComicCloudFileRef>)
     fun currentAvailableCloudFiles(): Map<String, ComicCloudFileRef>

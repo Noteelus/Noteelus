@@ -3055,4 +3055,12 @@
     <string name="comic_drive_dialog_not_signed_in">请在设置中登录 Google Drive，或在此设备上关联文件夹以阅读此卷。</string>
     <string name="comic_drive_manage_sources">管理来源</string>
     <string name="comic_drive_field_label">Google Drive</string>
+    <string name="comic_drive_status_queued">排队中</string>
+    <string name="comic_drive_status_failed">失败</string>
+    <string name="comic_drive_tag_ongoing">在读</string>
+    <string name="comic_drive_tag_requested">已请求</string>
+    <string name="comic_drive_covers_heading">封面缩略图</string>
+    <string name="comic_drive_covers_summary">Drive 上 %1$d（%2$d 包）· 本地 %3$d</string>
+    <string name="comic_drive_covers_syncing">正在同步封面缩略图…</string>
+    <string name="comic_drive_covers_sync_now">同步封面</string>
 </resources>

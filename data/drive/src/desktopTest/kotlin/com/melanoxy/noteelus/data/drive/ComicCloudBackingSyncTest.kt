@@ -48,6 +48,7 @@ class ComicCloudBackingSyncTest {
         val storage: InMemoryFileStorageManager = InMemoryFileStorageManager(),
     ) : ComicCloudBackingBridge {
         var requests: MutableMap<String, ComicCloudRequestDto> = LinkedHashMap()
+        var ignoredOngoing: Set<String> = emptySet()
         var available: Map<String, ComicCloudFileRef> = emptyMap()
         val transferLog = mutableListOf<Pair<String, ComicCloudTransferState?>>()
         val deletedTempCopies = mutableListOf<Pair<String, String>>()
@@ -80,6 +81,8 @@ class ComicCloudBackingSyncTest {
         }
 
         override fun isAutoBackOngoingReadingEnabled(): Boolean = autoBackEnabled
+
+        override suspend fun ignoredOngoingComicKeys(): Set<String> = ignoredOngoing
 
         override suspend fun openLocalFileForUpload(comicKey: String): LocalComicUploadSource? {
             val (fileName, bytes) = localFiles[comicKey] ?: return null
@@ -172,6 +175,49 @@ class ComicCloudBackingSyncTest {
         assertEquals(setOf(fpUnreadManual, fpReRequested), plan.manualRequested)
         assertEquals(setOf(fpOngoing, fpUnreadManual, fpReRequested), plan.keepOnDrive)
         assertEquals(mapOf(fpCompleted to 500L), plan.completedRequestsToClear)
+
+        // Ignored ongoing comic is excluded from auto-backing, while an explicit manual request still wins.
+        val planWithIgnored = computeWantedCloudComicKeys(
+            states = listOf(
+                ComicReadingStateDto(fpOngoing, currentPage = 5, pageCount = 40, isRead = false, updatedAt = 100L),
+                ComicReadingStateDto(fpUnreadManual, currentPage = 2, pageCount = 40, isRead = false, updatedAt = 100L),
+            ),
+            requests = listOf(
+                ComicCloudRequestDto(fpUnreadManual, requested = true, updatedAt = 200L),
+            ),
+            ignoredOngoingKeys = setOf(fpOngoing, fpUnreadManual),
+        )
+        assertTrue(planWithIgnored.ongoingReading.isEmpty())
+        assertEquals(setOf(fpUnreadManual), planWithIgnored.manualRequested)
+        assertEquals(setOf(fpUnreadManual), planWithIgnored.keepOnDrive)
+    }
+
+    @Test
+    fun ignoringOngoingComicRemovesItsCloudCopyWhenNotManuallyRequested() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("reader@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+
+        val comicKey = "fp_555555555555555555555555"
+        val bridgeA = FakeCloudBackingBridge(localFiles = mapOf(comicKey to ("Series_T01.cbz" to makeSampleCbz())))
+        val syncA = ComicDriveSyncService(auth, client, dbA, repoA, cloudBackingBridge = bridgeA, enableCloudBackingSync = true)
+
+        repoA.updateProgress(comicKey, currentPage = 3, pageCount = 10, isRead = false, bookmarks = emptyList())
+        syncA.syncAllAccounts()
+        assertTrue(syncA.syncCloudFilesNow())
+        assertTrue(comicKey in bridgeA.available)
+
+        // Now user ignores the series in Continue Reading -> cloud copy is deleted automatically.
+        bridgeA.ignoredOngoing = setOf(comicKey)
+        assertTrue(syncA.syncCloudFilesNow())
+        assertTrue(bridgeA.available.isEmpty())
+        assertEquals(0, fakeDrive.files.values.count { it.appProperties["noteelus"] == DRIVE_KIND_COMIC_CLOUD_FILE })
     }
 
     @Test

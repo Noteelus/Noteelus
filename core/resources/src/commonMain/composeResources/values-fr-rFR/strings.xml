@@ -3084,4 +3084,12 @@
     <string name="comic_drive_dialog_not_signed_in">Connectez-vous à Google Drive dans les Réglages ou liez le dossier sur cet appareil pour lire ce tome.</string>
     <string name="comic_drive_manage_sources">Gérer les sources</string>
     <string name="comic_drive_field_label">Google Drive</string>
+    <string name="comic_drive_status_queued">En file</string>
+    <string name="comic_drive_status_failed">Échec</string>
+    <string name="comic_drive_tag_ongoing">En cours</string>
+    <string name="comic_drive_tag_requested">Demandé</string>
+    <string name="comic_drive_covers_heading">Miniatures</string>
+    <string name="comic_drive_covers_summary">%1$d sur Drive (%2$d packs) · %3$d locales</string>
+    <string name="comic_drive_covers_syncing">Synchronisation des miniatures…</string>
+    <string name="comic_drive_covers_sync_now">Synchro miniatures</string>
 </resources>

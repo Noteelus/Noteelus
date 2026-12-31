@@ -29,6 +29,7 @@ class ComicCloudBackingStore(
     private val preferences: ComicReaderPreferences?,
     private val storage: FileStorageManager?,
     private val openLocalForUpload: suspend (String) -> LocalComicUploadSource?,
+    private val ignoredOngoingKeysProvider: suspend () -> Set<String> = { emptySet() },
     private val clock: Clock = Clock.System,
     private val onChanged: () -> Unit = {},
 ) : ComicCloudBackingBridge {
@@ -201,6 +202,8 @@ class ComicCloudBackingStore(
     }
 
     override fun isAutoBackOngoingReadingEnabled(): Boolean = autoBackState.value
+
+    override suspend fun ignoredOngoingComicKeys(): Set<String> = ignoredOngoingKeysProvider()
 
     override suspend fun openLocalFileForUpload(comicKey: String): LocalComicUploadSource? =
         openLocalForUpload(comicKey)
