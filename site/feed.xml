@@ -8,6 +8,13 @@
   <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.354</id>
+    <title>Noteelus v1.0.354</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.354"/>
+    <summary type="text">- Seamless &quot;Hero Fondu&quot; Reading Order banner (P2): replaced the dark boxed banner inside collection folders with a frameless cover-derived ambient wash that fades cleanly into the native Light and Dark background, paired with an animated 3-cover fan on the left and clean native-ink editorial controls on the right.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.353</id>
     <title>Noteelus v1.0.353</title>
     <updated>2026-12-31T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.309"/>
     <summary type="text">- Rendered view editing and clipboard fixes: inline pasting inside a single text block no longer splits into separate blocks, Android Gboard Enter and Backspace during IME composition work reliably, typing space at the end of highlight, color, underline, or code spans escapes outside the style, and pasting at style boundaries lands outside the preceding style. - Touch selection, formatting, and links: formatting toolbar actions now apply directly to active touch selections (including multi-block selections), handle dragging across open details sections stays smooth, tapping outside dismisses s</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.308</id>
-    <title>Noteelus v1.0.308</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.308"/>
-    <summary type="text">- Editable text next to attachments: text lines directly above or below PDFs and other attachments (separated by a single newline) are now editable directly in the rendered view. Tapping on or after the line places the cursor, typing, formatting, copy/paste, and cross-block touch selection all work, and pressing Enter opens a clean line between the text and the attachment. - Pasting onto empty lines above blocks: pasting formatted or multi-block content onto an empty line directly above an attachment or block now keeps a blank separator line automatically.</summary>
   </entry>
 </feed>

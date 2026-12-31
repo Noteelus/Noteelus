@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.354] - 2026-12-31
+- **Seamless "Hero Fondu" Reading Order banner (P2)**: replaced the dark boxed banner inside collection folders with a frameless cover-derived ambient wash that fades cleanly into the native Light and Dark background, paired with an animated 3-cover fan on the left and clean native-ink editorial controls on the right.
+
 ## [1.0.353] - 2026-12-31
 - **Adaptive Reading Order banner & 1-click folder creation**: collection folders now display a full-width Reading Order banner with an adaptive blurred backdrop composed from up to 3 covers of the order, an inline horizontal mini-timeline centered on the active frontier, a direct Edit button, and a 1-click **+ Reading order** pill when a collection folder has no reading order yet.
 - **Pure filigree Read indicator & Overview hover polish**: replaced opaque green read badges with a refined zero-fill white filigree ring & checkmark that dissolves on hover, and fixed transparent/oversized hover zoom and z-index pop on missing Reading Order covers.
