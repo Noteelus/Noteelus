@@ -392,6 +392,7 @@ val repositoryModule = module {
             catalogBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
             continueIgnoreBridge = get<com.melanoxy.noteelus.feature.comic.ComicContinueIgnoreStore>(),
             readingOrderBridge = get<com.melanoxy.noteelus.feature.comic.ComicReadingOrderStore>(),
+            coverBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
             scope = get(),
         )
     }

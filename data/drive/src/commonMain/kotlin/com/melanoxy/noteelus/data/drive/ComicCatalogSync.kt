@@ -135,3 +135,54 @@ interface ComicReadingOrderSyncBridge {
         merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto>,
     ): Boolean
 }
+
+@Serializable
+data class ComicCoverPackRefDto(
+    val packId: String,
+    val fileId: String,
+    val byteSize: Long = 0L,
+    val keys: List<String> = emptyList(),
+)
+
+@Serializable
+data class ComicCoverManifestPayload(
+    val schemaVersion: Int = 1,
+    val packs: List<ComicCoverPackRefDto> = emptyList(),
+)
+
+/**
+ * Deterministic union of immutable cover pack references keyed by `packId`, preserving priority
+ * order so series-lead packs remain first.
+ */
+fun mergeComicCoverPacks(
+    a: List<ComicCoverPackRefDto>,
+    b: List<ComicCoverPackRefDto>,
+): List<ComicCoverPackRefDto> {
+    val byId = LinkedHashMap<String, ComicCoverPackRefDto>(a.size + b.size)
+    for (pack in a) {
+        if (pack.packId.isNotBlank() && pack.fileId.isNotBlank() && pack.packId !in byId) {
+            byId[pack.packId] = pack
+        }
+    }
+    for (pack in b) {
+        if (pack.packId.isNotBlank() && pack.fileId.isNotBlank() && pack.packId !in byId) {
+            byId[pack.packId] = pack
+        }
+    }
+    return byId.values.toList()
+}
+
+/**
+ * Bridge implemented by `ComicExternalLibraryStore` (in `feature:comic`) so `data:drive` can
+ * automatically sync sharded cover packs without depending upward on feature modules.
+ */
+interface ComicCoverSyncBridge {
+    /** Local cached cover keys for accessible local sources, ordered with series-lead covers first. */
+    suspend fun listLocalCoverKeysPrioritized(): List<String>
+    /** Returns compact JPEG bytes suitable for Drive upload (re-encoded to <=220px Q72 when >20 KB). */
+    suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray?
+    /** All cover keys already present on this device (local + cached from LAN/Drive). */
+    suspend fun existingLocalCoverKeys(): Set<String>
+    /** Saves a batch of downloaded covers (never overwriting existing files) and updates coverPaths once. */
+    suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int
+}

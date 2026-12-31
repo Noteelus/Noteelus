@@ -439,4 +439,140 @@ class ComicDriveSyncTest {
         assertEquals(250L, bridgeA.orders.single().deletedAt)
         assertTrue(bridgeA.orders.single().entries.isEmpty())
     }
+
+    @Test
+    fun codecRoundTripsAndRejectsUnsafeKeys() {
+        val good1 = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 4)
+        val good2 = ByteArray(128) { it.toByte() }
+        val encoded = encodeComicCoverPack(
+            listOf(
+                "fp_0123456789abcdef" to good1,
+                "../evil" to byteArrayOf(9, 9),
+                "a/b" to byteArrayOf(8, 8),
+                "fp_fedcba9876543210" to good2,
+            ),
+        )
+        val decoded = decodeComicCoverPack(encoded)
+        assertEquals(setOf("fp_0123456789abcdef", "fp_fedcba9876543210"), decoded.keys)
+        assertTrue(good1.contentEquals(decoded["fp_0123456789abcdef"]))
+        assertTrue(good2.contentEquals(decoded["fp_fedcba9876543210"]))
+
+        // Corrupted magic returns empty map safely
+        assertTrue(decodeComicCoverPack(byteArrayOf(0, 1, 2, 3, 4, 5, 6, 7)).isEmpty())
+        // Truncated buffer returns empty map safely
+        assertTrue(decodeComicCoverPack(encoded.copyOf(encoded.size - 5)).isEmpty())
+    }
+
+    @Test
+    fun syncsShardedCoverPacksIncrementallyBetweenTwoDevicesWithoutRedownloading() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("covers@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "covers@example.com", rootFolderId = rootFolderId))
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "covers@example.com", rootFolderId = rootFolderId))
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(10_000L))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(20_000L))
+
+        class FakeCoverBridge(
+            val local: LinkedHashMap<String, ByteArray> = linkedMapOf(),
+            val uploadOrder: MutableList<String> = mutableListOf(),
+            var saveBatchCalls: Int = 0,
+            var savedCount: Int = 0,
+        ) : ComicCoverSyncBridge {
+            override suspend fun listLocalCoverKeysPrioritized(): List<String> = local.keys.toList()
+            override suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray? {
+                uploadOrder += comicKey
+                return local[comicKey]
+            }
+            override suspend fun existingLocalCoverKeys(): Set<String> = local.keys.toSet()
+            override suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int {
+                saveBatchCalls++
+                var added = 0
+                for ((k, v) in covers) {
+                    if (k !in local) {
+                        local[k] = v
+                        added++
+                    }
+                }
+                savedCount += added
+                return added
+            }
+        }
+
+        val c1 = ByteArray(70) { 1 }
+        val c2 = ByteArray(70) { 2 }
+        val c3 = ByteArray(70) { 3 }
+        val c4 = ByteArray(70) { 4 }
+        val c5 = ByteArray(70) { 5 }
+
+        val bridgeA = FakeCoverBridge(
+            linkedMapOf(
+                "fp_cover1" to c1,
+                "fp_cover2" to c2,
+                "fp_cover3" to c3,
+                "fp_cover4" to c4,
+            ),
+        )
+        val bridgeB = FakeCoverBridge()
+
+        val syncA = ComicDriveSyncService(
+            auth, client, dbA, repoA,
+            coverBridge = bridgeA,
+            maxPackBytes = 150,
+            enableCoverSync = true,
+        )
+        val syncB = ComicDriveSyncService(
+            auth, client, dbB, repoB,
+            coverBridge = bridgeB,
+            maxPackBytes = 150,
+            enableCoverSync = true,
+        )
+
+        // Device A uploads 4 covers -> sharded across >= 2 immutable packs
+        syncA.syncCoversNow()
+        val packsAfterFirst = fakeDrive.files.values.filter {
+            it.appProperties[com.melanoxy.noteelus.core.drive.DRIVE_KIND] == com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_PACK
+        }
+        assertTrue(packsAfterFirst.size >= 2, "Expected >=2 sharded packs, got ${packsAfterFirst.size}")
+        val manifestsAfterFirst = fakeDrive.files.values.filter {
+            it.appProperties[com.melanoxy.noteelus.core.drive.DRIVE_KIND] == com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_MANIFEST
+        }
+        assertEquals(1, manifestsAfterFirst.size)
+
+        // Device B pulls all 4 covers
+        assertTrue(syncB.syncCoversNow())
+        assertEquals(setOf("fp_cover1", "fp_cover2", "fp_cover3", "fp_cover4"), bridgeB.local.keys)
+        assertTrue(c1.contentEquals(bridgeB.local["fp_cover1"]))
+        assertTrue(c4.contentEquals(bridgeB.local["fp_cover4"]))
+        val saveCallsAfterInitial = bridgeB.saveBatchCalls
+
+        // Steady state: second sync on Device B does ZERO downloads / saves
+        assertEquals(false, syncB.syncCoversNow())
+        assertEquals(saveCallsAfterInitial, bridgeB.saveBatchCalls)
+
+        // Device A adds 1 new cover -> appends ONLY 1 new pack; existing packs stay untouched
+        bridgeA.local["fp_cover5"] = c5
+        bridgeA.uploadOrder.clear()
+        syncA.syncCoversNow()
+        assertEquals(listOf("fp_cover5"), bridgeA.uploadOrder)
+        val packsAfterSecond = fakeDrive.files.values.filter {
+            it.appProperties[com.melanoxy.noteelus.core.drive.DRIVE_KIND] == com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_PACK
+        }
+        assertEquals(packsAfterFirst.size + 1, packsAfterSecond.size)
+
+        // Device B downloads ONLY the new cover and keeps existing covers intact
+        val sentinel = byteArrayOf(42, 42)
+        bridgeB.local["fp_cover1"] = sentinel
+        assertTrue(syncB.syncCoversNow())
+        assertEquals(saveCallsAfterInitial + 1, bridgeB.saveBatchCalls)
+        assertTrue(c5.contentEquals(bridgeB.local["fp_cover5"]))
+        assertTrue(sentinel.contentEquals(bridgeB.local["fp_cover1"]), "Existing cover must not be overwritten")
+    }
 }

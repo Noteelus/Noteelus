@@ -1,16 +1,24 @@
 package com.melanoxy.noteelus.data.drive
 
+import com.melanoxy.noteelus.core.common.platformIsWeb
+import com.melanoxy.noteelus.core.crypto.sha256
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.NoteeDatabase
+import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_MANIFEST_HASH
+import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_MANIFEST_NAME
+import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_PACK_ID
 import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_CATALOG_FILE_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_CATALOG_HASH
 import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_FILE_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_MANIFEST
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_PACK
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS_CATALOG
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.drive.SEALED_MIME_TYPE
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.decodeDeflateWire
 import com.melanoxy.noteelus.core.platform.encodeDeflateWire
@@ -53,11 +61,18 @@ class ComicDriveSyncService(
     private val catalogBridge: ComicCatalogSyncBridge? = null,
     private val continueIgnoreBridge: ComicContinueIgnoreSyncBridge? = null,
     private val readingOrderBridge: ComicReadingOrderSyncBridge? = null,
+    private val coverBridge: ComicCoverSyncBridge? = null,
     private val scope: CoroutineScope? = null,
     private val debounceMillis: Long = 2_500L,
+    private val maxPackBytes: Int = 10 * 1024 * 1024,
+    private val enableCoverSync: Boolean = !platformIsWeb(),
 ) {
     private val mutex = Mutex()
+    private val coverSyncMutex = Mutex()
     private var scheduledJob: Job? = null
+    private var coverSyncJob: Job? = null
+    private var coverSyncPending: Boolean = false
+    private val lastCleanCoverSignatureByAccount = HashMap<String, String>()
 
     /**
      * Schedules a debounced Drive sync when a coroutine [scope] is attached, coalescing burst
@@ -211,7 +226,254 @@ class ComicDriveSyncService(
                 }
             }
         }
+        if (coverBridge != null && enableCoverSync && scope != null) {
+            triggerCoverPackSync()
+        }
         ComicDriveSyncOutcome(syncedAccounts = synced, localChanged = anyLocalChanged)
+    }
+
+    private fun triggerCoverPackSync() {
+        val targetScope = scope ?: return
+        if (coverSyncJob?.isActive == true) {
+            coverSyncPending = true
+            return
+        }
+        coverSyncPending = false
+        coverSyncJob = targetScope.launch {
+            do {
+                coverSyncPending = false
+                try {
+                    syncCoversNow()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                        AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cover_pack_sync_failed", throwable = e)
+                    }
+                }
+            } while (coverSyncPending)
+        }
+    }
+
+    /**
+     * Synchronizes immutable sharded comic cover packs (`ComicCovers/pack-*.nccp`) across all
+     * signed-in Google Drive accounts. Safe to invoke concurrently; serialized under [coverSyncMutex].
+     */
+    suspend fun syncCoversNow(): Boolean = coverSyncMutex.withLock {
+        val bridge = coverBridge ?: return@withLock false
+        if (!enableCoverSync) return@withLock false
+        val signedInPairs = buildList<Pair<String, DriveAuth>> {
+            val primary = auth.account.value as? com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn
+            if (primary != null) add(primary.email.lowercase() to auth)
+            for (sec in auth.secondaryAccounts.value) {
+                val signedIn = sec.account as? com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn ?: continue
+                val secAuth = auth.authForSecondary(signedIn.email) ?: continue
+                add(signedIn.email.lowercase() to secAuth)
+            }
+        }
+        if (signedInPairs.isEmpty()) return@withLock false
+        val driveDao = database.driveDao()
+        var anyChanged = false
+        for ((accountKey, accountAuth) in signedInPairs) {
+            val rootFolderId = if (accountAuth === auth) {
+                driveDao.accountRoot("")?.rootFolderId?.takeIf { it.isNotBlank() }
+                    ?: driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+            } else {
+                driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+            } ?: continue
+            val accountDrive = if (accountAuth === auth) drive else drive.withAuth(accountAuth)
+            try {
+                if (syncCoversForAccount(accountKey, accountDrive, rootFolderId, bridge)) {
+                    anyChanged = true
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cover_pack_sync_failed", throwable = e)
+                }
+            }
+        }
+        anyChanged
+    }
+
+    private suspend fun syncCoversForAccount(
+        accountKey: String,
+        accountDrive: DriveClient,
+        rootFolderId: String,
+        bridge: ComicCoverSyncBridge,
+    ): Boolean {
+        val localUploadKeys = bridge.listLocalCoverKeysPrioritized()
+        val existingLocalKeys = bridge.existingLocalCoverKeys().toMutableSet()
+        var coversFolder = accountDrive.findComicCoversFolder(rootFolderId)
+        if (coversFolder == null && localUploadKeys.isEmpty()) {
+            return false
+        }
+        if (coversFolder == null) {
+            coversFolder = accountDrive.findOrCreateComicCoversFolder(rootFolderId)
+        }
+
+        val manifestFiles = accountDrive.listComicCoverManifestFiles(coversFolder.id)
+        var canonicalManifestFile = manifestFiles.firstOrNull()
+        val remoteHash = canonicalManifestFile?.appProperties?.get(DRIVE_COMIC_COVER_MANIFEST_HASH)
+        if (manifestFiles.size == 1 && remoteHash != null) {
+            val sig = "$remoteHash|${localUploadKeys.size}|${existingLocalKeys.size}"
+            if (lastCleanCoverSignatureByAccount[accountKey] == sig) {
+                return false
+            }
+        }
+
+        var mergedPacks = emptyList<ComicCoverPackRefDto>()
+        for (file in manifestFiles) {
+            val raw = accountDrive.download(file.id)
+            val decodedJson = decodeDeflateWire(raw) ?: continue
+            val decoded = runCatching {
+                comicSyncJson.decodeFromString<ComicCoverManifestPayload>(decodedJson)
+            }.getOrNull() ?: continue
+            mergedPacks = mergeComicCoverPacks(mergedPacks, decoded.packs)
+        }
+
+        var localChanged = false
+        var hadError = false
+        val remoteKeys = mergedPacks.flatMapTo(HashSet()) { it.keys }
+
+        // 1. Download phase (priority packs first, skipping packs with zero missing keys)
+        for (pack in mergedPacks) {
+            val neededKeys = pack.keys.filter { it !in existingLocalKeys }
+            if (neededKeys.isEmpty()) continue
+            val bytes = try {
+                accountDrive.downloadBytes(pack.fileId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                hadError = true
+                continue
+            }
+            val decoded = decodeComicCoverPack(bytes)
+            if (decoded.isEmpty()) continue
+            val missing = LinkedHashMap<String, ByteArray>()
+            for ((k, v) in decoded) {
+                if (k !in existingLocalKeys) {
+                    missing[k] = v
+                }
+            }
+            if (missing.isNotEmpty()) {
+                val saved = bridge.saveCloudCoversBatch(missing)
+                existingLocalKeys.addAll(missing.keys)
+                if (saved > 0) localChanged = true
+            }
+        }
+
+        // 2. Upload phase (append-only incremental packs, checkpointing manifest.json after each pack)
+        val toUpload = localUploadKeys.filter { it !in remoteKeys }
+        val mutablePacks = mergedPacks.toMutableList()
+        var currentManifestHash = remoteHash
+        if (toUpload.isNotEmpty()) {
+            val batch = ArrayList<Pair<String, ByteArray>>()
+            var batchBytes = 0
+
+            suspend fun flushBatch() {
+                if (batch.isEmpty()) return
+                val packBytes = encodeComicCoverPack(batch)
+                if (packBytes.size <= 8) {
+                    batch.clear()
+                    batchBytes = 0
+                    return
+                }
+                val packId = sha256(packBytes)
+                    .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+                    .take(16)
+                val uploaded = accountDrive.uploadFile(
+                    name = "pack-$packId.nccp",
+                    parentId = coversFolder.id,
+                    appProperties = mapOf(
+                        DRIVE_KIND to DRIVE_KIND_COMIC_COVER_PACK,
+                        DRIVE_COMIC_COVER_PACK_ID to packId,
+                    ),
+                    bytes = packBytes,
+                    mimeType = SEALED_MIME_TYPE,
+                )
+                val keys = batch.map { it.first }.sorted()
+                mutablePacks += ComicCoverPackRefDto(
+                    packId = packId,
+                    fileId = uploaded.id,
+                    byteSize = packBytes.size.toLong(),
+                    keys = keys,
+                )
+                remoteKeys.addAll(keys)
+                val manifestJson = comicSyncJson.encodeToString(
+                    ComicCoverManifestPayload.serializer(),
+                    ComicCoverManifestPayload(packs = mutablePacks),
+                )
+                val hash = sha256Hex(manifestJson)
+                val wire = encodeDeflateWire(manifestJson)
+                val props = mapOf(
+                    DRIVE_KIND to DRIVE_KIND_COMIC_COVER_MANIFEST,
+                    DRIVE_COMIC_COVER_MANIFEST_HASH to hash,
+                )
+                val existingManifest = canonicalManifestFile
+                if (existingManifest == null) {
+                    canonicalManifestFile = accountDrive.createFile(
+                        name = DRIVE_COMIC_COVER_MANIFEST_NAME,
+                        parentId = coversFolder.id,
+                        appProperties = props,
+                        content = wire,
+                        mimeType = "application/json",
+                    )
+                } else {
+                    accountDrive.update(
+                        fileId = existingManifest.id,
+                        appProperties = props,
+                        content = wire,
+                        mimeType = "application/json",
+                    )
+                }
+                currentManifestHash = hash
+                batch.clear()
+                batchBytes = 0
+            }
+
+            for (key in toUpload) {
+                val coverBytes = bridge.readCoverBytesForCloudPack(key) ?: continue
+                if (coverBytes.isEmpty()) continue
+                if (batch.isNotEmpty() && batchBytes + coverBytes.size > maxPackBytes) {
+                    flushBatch()
+                }
+                batch += key to coverBytes
+                batchBytes += coverBytes.size + key.length + 6
+                if (batchBytes >= maxPackBytes) {
+                    flushBatch()
+                }
+            }
+            flushBatch()
+        } else if (manifestFiles.size > 1 && mutablePacks.isNotEmpty()) {
+            val manifestJson = comicSyncJson.encodeToString(
+                ComicCoverManifestPayload.serializer(),
+                ComicCoverManifestPayload(packs = mutablePacks),
+            )
+            val hash = sha256Hex(manifestJson)
+            val wire = encodeDeflateWire(manifestJson)
+            val props = mapOf(
+                DRIVE_KIND to DRIVE_KIND_COMIC_COVER_MANIFEST,
+                DRIVE_COMIC_COVER_MANIFEST_HASH to hash,
+            )
+            val existingManifest = canonicalManifestFile
+            if (existingManifest != null) {
+                accountDrive.update(
+                    fileId = existingManifest.id,
+                    appProperties = props,
+                    content = wire,
+                    mimeType = "application/json",
+                )
+                currentManifestHash = hash
+            }
+        }
+
+        if (!hadError && currentManifestHash != null) {
+            lastCleanCoverSignatureByAccount[accountKey] =
+                "$currentManifestHash|${localUploadKeys.size}|${existingLocalKeys.size}"
+        }
+        return localChanged
     }
 
     private suspend fun syncCatalogForAccount(

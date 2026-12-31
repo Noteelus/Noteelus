@@ -14,6 +14,7 @@ import com.melanoxy.noteelus.core.platform.ComicExternalSource
 import com.melanoxy.noteelus.core.platform.ComicFormat
 import com.melanoxy.noteelus.core.platform.ComicMangaMode
 import com.melanoxy.noteelus.core.platform.FileStorageManager
+import com.melanoxy.noteelus.core.platform.decodeComicImageBitmap
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.platform.isValidPortableComicKey
 import com.melanoxy.noteelus.core.platform.parentFolderNameOfRelativePath
@@ -22,6 +23,8 @@ import com.melanoxy.noteelus.data.drive.CloudComicEntryDto
 import com.melanoxy.noteelus.data.drive.CloudComicMetadataDto
 import com.melanoxy.noteelus.data.drive.CloudComicSourceCatalogDto
 import com.melanoxy.noteelus.data.drive.ComicCatalogSyncBridge
+import com.melanoxy.noteelus.data.drive.ComicCoverSyncBridge
+import com.melanoxy.noteelus.data.drive.isSafeComicCoverKey
 import com.melanoxy.noteelus.data.lan.ComicLanCatalogPayload
 import com.melanoxy.noteelus.data.lan.ComicLanEntryDto
 import com.melanoxy.noteelus.data.lan.ComicLanMetadataDto
@@ -240,7 +243,7 @@ class ComicExternalLibraryStore(
     private val onMigrateComicKey: (suspend (oldKey: String, newKey: String) -> Unit)? = null,
     private val onCatalogChanged: (() -> Unit)? = null,
     private val onLocalSourcesChanged: (() -> Unit)? = null,
-) : ComicCatalogSyncBridge {
+) : ComicCatalogSyncBridge, ComicCoverSyncBridge {
     private val mutex = Mutex()
     private val scanControlMutex = Mutex()
     private val checkpointDiskMutex = Mutex()
@@ -1547,6 +1550,70 @@ class ComicExternalLibraryStore(
         val jpeg = encodeComicBitmapToJpeg(img.picture, normalizedCrop = null, quality = COVER_THUMB_JPEG_QUALITY)
             ?: return null
         return runCatching { storage.saveComicCover(cacheKey, jpeg) }.getOrNull()
+    }
+
+    // ---- ComicCoverSyncBridge ----
+
+    override suspend fun listLocalCoverKeysPrioritized(): List<String> = mutex.withLock {
+        loadCachedLocked()
+        val accessibleSourceIds = localSources
+            .filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
+            .mapTo(HashSet()) { it.id }
+        if (accessibleSourceIds.isEmpty()) return@withLock emptyList()
+        val existingKeys = runCatching { storage.existingComicCoverKeys() }.getOrDefault(emptySet())
+        if (existingKeys.isEmpty()) return@withLock emptyList()
+
+        val candidates = localEntries
+            .filter { it.sourceId in accessibleSourceIds && it.key in existingKeys && isSafeComicCoverKey(it.key) }
+            .sortedWith(compareBy<ComicExternalIndexEntry> { it.relativePath }.thenBy { it.key })
+
+        val seenSeries = HashSet<String>()
+        val seenKeys = HashSet<String>()
+        val leads = ArrayList<String>()
+        val rest = ArrayList<String>()
+        for (entry in candidates) {
+            if (!seenKeys.add(entry.key)) continue
+            val groupKey = entry.metadata?.series?.takeIf { it.isNotBlank() }
+                ?: entry.parentFolderName?.takeIf { it.isNotBlank() }
+                ?: entry.relativePath
+            if (seenSeries.add(groupKey.lowercase())) {
+                leads += entry.key
+            } else {
+                rest += entry.key
+            }
+        }
+        leads + rest
+    }
+
+    override suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray? = withContext(IoDispatcher) {
+        if (!isSafeComicCoverKey(comicKey)) return@withContext null
+        val path = storage.comicCoverPathOf(comicKey)
+        val raw = runCatching { storage.readFile(path) }.getOrNull() ?: return@withContext null
+        if (raw.isEmpty()) return@withContext null
+        if (raw.size <= 20_000) return@withContext raw
+        val compact = runCatching {
+            val img = decodeComicImageBitmap(raw, maxWidthPx = 220) ?: return@runCatching null
+            encodeComicBitmapToJpeg(img.picture, normalizedCrop = null, quality = 72)
+        }.getOrNull()
+        if (compact != null && compact.isNotEmpty() && compact.size < raw.size) compact else raw
+    }
+
+    override suspend fun existingLocalCoverKeys(): Set<String> =
+        runCatching { storage.existingComicCoverKeys() }.getOrDefault(emptySet())
+
+    override suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int = withContext(IoDispatcher) {
+        if (covers.isEmpty()) return@withContext 0
+        val addedPaths = HashMap<String, String>(covers.size)
+        for ((key, bytes) in covers) {
+            if (!isSafeComicCoverKey(key) || bytes.isEmpty()) continue
+            if (runCatching { storage.comicCoverExists(key) }.getOrDefault(false)) continue
+            val saved = runCatching { storage.saveComicCover(key, bytes) }.getOrNull() ?: continue
+            addedPaths[key] = saved
+        }
+        if (addedPaths.isNotEmpty()) {
+            _coverPaths.value = _coverPaths.value + addedPaths
+        }
+        addedPaths.size
     }
 
     private suspend fun pruneOrphanCovers() {

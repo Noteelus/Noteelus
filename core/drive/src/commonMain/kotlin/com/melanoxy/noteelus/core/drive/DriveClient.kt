@@ -78,6 +78,13 @@ const val DRIVE_COMICS_FILE_NAME = "comics-state.json"
 const val DRIVE_KIND_COMICS_CATALOG = "comics-catalog"
 const val DRIVE_COMICS_CATALOG_FILE_NAME = "comics-catalog.json"
 const val DRIVE_COMICS_CATALOG_HASH = "catalogHash"
+const val DRIVE_KIND_COMIC_COVERS_FOLDER = "comic-covers"
+const val DRIVE_COMIC_COVERS_FOLDER_NAME = "ComicCovers"
+const val DRIVE_KIND_COMIC_COVER_MANIFEST = "comic-cover-manifest"
+const val DRIVE_COMIC_COVER_MANIFEST_NAME = "manifest.json"
+const val DRIVE_COMIC_COVER_MANIFEST_HASH = "manifestHash"
+const val DRIVE_KIND_COMIC_COVER_PACK = "comic-cover-pack"
+const val DRIVE_COMIC_COVER_PACK_ID = "packId"
 const val DRIVE_KIND_EXPLORER_ORDER = "explorer-order"
 const val DRIVE_EXPLORER_ORDER_FILE_NAME = "explorer-order.json"
 const val DRIVE_KIND_SEMANTIC_INDEX = "semantic-index"
@@ -344,6 +351,20 @@ class DriveClient(
 
     suspend fun listComicCatalogFiles(parentFolderId: String): List<DriveFile> =
         list("'$parentFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMICS_CATALOG' } and trashed = false")
+
+    suspend fun findComicCoversFolder(rootId: String): DriveFile? =
+        list("'$rootId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMIC_COVERS_FOLDER' } and trashed = false").firstOrNull()
+
+    suspend fun findOrCreateComicCoversFolder(rootId: String): DriveFile =
+        findComicCoversFolder(rootId)
+            ?: createFolder(
+                name = DRIVE_COMIC_COVERS_FOLDER_NAME,
+                parentId = rootId,
+                appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_COMIC_COVERS_FOLDER),
+            )
+
+    suspend fun listComicCoverManifestFiles(coversFolderId: String): List<DriveFile> =
+        list("'$coversFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMIC_COVER_MANIFEST' } and trashed = false")
 
     suspend fun listSemanticIndexFiles(spaceFolderId: String): List<DriveFile> =
         list("'$spaceFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEMANTIC_INDEX' } and trashed = false")
@@ -735,6 +756,15 @@ class DriveClient(
             timeout { requestTimeoutMillis = FILE_TIMEOUT_MILLIS }
         }
     }
+
+    // Downloads a file's raw binary payload into memory (used for bounded packs such as NCCP cover packs).
+    suspend fun downloadBytes(fileId: String): ByteArray =
+        callFor({ it.readRawBytes() }) {
+            method = HttpMethod.Get
+            url.takeFrom("$FILES_URL/$fileId")
+            parameter("alt", "media")
+            timeout { requestTimeoutMillis = FILE_TIMEOUT_MILLIS }
+        }
 
     // Downloads an inclusive byte range [start, endInclusive] of a Drive file for streaming playback
     suspend fun downloadRange(fileId: String, start: Long, endInclusive: Long): ByteArray {
