@@ -121,8 +121,6 @@ import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
 import com.melanoxy.noteelus.core.resources.comic_library_view_folders
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
-import com.melanoxy.noteelus.core.resources.comic_reading_order_short_label
-import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_story
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_visual
 import com.melanoxy.noteelus.core.resources.comic_semantic_like_banner
@@ -1094,29 +1092,6 @@ private fun ComicLibraryScreenImpl(
                             val layoutDesc = stringResource(
                                 if (layoutIsGrid) Res.string.comic_library_view_list else Res.string.comic_library_view_grid,
                             )
-                            if (onSaveReadingOrder != null) {
-                                val roDesc = stringResource(Res.string.comic_reading_order_title)
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(subtlePillBg)
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .semantics { contentDescription = roDesc }
-                                        .clickable(role = Role.Button) {
-                                            adHocReadingOrderSeries = null
-                                            readingOrderScreenOpen = true
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = ComicReadingOrderIcon,
-                                        contentDescription = null,
-                                        tint = colors.icon,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
@@ -1277,50 +1252,6 @@ private fun ComicLibraryScreenImpl(
                             ComicLibrarySort.PROGRESS -> sortProgress
                         }
                         val ctrlShape = RoundedCornerShape(8.dp)
-                        if (onSaveReadingOrder != null) {
-                            Row(
-                                modifier = Modifier
-                                    .height(34.dp)
-                                    .clip(ctrlShape)
-                                    .background(colors.cardBg)
-                                    .border(1.dp, colors.cardBorder, ctrlShape)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(role = Role.Button) {
-                                        adHocReadingOrderSeries = null
-                                        readingOrderScreenOpen = true
-                                    }
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(
-                                    imageVector = ComicReadingOrderIcon,
-                                    contentDescription = null,
-                                    tint = colors.icon,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = stringResource(Res.string.comic_reading_order_short_label),
-                                    color = colors.text,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-                                )
-                                if (readingOrders.isNotEmpty()) {
-                                    Text(
-                                        text = "${readingOrders.size}",
-                                        color = colors.accent,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = NoteeStyle().copy(
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                    )
-                                }
-                            }
-                        }
                         Row(
                             modifier = Modifier
                                 .height(34.dp)
@@ -2055,12 +1986,6 @@ private fun ComicLibraryScreenImpl(
                     onOpenDrawer = onOpenDrawer,
                     onImportComics = onImportComics,
                     onManageSources = onManageSources,
-                    onOpenReadingOrders = if (onSaveReadingOrder != null) {
-                        {
-                            adHocReadingOrderSeries = null
-                            readingOrderScreenOpen = true
-                        }
-                    } else null,
                 )
             }
         }
