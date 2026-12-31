@@ -242,17 +242,33 @@ class ComicReaderController(
 
     fun loadVisiblePages(targetWidthPx: Int = 2_400) {
         val cache = pageCache ?: return
-        val visible = currentSpread?.pageIndices ?: listOf(currentPageIndex)
+        val allSpreads = spreads
+        val curSpreadIdx = currentSpreadIndex
+        val visible = allSpreads.getOrNull(curSpreadIdx)?.pageIndices ?: listOf(currentPageIndex)
+        val adjacent = buildList {
+            allSpreads.getOrNull(curSpreadIdx + 1)?.pageIndices?.forEach { if (it !in visible) add(it) }
+            allSpreads.getOrNull(curSpreadIdx - 1)?.pageIndices?.forEach { if (it !in visible && it !in this) add(it) }
+        }
         prefetchJob?.cancel()
         prefetchJob = scope.launch {
             for (idx in visible) {
-                val img = cache.getFullPage(idx, targetWidthPx)
-                if (img != null) {
-                    renderedPages[idx] = img
+                if (renderedPages[idx] == null) {
+                    val img = cache.getFullPage(idx, targetWidthPx)
+                    if (img != null) {
+                        renderedPages[idx] = img
+                    }
                 }
             }
-            // Evict distant rendered entries to keep UI map lean
-            val keep = (currentPageIndex - 3)..(currentPageIndex + 4)
+            for (idx in adjacent) {
+                if (renderedPages[idx] == null) {
+                    val img = cache.getFullPage(idx, targetWidthPx)
+                    if (img != null) {
+                        renderedPages[idx] = img
+                    }
+                }
+            }
+            // Evict distant rendered entries while keeping active + immediate neighbor spreads hot
+            val keep = (currentPageIndex - 4)..(currentPageIndex + 5)
             renderedPages.keys.filter { it !in keep }.forEach { renderedPages.remove(it) }
             cache.prefetchAround(currentPageIndex, targetWidthPx)
         }

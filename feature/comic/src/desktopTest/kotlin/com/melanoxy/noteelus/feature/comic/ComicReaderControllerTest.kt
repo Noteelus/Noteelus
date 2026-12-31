@@ -11,7 +11,17 @@ import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.ComicPageType
 import com.melanoxy.noteelus.core.platform.decodeComicImageBitmap
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
@@ -180,6 +190,100 @@ class ComicReaderControllerTest {
 
         // Reversed last delta does not count as a flick
         assertEquals(0, decideComicSwipeDirection(-28f, 2f, 15f, threshold, flickDelta, minFlickDist))
+    }
+
+    @Test
+    fun applyComicEdgeRubberBandPreservesSignAndBoundsResistance() {
+        val maxOver = 180f
+        assertEquals(0f, applyComicEdgeRubberBand(0f, maxOver))
+        val rSmallPos = applyComicEdgeRubberBand(80f, maxOver)
+        val rLargePos = applyComicEdgeRubberBand(500f, maxOver)
+        val rHugePos = applyComicEdgeRubberBand(5000f, maxOver)
+        assertTrue(rSmallPos > 0f && rSmallPos < 80f)
+        assertTrue(rLargePos > rSmallPos && rLargePos < maxOver)
+        assertTrue(rHugePos > rLargePos && rHugePos < maxOver)
+        assertEquals(-rSmallPos, applyComicEdgeRubberBand(-80f, maxOver), 0.001f)
+        assertEquals(-rLargePos, applyComicEdgeRubberBand(-500f, maxOver), 0.001f)
+    }
+
+    @Test
+    fun decideComicPageTurnHandlesDistanceVelocityEdgesAndCancellation() {
+        val width = 1000f
+        val flickVel = 1200f
+        val minFlickDrag = 40f
+
+        // Drag past 22% with neighbor commits
+        assertEquals(-1, decideComicPageTurn(-240f, 0f, width, true, true, flickVel, minFlickDrag))
+        assertEquals(1, decideComicPageTurn(240f, 0f, width, true, true, flickVel, minFlickDrag))
+
+        // Drag past 22% without neighbor does not turn
+        assertEquals(0, decideComicPageTurn(-300f, -1500f, width, true, false, flickVel, minFlickDrag))
+        assertEquals(0, decideComicPageTurn(300f, 1500f, width, false, true, flickVel, minFlickDrag))
+
+        // Drag past 22% but flicked back in opposite direction cancels
+        assertEquals(0, decideComicPageTurn(-260f, 600f, width, true, true, flickVel, minFlickDrag))
+        assertEquals(0, decideComicPageTurn(260f, -600f, width, true, true, flickVel, minFlickDrag))
+
+        // Fast short flick commits below 22% distance threshold
+        assertEquals(-1, decideComicPageTurn(-60f, -1500f, width, true, true, flickVel, minFlickDrag))
+        assertEquals(1, decideComicPageTurn(60f, 1500f, width, true, true, flickVel, minFlickDrag))
+
+        // Slow short drag snaps back
+        assertEquals(0, decideComicPageTurn(-100f, -300f, width, true, true, flickVel, minFlickDrag))
+        assertEquals(0, decideComicPageTurn(100f, 300f, width, true, true, flickVel, minFlickDrag))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun loadVisiblePagesPrepopulatesAdjacentSpreadsForInstantSwipe(): Unit = runBlocking {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        var controller: ComicReaderController? = null
+        try {
+            val samplePng = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(64, 96, BufferedImage.TYPE_INT_RGB), "png", it)
+            }.toByteArray()
+            val sampleImg = decodeComicImageBitmap(samplePng, 64)!!
+            val created = ComicReaderController(
+                scope = testScope,
+                preferences = null,
+                initialPage = 2,
+            )
+            controller = created
+            created.setLayout(ComicLayoutMode.SINGLE)
+            created.attachSession(RenderingFakeComicSession(pageCount = 6, sample = sampleImg))
+            withTimeout(5_000L) {
+                while (created.renderedPages[1] == null ||
+                    created.renderedPages[2] == null ||
+                    created.renderedPages[3] == null
+                ) {
+                    delay(10L)
+                }
+            }
+
+            assertNotNull(created.renderedPages[2], "Active page must be rendered")
+            assertNotNull(created.renderedPages[3], "Next spread page must be pre-populated for live swipe")
+            assertNotNull(created.renderedPages[1], "Previous spread page must be pre-populated for live swipe")
+        } finally {
+            controller?.close()
+            testScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
+    private class RenderingFakeComicSession(
+        override val pageCount: Int,
+        private val sample: ComicPageImage,
+    ) : ComicBookSession {
+        override val format: ComicFormat = ComicFormat.CBZ
+        override val pages: List<ComicPageEntry> = List(pageCount) { idx ->
+            ComicPageEntry(idx, "p${idx + 1}.png", if (idx == 0) ComicPageType.FRONT_COVER else ComicPageType.STORY, false, 64, 96)
+        }
+        override val metadata = ComicBookMetadata(title = "Pager Test", manga = ComicMangaMode.NO)
+        override suspend fun readPageBytes(pageIndex: Int): ByteArray? = null
+        override suspend fun renderPage(pageIndex: Int, maxWidthPx: Int): ComicPageImage? = sample
+        override suspend fun probePageDimensions(pageIndex: Int): Pair<Int, Int>? = 64 to 96
+        override fun close() {}
     }
 
     private class FakeComicSession(
