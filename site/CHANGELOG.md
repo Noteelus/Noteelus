@@ -2,6 +2,9 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.356] - 2026-12-31
+- **Automatic Google Drive Comic Cover Pack sync**: external comic library cover thumbnails now sync automatically across Desktop, iOS, and Android via compact, immutable 10 MB binary packs (`Noteelus/ComicCovers/pack-*.nccp`, ≤ 220 px Q72), prioritizing series-lead covers first, checkpointing after each pack for seamless resume, and skipping already-cached covers without overwriting local originals.
+
 ## [1.0.355] - 2026-12-31
 - **LAN Comic Library cover distribution fix**: LAN remote comic entries (without a local file path) now fetch, cache, and decode cover thumbnails immediately over LAN with 6-way parallelism, zero-flicker handoff to Coil3, and 400 ms snapshot coalescing for large libraries.
 - **Direct "Continue (#N)" action on folder Reading Order banners**: added an accented primary **Continue (#N)** button next to **Open timeline** on the Hero Fondu folder banner, launching the active frontier issue directly with the full reading order playlist.
