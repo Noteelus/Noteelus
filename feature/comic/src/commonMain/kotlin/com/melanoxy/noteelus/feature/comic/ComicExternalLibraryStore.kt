@@ -281,6 +281,8 @@ class ComicExternalLibraryStore(
     private val _isLoaded = MutableStateFlow(false)
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
 
+    val hasLanRemoteCatalog: Boolean get() = lanRemoteCatalog != null
+
     internal val uiCache = ComicLibrarySessionCache()
 
     val isSupported: Boolean get() = access.isSupported
@@ -313,22 +315,32 @@ class ComicExternalLibraryStore(
     }
 
     private suspend fun publishCombinedStateLocked() {
-        val localIds = localSources.mapTo(HashSet(localSources.size)) { it.id }
-        val localFpKeys = HashSet<String>(localEntries.size)
-        for (e in localEntries) {
-            if (e.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {
-                localFpKeys += e.key
-            }
-        }
+        val (accessibleLocalSources, inaccessibleLocalSources) = localSources.partition { it.isAccessible }
+        val localEntriesBySrc = localEntries.groupBy { it.sourceId }
+        val accessibleLocalIds = accessibleLocalSources.mapTo(HashSet(accessibleLocalSources.size)) { it.id }
+        val accessibleLocalFpKeys = HashSet<String>()
+
         val combinedSources = ArrayList<ComicExternalSource>(
             localSources.size + (lanRemoteCatalog?.sources?.size ?: 0) + cloudCatalogSources.size,
         )
         val combinedEntries = ArrayList<ComicExternalIndexEntry>(
             localEntries.size + (lanRemoteCatalog?.entries?.size ?: 0),
         )
-        combinedSources.addAll(localSources)
-        combinedEntries.addAll(localEntries)
 
+        // 1. Accessible local sources always take top priority.
+        for (src in accessibleLocalSources) {
+            val sEntries = localEntriesBySrc[src.id].orEmpty()
+            combinedSources += src
+            combinedEntries.addAll(sEntries)
+            for (e in sEntries) {
+                if (e.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {
+                    accessibleLocalFpKeys += e.key
+                }
+            }
+        }
+
+        // 2. Live LAN remote catalog supersedes any unplugged/inaccessible local cache so
+        //    deleted/renamed entries do not appear as phantom offline tomes while connected.
         val lanIds = HashSet<String>()
         val lanFpKeys = HashSet<String>()
         val remote = lanRemoteCatalog
@@ -341,11 +353,11 @@ class ComicExternalLibraryStore(
                 for (le in srcEntries) {
                     activeLanKeys += le.key
                 }
-                if (ls.id in localIds) continue
-                val overlapsLocal = srcEntries.any {
-                    it.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) && it.key in localFpKeys
+                if (ls.id in accessibleLocalIds) continue
+                val overlapsAccessibleLocal = srcEntries.any {
+                    it.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) && it.key in accessibleLocalFpKeys
                 }
-                if (overlapsLocal) continue
+                if (overlapsAccessibleLocal) continue
                 lanIds += ls.id
                 combinedSources += ComicExternalSource(
                     id = ls.id,
@@ -382,15 +394,41 @@ class ComicExternalLibraryStore(
             _lanAvailableKeys.value = emptySet()
         }
 
+        // Precompute fingerprint keys for inaccessible local sources to compare against Cloud.
+        val inaccessibleFpKeysBySource = HashMap<String, Set<String>>(inaccessibleLocalSources.size)
+        for (src in inaccessibleLocalSources) {
+            val fps = localEntriesBySrc[src.id].orEmpty()
+                .asSequence()
+                .map { it.key }
+                .filter { it.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) }
+                .toHashSet()
+            inaccessibleFpKeysBySource[src.id] = fps
+        }
+
+        // 3. Drive Cloud catalog fills in when neither accessible local nor live LAN covers it,
+        //    and supersedes strictly older unplugged/inaccessible local caches.
+        val cloudIds = HashSet<String>()
+        val cloudFpKeys = HashSet<String>()
         for (cloud in cloudCatalogSources) {
             if (cloud.deletedAtMillis != null || cloud.entries.isEmpty()) continue
-            if (cloud.sourceId in localIds || cloud.sourceId in lanIds) continue
+            if (cloud.sourceId in accessibleLocalIds || cloud.sourceId in lanIds) continue
             if (cloud.sourceId in removedTombstones) continue
-            val overlapsLocal = cloud.entries.any {
-                it.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) &&
-                    (it.key in localFpKeys || it.key in lanFpKeys)
+            val cloudEntryFps = cloud.entries.asSequence()
+                .map { it.key }
+                .filter { it.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) }
+                .toHashSet()
+            val overlapsLive = cloudEntryFps.any { it in accessibleLocalFpKeys || it in lanFpKeys }
+            if (overlapsLive) continue
+            val matchingInaccessible = inaccessibleLocalSources.filter { loc ->
+                loc.id == cloud.sourceId ||
+                    inaccessibleFpKeysBySource[loc.id].orEmpty().any { it in cloudEntryFps }
             }
-            if (overlapsLocal) continue
+            if (matchingInaccessible.isNotEmpty()) {
+                val maxLocalTs = matchingInaccessible.maxOf { maxOf(it.lastScannedAtMillis, it.addedAtMillis) }
+                if (cloud.updatedAtMillis <= maxLocalTs) continue
+            }
+            cloudIds += cloud.sourceId
+            cloudFpKeys.addAll(cloudEntryFps)
             combinedSources += ComicExternalSource(
                 id = cloud.sourceId,
                 displayName = cloud.displayName,
@@ -418,6 +456,16 @@ class ComicExternalLibraryStore(
                     coverFailed = false,
                 )
             }
+        }
+
+        // 4. Keep inaccessible local sources only when not superseded by live LAN or newer Cloud.
+        for (loc in inaccessibleLocalSources) {
+            val locFps = inaccessibleFpKeysBySource[loc.id].orEmpty()
+            val supersededByLan = loc.id in lanIds || locFps.any { it in lanFpKeys }
+            val supersededByCloud = loc.id in cloudIds || locFps.any { it in cloudFpKeys }
+            if (supersededByLan || supersededByCloud) continue
+            combinedSources += loc
+            combinedEntries.addAll(localEntriesBySrc[loc.id].orEmpty())
         }
 
         val existingCovers = runCatching { storage.existingComicCoverKeys() }.getOrDefault(emptySet())
@@ -477,7 +525,7 @@ class ComicExternalLibraryStore(
         val sig = buildString(entriesDto.size * 24 + 64) {
             append(serverId).append('|').append(maxUpdated).append('|').append(entriesDto.size)
             for (e in entriesDto) {
-                append('|').append(e.key).append(':').append(e.lastModifiedMillis).append(':').append(e.pageCount)
+                append('|').append(e.key).append(':').append(e.relativePath).append(':').append(e.lastModifiedMillis).append(':').append(e.pageCount)
             }
         }
         return ComicLanCatalogPayload(

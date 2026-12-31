@@ -261,6 +261,7 @@ fun App(
         LaunchedEffect(lanSpaceService) { lanSpaceService?.start() }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             coroutineScope.launch { driveSync.syncOnResume() }
+            coroutineScope.launch { comicLanManager?.refreshOrReconnectOnResume() }
             appUpdater?.checkIfDue()
         }
         LaunchedEffect(appUpdater) {

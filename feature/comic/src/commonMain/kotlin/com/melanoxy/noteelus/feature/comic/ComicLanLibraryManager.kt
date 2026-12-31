@@ -117,6 +117,8 @@ class ComicLanLibraryManager(
     private var cachedRemoteSemanticEtag: String? = null
     private var lastAutoReconnectAtMillis: Long = 0L
     private var lastAutoReconnectKey: String = ""
+    @kotlin.concurrent.Volatile
+    private var lastResumeRefreshAtMillis: Long = 0L
     private val coverFetchSemaphore = Semaphore(LAN_COVER_FETCH_PARALLELISM)
     private val sessionsMutex = Mutex()
     private val sessionKeyMutexes = HashMap<String, Mutex>()
@@ -218,10 +220,22 @@ class ComicLanLibraryManager(
     suspend fun autoConnectIfSaved() {
         if (!clientSupported) return
         val current = _clientState.value
-        if (current is ComicLanClientState.Connected || current is ComicLanClientState.Connecting) return
+        if (current is ComicLanClientState.Connecting) return
+        if (current is ComicLanClientState.Connected) {
+            refreshRemoteCatalog()
+            return
+        }
         val saved = _savedEndpoint.value ?: preferences?.loadLanClientEndpoint() ?: return
         _savedEndpoint.value = saved
         connectInternal(saved, persist = false, silentFailure = true)
+    }
+
+    suspend fun refreshOrReconnectOnResume() {
+        if (!clientSupported) return
+        val now = clock.now().toEpochMilliseconds()
+        if (now - lastResumeRefreshAtMillis < 5_000L) return
+        lastResumeRefreshAtMillis = now
+        autoConnectIfSaved()
     }
 
     suspend fun setServerEnabled(enabled: Boolean): Boolean {
@@ -281,7 +295,8 @@ class ComicLanLibraryManager(
 
     suspend fun refreshRemoteCatalog(): Boolean {
         val current = _clientState.value as? ComicLanClientState.Connected ?: return reconnectSaved()
-        return when (val result = client.fetchCatalog(current.endpoint, ifNoneMatch = cachedRemoteEtag)) {
+        val etag = if (store.hasLanRemoteCatalog) cachedRemoteEtag else null
+        return when (val result = client.fetchCatalog(current.endpoint, ifNoneMatch = etag)) {
             is ComicLanCatalogResult.NotModified -> {
                 launchRemoteSemanticSync(current.endpoint)
                 true
@@ -309,6 +324,8 @@ class ComicLanLibraryManager(
                 false
             }
             ComicLanCatalogResult.Unreachable -> {
+                cachedRemoteEtag = null
+                store.setLanRemoteCatalog(null)
                 _clientState.value = ComicLanClientState.Error(
                     endpoint = current.endpoint,
                     reason = ComicLanConnectError.UNREACHABLE,
@@ -357,7 +374,8 @@ class ComicLanLibraryManager(
         when (val ping = client.ping(endpoint)) {
             is ComicLanPingResult.Ok -> {
                 val withName = endpoint.copy(serverName = ping.info.serverName)
-                when (val cat = client.fetchCatalog(withName, ifNoneMatch = cachedRemoteEtag)) {
+                val etag = if (store.hasLanRemoteCatalog) cachedRemoteEtag else null
+                when (val cat = client.fetchCatalog(withName, ifNoneMatch = etag)) {
                     is ComicLanCatalogResult.Updated -> {
                         cachedRemoteEtag = cat.payload.etag.takeIf { it.isNotBlank() }
                         store.setLanRemoteCatalog(cat.payload)

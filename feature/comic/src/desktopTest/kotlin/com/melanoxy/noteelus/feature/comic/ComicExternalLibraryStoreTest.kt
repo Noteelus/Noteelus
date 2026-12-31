@@ -5,6 +5,9 @@ import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.data.drive.CloudComicEntryDto
 import com.melanoxy.noteelus.data.drive.CloudComicMetadataDto
 import com.melanoxy.noteelus.data.drive.CloudComicSourceCatalogDto
+import com.melanoxy.noteelus.data.lan.ComicLanCatalogPayload
+import com.melanoxy.noteelus.data.lan.ComicLanEntryDto
+import com.melanoxy.noteelus.data.lan.ComicLanSourceDto
 import com.melanoxy.noteelus.core.platform.ComicBookInfo
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
@@ -1031,6 +1034,220 @@ class ComicExternalLibraryStoreTest {
             val byId = store.sources.value.associateBy { it.id }
             assertEquals(true, byId["src_probe_now_online"]?.isAccessible)
             assertEquals(false, byId["src_probe_now_offline"]?.isAccessible)
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun lanRemoteCatalogSupersedesInaccessibleLocalSourceButNotAccessibleLocalSource() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-lan-prec-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val sharedFp = "fp_0123456789abcdef01234567"
+            val staleLocalOnlyFp = "fp_aaaaaaaaaaaaaaaaaaaaaaaa"
+            val newLanOnlyFp = "fp_bbbbbbbbbbbbbbbbbbbbbbbb"
+
+            val localSourceJson = """
+                {
+                  "schemaVersion": 1,
+                  "sources": [
+                    {
+                      "id": "src_ipad_usb",
+                      "displayName": "BD",
+                      "path": "/private/var/mobile/Library/LiveFiles/BD",
+                      "addedAtMillis": 100,
+                      "lastScannedAtMillis": 200,
+                      "itemCount": 2,
+                      "isAccessible": false
+                    }
+                  ]
+                }
+            """.trimIndent()
+            val localIndexJson = """
+                {
+                  "schemaVersion": 1,
+                  "entries": [
+                    {"key":"$sharedFp","sourceId":"src_ipad_usb","relativePath":"Old/T01.cbz","uriOrPath":"/old/1","fileName":"T01.cbz","formatName":"CBZ","pageCount":48},
+                    {"key":"$staleLocalOnlyFp","sourceId":"src_ipad_usb","relativePath":"Deleted/T02.cbz","uriOrPath":"/old/2","fileName":"T02.cbz","formatName":"CBZ","pageCount":48}
+                  ]
+                }
+            """.trimIndent()
+            storage.saveFileNamed(COMIC_EXTERNAL_SOURCES_FILE, localSourceJson.encodeToByteArray())
+            storage.saveFileNamed(COMIC_EXTERNAL_INDEX_FILE, localIndexJson.encodeToByteArray())
+
+            var probeAccessible = false
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun probeAccessible(source: ComicExternalSource): Boolean = probeAccessible
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = probeAccessible)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store.loadCached()
+            assertEquals(setOf(sharedFp, staleLocalOnlyFp), store.entries.value.map { it.key }.toSet())
+
+            val remoteCatalog = ComicLanCatalogPayload(
+                serverName = "Mac",
+                serverId = "mac_srv",
+                etag = "etag1",
+                updatedAtMillis = 500L,
+                sources = listOf(ComicLanSourceDto(id = "src_mac_bd", displayName = "BD Mac", itemCount = 2, updatedAtMillis = 500L)),
+                entries = listOf(
+                    ComicLanEntryDto(key = sharedFp, sourceId = "src_mac_bd", relativePath = "New/T01.cbz", fileName = "T01.cbz", formatName = "CBZ", pageCount = 48),
+                    ComicLanEntryDto(key = newLanOnlyFp, sourceId = "src_mac_bd", relativePath = "Added/T03.cbz", fileName = "T03.cbz", formatName = "CBZ", pageCount = 52),
+                ),
+            )
+            store.setLanRemoteCatalog(remoteCatalog)
+
+            assertEquals(1, store.sources.value.size)
+            assertTrue(store.sources.value.single().isLanRemote)
+            assertTrue(store.sources.value.single().isAccessible)
+            assertEquals(setOf(sharedFp, newLanOnlyFp), store.entries.value.map { it.key }.toSet())
+            assertEquals("New/T01.cbz", store.entries.value.first { it.key == sharedFp }.relativePath)
+            assertEquals(setOf(sharedFp, newLanOnlyFp), store.lanAvailableKeys.value)
+
+            // When the local drive IS accessible, accessible local beats LAN.
+            probeAccessible = true
+            store.loadCached(force = true)
+            assertEquals(1, store.sources.value.size)
+            assertFalse(store.sources.value.single().isLanRemote)
+            assertEquals(setOf(sharedFp, staleLocalOnlyFp), store.entries.value.map { it.key }.toSet())
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun newerCloudCatalogSupersedesInaccessibleLocalSourceWhileOlderDoesNot() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-cloud-prec-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val sharedFp = "fp_0123456789abcdef01234567"
+            val staleLocalOnlyFp = "fp_cccccccccccccccccccccccc"
+            val newerCloudFp = "fp_dddddddddddddddddddddddd"
+
+            storage.saveFileNamed(
+                COMIC_EXTERNAL_SOURCES_FILE,
+                """{"schemaVersion":1,"sources":[{"id":"src_usb","displayName":"BD","path":"/usb/BD","addedAtMillis":100,"lastScannedAtMillis":500,"itemCount":2,"isAccessible":false}]}""".encodeToByteArray(),
+            )
+            storage.saveFileNamed(
+                COMIC_EXTERNAL_INDEX_FILE,
+                """{"schemaVersion":1,"entries":[{"key":"$sharedFp","sourceId":"src_usb","relativePath":"A/1.cbz","uriOrPath":"/usb/1","fileName":"1.cbz","formatName":"CBZ"},{"key":"$staleLocalOnlyFp","sourceId":"src_usb","relativePath":"B/2.cbz","uriOrPath":"/usb/2","fileName":"2.cbz","formatName":"CBZ"}]}""".encodeToByteArray(),
+            )
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun probeAccessible(source: ComicExternalSource): Boolean = false
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = false)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store.loadCached()
+
+            // Older cloud source does NOT replace local cache.
+            store.applyMergedCloudCatalog(
+                listOf(
+                    CloudComicSourceCatalogDto(
+                        sourceId = "src_cloud",
+                        displayName = "BD Cloud",
+                        updatedAtMillis = 400L,
+                        entries = listOf(CloudComicEntryDto(key = sharedFp, relativePath = "OldCloud/1.cbz", fileName = "1.cbz", formatName = "CBZ")),
+                    ),
+                ),
+                mergedHash = "h1",
+            )
+            assertEquals("src_usb", store.sources.value.single().id)
+            assertEquals(setOf(sharedFp, staleLocalOnlyFp), store.entries.value.map { it.key }.toSet())
+
+            // Strictly newer cloud source supersedes older inaccessible local cache.
+            store.applyMergedCloudCatalog(
+                listOf(
+                    CloudComicSourceCatalogDto(
+                        sourceId = "src_cloud",
+                        displayName = "BD Cloud",
+                        updatedAtMillis = 900L,
+                        entries = listOf(
+                            CloudComicEntryDto(key = sharedFp, relativePath = "NewCloud/1.cbz", fileName = "1.cbz", formatName = "CBZ"),
+                            CloudComicEntryDto(key = newerCloudFp, relativePath = "NewCloud/3.cbz", fileName = "3.cbz", formatName = "CBZ"),
+                        ),
+                    ),
+                ),
+                mergedHash = "h2",
+            )
+            assertEquals("src_cloud", store.sources.value.single().id)
+            assertTrue(store.sources.value.single().isCloudSynced)
+            assertEquals(setOf(sharedFp, newerCloudFp), store.entries.value.map { it.key }.toSet())
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun exportAccessibleLanCatalogEtagChangesWhenRelativePathMoves() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-etag-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val fp = "fp_0123456789abcdef01234567"
+            storage.saveFileNamed(
+                COMIC_EXTERNAL_SOURCES_FILE,
+                """{"schemaVersion":1,"sources":[{"id":"src_mac","displayName":"BD","path":"/mac/BD","addedAtMillis":100,"lastScannedAtMillis":200,"itemCount":1,"isAccessible":true}]}""".encodeToByteArray(),
+            )
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun probeAccessible(source: ComicExternalSource): Boolean = true
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+
+            storage.saveFileNamed(
+                COMIC_EXTERNAL_INDEX_FILE,
+                """{"schemaVersion":1,"entries":[{"key":"$fp","sourceId":"src_mac","relativePath":"LEDROIT/Requiem/T01.cbz","uriOrPath":"/mac/1","fileName":"T01.cbz","formatName":"CBZ","lastModifiedMillis":1000,"pageCount":50}]}""".encodeToByteArray(),
+            )
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store.loadCached()
+            val etagBefore = store.exportAccessibleLanCatalog("Mac", "mac_1").etag
+
+            storage.saveFileNamed(
+                COMIC_EXTERNAL_INDEX_FILE,
+                """{"schemaVersion":1,"entries":[{"key":"$fp","sourceId":"src_mac","relativePath":"Requiem Chevalier Vampire/T01.cbz","uriOrPath":"/mac/1","fileName":"T01.cbz","formatName":"CBZ","lastModifiedMillis":1000,"pageCount":50}]}""".encodeToByteArray(),
+            )
+            store.loadCached(force = true)
+            val etagAfter = store.exportAccessibleLanCatalog("Mac", "mac_1").etag
+
+            assertTrue(etagBefore != etagAfter, "ETag must change when relativePath changes (before=$etagBefore, after=$etagAfter)")
         } finally {
             appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
