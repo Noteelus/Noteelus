@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
@@ -231,6 +232,110 @@ class ComicReaderControllerTest {
         // Slow short drag snaps back
         assertEquals(0, decideComicPageTurn(-100f, -300f, width, true, true, flickVel, minFlickDrag))
         assertEquals(0, decideComicPageTurn(100f, 300f, width, true, true, flickVel, minFlickDrag))
+    }
+
+    @Test
+    fun computeDoubleTapZoomPanCentersTappedPointAndClampsEdges() {
+        val stageW = 1000f
+        val stageH = 1200f
+        val center = Offset(stageW / 2f, stageH / 2f)
+
+        // Center tap stays centered
+        val centerPan = computeDoubleTapZoomPan(
+            tapInStage = center,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            targetScale = 2f,
+        )
+        assertEquals(0f, centerPan.x, 0.001f)
+        assertEquals(0f, centerPan.y, 0.001f)
+
+        // Interior tap lands exactly at viewport center after transform: C + s*(tap - C) + pan == V
+        val tap = Offset(620f, 480f)
+        val interiorPan = computeDoubleTapZoomPan(
+            tapInStage = tap,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            targetScale = 2f,
+        )
+        val mapped = center + (tap - center) * 2f + interiorPan
+        assertEquals(center.x, mapped.x, 0.001f)
+        assertEquals(center.y, mapped.y, 0.001f)
+
+        // Far top-left corner clamps flush to viewport origin (no blank space)
+        val topLeftPan = computeDoubleTapZoomPan(
+            tapInStage = Offset(10f, 20f),
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            targetScale = 2f,
+        )
+        assertEquals(stageW / 2f, topLeftPan.x, 0.001f)
+        assertEquals(stageH / 2f, topLeftPan.y, 0.001f)
+
+        // Scrolled FIT_WIDTH (content center below viewport center) centers interior tap and clamps top flush
+        val tallCenter = Offset(stageW / 2f, 900f)
+        val tallTap = Offset(550f, 650f)
+        val tallPan = computeDoubleTapZoomPan(
+            tapInStage = tallTap,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = 2000f,
+            contentCenterInStage = tallCenter,
+            targetScale = 2f,
+        )
+        val tallMapped = tallCenter + (tallTap - tallCenter) * 2f + tallPan
+        assertEquals(center.x, tallMapped.x, 0.001f)
+        assertEquals(center.y, tallMapped.y, 0.001f)
+
+        val tallTopPan = computeDoubleTapZoomPan(
+            tapInStage = Offset(500f, 0f),
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = 2000f,
+            contentCenterInStage = tallCenter,
+            targetScale = 2f,
+        )
+        // Top edge of scaled tall content: tallCenter.y - (2000*2)/2 + pan.y == 0 => pan.y == 1100
+        assertEquals(1100f, tallTopPan.y, 0.001f)
+
+        // Narrow page that still fits horizontally after 2x zoom stays horizontally centered
+        val narrowPan = computeDoubleTapZoomPan(
+            tapInStage = Offset(400f, 600f),
+            stageWidth = 1000f,
+            stageHeight = 1200f,
+            contentWidth = 400f,
+            contentHeight = 1200f,
+            contentCenterInStage = center,
+            targetScale = 2f,
+        )
+        assertEquals(0f, narrowPan.x, 0.001f)
+
+        // 90° rotation swaps width and height for clamping
+        val rotPan = computeDoubleTapZoomPan(
+            tapInStage = Offset(0f, 0f),
+            stageWidth = 1000f,
+            stageHeight = 1200f,
+            contentWidth = 400f,
+            contentHeight = 900f,
+            contentCenterInStage = center,
+            targetScale = 2f,
+            rotationDegrees = 90,
+        )
+        // Effective width = 900 * 2 = 1800 -> maxX = 900 - 500 = 400
+        // Effective height = 400 * 2 = 800 <= 1200 -> clampedY = 0
+        assertEquals(400f, rotPan.x, 0.001f)
+        assertEquals(0f, rotPan.y, 0.001f)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

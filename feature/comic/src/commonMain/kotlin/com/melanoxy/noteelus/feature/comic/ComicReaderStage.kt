@@ -157,6 +157,74 @@ internal fun decideComicPageTurn(
 }
 
 /**
+ * Clamps a zoom pan offset so the scaled spread never reveals unnecessary empty space beyond the
+ * viewport edges (and centers any axis where the scaled spread fits inside the viewport).
+ */
+internal fun clampComicPanOffset(
+    pan: Offset,
+    stageWidth: Float,
+    stageHeight: Float,
+    contentWidth: Float,
+    contentHeight: Float,
+    contentCenterInStage: Offset,
+    zoomScale: Float,
+    rotationDegrees: Int = 0,
+): Offset {
+    if (zoomScale <= 1.01f || stageWidth <= 0f || stageHeight <= 0f) return Offset.Zero
+    val rawW = if (contentWidth > 0f) contentWidth else stageWidth
+    val rawH = if (contentHeight > 0f) contentHeight else stageHeight
+    val quarterTurn = ((rotationDegrees % 180) + 180) % 180 == 90
+    val effW = if (quarterTurn) rawH else rawW
+    val effH = if (quarterTurn) rawW else rawH
+    val halfScaledW = effW * zoomScale / 2f
+    val halfScaledH = effH * zoomScale / 2f
+
+    val clampedX = if (effW * zoomScale <= stageWidth) {
+        (stageWidth / 2f) - contentCenterInStage.x
+    } else {
+        val minX = stageWidth - contentCenterInStage.x - halfScaledW
+        val maxX = halfScaledW - contentCenterInStage.x
+        pan.x.coerceIn(minX, maxX)
+    }
+    val clampedY = if (effH * zoomScale <= stageHeight) {
+        (stageHeight / 2f) - contentCenterInStage.y
+    } else {
+        val minY = stageHeight - contentCenterInStage.y - halfScaledH
+        val maxY = halfScaledH - contentCenterInStage.y
+        pan.y.coerceIn(minY, maxY)
+    }
+    return Offset(clampedX, clampedY)
+}
+
+/**
+ * Computes the clamped pan offset that places [tapInStage] at the center of the viewport after
+ * scaling the spread around [contentCenterInStage] to [targetScale].
+ */
+internal fun computeDoubleTapZoomPan(
+    tapInStage: Offset,
+    stageWidth: Float,
+    stageHeight: Float,
+    contentWidth: Float,
+    contentHeight: Float,
+    contentCenterInStage: Offset,
+    targetScale: Float,
+    rotationDegrees: Int = 0,
+): Offset {
+    val viewportCenter = Offset(stageWidth / 2f, stageHeight / 2f)
+    val desiredPan = viewportCenter - contentCenterInStage - (tapInStage - contentCenterInStage) * targetScale
+    return clampComicPanOffset(
+        pan = desiredPan,
+        stageWidth = stageWidth,
+        stageHeight = stageHeight,
+        contentWidth = contentWidth,
+        contentHeight = contentHeight,
+        contentCenterInStage = contentCenterInStage,
+        zoomScale = targetScale,
+        rotationDegrees = rotationDegrees,
+    )
+}
+
+/**
  * Core page viewport supporting:
  * - Single page, Smart double-page (facing spreads), and Vertical continuous Webtoon mode
  * - Fit Page, Fit Width (smart vertical scroll), Fit Height, and Original 100% sizing
@@ -232,11 +300,15 @@ internal fun ComicReaderStage(
     // Track pointer position & displayed page bounds in stage coordinates for the YACReader Loupe
     var stageRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var stageWidthPx by remember { mutableFloatStateOf(0f) }
+    var stageHeightPx by remember { mutableFloatStateOf(0f) }
+    var activeContentSize by remember { mutableStateOf(IntSize.Zero) }
+    var activeContentCenterInStage by remember { mutableStateOf(Offset.Zero) }
     var loupePointerInStage by remember { mutableStateOf<Offset?>(null) }
     val swipeOffsetAnim = remember { Animatable(0f) }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var isDraggingSwipe by remember { mutableStateOf(false) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
+    var zoomAnimJob by remember { mutableStateOf<Job?>(null) }
     var pendingTurnDirection by remember { mutableIntStateOf(0) }
     val pageBoundsInStage = remember { mutableStateMapOf<Int, Pair<Rect, ImageBitmap>>() }
     val pageGapPx = with(density) { 16.dp.toPx() }
@@ -244,6 +316,8 @@ internal fun ComicReaderStage(
     // Clear stale bounds and ensure resting offset when spread changes externally
     LaunchedEffect(orderedIndices) {
         pageBoundsInStage.clear()
+        zoomAnimJob?.cancel()
+        zoomAnimJob = null
         if (!isDraggingSwipe && pendingTurnDirection == 0 && settleJob?.isActive != true) {
             dragOffsetX = 0f
             if (swipeOffsetAnim.value != 0f) swipeOffsetAnim.snapTo(0f)
@@ -257,6 +331,7 @@ internal fun ComicReaderStage(
             .onGloballyPositioned { coords ->
                 stageRootOrigin = coords.positionInRoot()
                 stageWidthPx = coords.size.width.toFloat()
+                stageHeightPx = coords.size.height.toFloat()
                 controller.viewportHeightPx = coords.size.height.toFloat()
             }
             // Pointer movement & mouse wheel handler
@@ -355,12 +430,65 @@ internal fun ComicReaderStage(
                                 onToggleHud()
                             }
                         },
-                        onDoubleTap = {
-                            if (controller.zoomScale > 1.05f) {
-                                controller.resetViewTransform()
+                        onDoubleTap = { tapOffset ->
+                            zoomAnimJob?.cancel()
+                            zoomAnimJob = null
+                            val activeSettle = settleJob
+                            if (activeSettle?.isActive == true && pendingTurnDirection == 0) {
+                                activeSettle.cancel()
+                                settleJob = null
+                                isDraggingSwipe = false
+                                dragOffsetX = 0f
+                                stageScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                    swipeOffsetAnim.snapTo(0f)
+                                }
+                            }
+                            val startScale = controller.zoomScale
+                            val startPan = controller.panOffset
+                            val targetScale: Float
+                            val targetPan: Offset
+                            if (startScale > 1.05f) {
+                                targetScale = 1f
+                                targetPan = Offset.Zero
                             } else {
-                                controller.zoomScale = 2.0f
-                                controller.panOffset = Offset.Zero
+                                targetScale = 2.0f
+                                val effStageW = if (stageWidthPx > 0f) stageWidthPx else size.width.toFloat()
+                                val effStageH = if (stageHeightPx > 0f) stageHeightPx else size.height.toFloat()
+                                val center = if (activeContentSize.width > 0 && activeContentSize.height > 0) {
+                                    activeContentCenterInStage
+                                } else {
+                                    Offset(effStageW / 2f, effStageH / 2f)
+                                }
+                                targetPan = computeDoubleTapZoomPan(
+                                    tapInStage = tapOffset,
+                                    stageWidth = effStageW,
+                                    stageHeight = effStageH,
+                                    contentWidth = activeContentSize.width.toFloat(),
+                                    contentHeight = activeContentSize.height.toFloat(),
+                                    contentCenterInStage = center,
+                                    targetScale = targetScale,
+                                    rotationDegrees = controller.adjustments.rotationDegrees,
+                                )
+                            }
+                            zoomAnimJob = stageScope.launch {
+                                val progress = Animatable(0f)
+                                progress.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 520f,
+                                    ),
+                                ) {
+                                    val t = value
+                                    controller.zoomScale = startScale + (targetScale - startScale) * t
+                                    controller.panOffset = Offset(
+                                        startPan.x + (targetPan.x - startPan.x) * t,
+                                        startPan.y + (targetPan.y - startPan.y) * t,
+                                    )
+                                }
+                                controller.zoomScale = targetScale
+                                controller.panOffset = targetPan
+                                zoomAnimJob = null
                             }
                         },
                     )
@@ -423,6 +551,8 @@ internal fun ComicReaderStage(
                                 multiTouch = true
                                 horizontalSwipeLocked = false
                                 verticalScrollLocked = false
+                                zoomAnimJob?.cancel()
+                                zoomAnimJob = null
                                 val running = settleJob
                                 if (running?.isActive == true) {
                                     pendingTurnDirection = 0
@@ -445,11 +575,22 @@ internal fun ComicReaderStage(
                                 if (nextScale <= 1.02f) {
                                     controller.panOffset = Offset.Zero
                                 } else {
-                                    val maxX = (size.width * (nextScale - 1f)) * 0.6f
-                                    val maxY = (size.height * (nextScale - 1f)) * 0.6f
-                                    controller.panOffset = Offset(
-                                        (controller.panOffset.x + panChange.x).coerceIn(-maxX, maxX),
-                                        (controller.panOffset.y + panChange.y).coerceIn(-maxY, maxY),
+                                    val effStageW = if (stageWidthPx > 0f) stageWidthPx else size.width.toFloat()
+                                    val effStageH = if (stageHeightPx > 0f) stageHeightPx else size.height.toFloat()
+                                    val center = if (activeContentSize.width > 0 && activeContentSize.height > 0) {
+                                        activeContentCenterInStage
+                                    } else {
+                                        Offset(effStageW / 2f, effStageH / 2f)
+                                    }
+                                    controller.panOffset = clampComicPanOffset(
+                                        pan = controller.panOffset + panChange,
+                                        stageWidth = effStageW,
+                                        stageHeight = effStageH,
+                                        contentWidth = activeContentSize.width.toFloat(),
+                                        contentHeight = activeContentSize.height.toFloat(),
+                                        contentCenterInStage = center,
+                                        zoomScale = nextScale,
+                                        rotationDegrees = controller.adjustments.rotationDegrees,
                                     )
                                 }
                                 event.changes.forEach { it.consume() }
@@ -466,13 +607,26 @@ internal fun ComicReaderStage(
                             if (controller.zoomScale > 1.05f) {
                                 if (!zoomPanLocked && (abs(totalX) > touchSlop || abs(totalY) > touchSlop)) {
                                     zoomPanLocked = true
+                                    zoomAnimJob?.cancel()
+                                    zoomAnimJob = null
                                 }
                                 if (zoomPanLocked) {
-                                    val maxX = (size.width * (controller.zoomScale - 1f)) * 0.6f
-                                    val maxY = (size.height * (controller.zoomScale - 1f)) * 0.6f
-                                    controller.panOffset = Offset(
-                                        (controller.panOffset.x + dx).coerceIn(-maxX, maxX),
-                                        (controller.panOffset.y + dy).coerceIn(-maxY, maxY),
+                                    val effStageW = if (stageWidthPx > 0f) stageWidthPx else size.width.toFloat()
+                                    val effStageH = if (stageHeightPx > 0f) stageHeightPx else size.height.toFloat()
+                                    val center = if (activeContentSize.width > 0 && activeContentSize.height > 0) {
+                                        activeContentCenterInStage
+                                    } else {
+                                        Offset(effStageW / 2f, effStageH / 2f)
+                                    }
+                                    controller.panOffset = clampComicPanOffset(
+                                        pan = controller.panOffset + Offset(dx, dy),
+                                        stageWidth = effStageW,
+                                        stageHeight = effStageH,
+                                        contentWidth = activeContentSize.width.toFloat(),
+                                        contentHeight = activeContentSize.height.toFloat(),
+                                        contentCenterInStage = center,
+                                        zoomScale = controller.zoomScale,
+                                        rotationDegrees = controller.adjustments.rotationDegrees,
                                     )
                                     active.consume()
                                 }
@@ -646,26 +800,37 @@ internal fun ComicReaderStage(
             modifier = scrollContainerMod,
             contentAlignment = if (isScrollableV) Alignment.TopCenter else Alignment.Center,
         ) {
-            ComicSpreadPages(
-                orderedIndices = orderedIndices,
-                renderedPages = controller.renderedPages,
-                fitMode = controller.fitMode,
-                stageW = stageW,
-                stageH = stageH,
-                colorFilter = colorFilter,
-                isLightSurface = controller.backdrop.isLightSurface,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = controller.zoomScale
-                    scaleY = controller.zoomScale
-                    translationX = controller.panOffset.x + currentSwipeX
-                    translationY = controller.panOffset.y
-                    rotationZ = rotation
+            Box(
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    val topLeft = coords.positionInRoot() - stageRootOrigin
+                    activeContentSize = coords.size
+                    activeContentCenterInStage = Offset(
+                        x = topLeft.x + coords.size.width / 2f,
+                        y = topLeft.y + coords.size.height / 2f,
+                    )
                 },
-                onPageBounds = { pageIdx, rect, bitmap ->
-                    pageBoundsInStage[pageIdx] = rect to bitmap
-                },
-                stageRootOrigin = stageRootOrigin,
-            )
+            ) {
+                ComicSpreadPages(
+                    orderedIndices = orderedIndices,
+                    renderedPages = controller.renderedPages,
+                    fitMode = controller.fitMode,
+                    stageW = stageW,
+                    stageH = stageH,
+                    colorFilter = colorFilter,
+                    isLightSurface = controller.backdrop.isLightSurface,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = controller.zoomScale
+                        scaleY = controller.zoomScale
+                        translationX = controller.panOffset.x + currentSwipeX
+                        translationY = controller.panOffset.y
+                        rotationZ = rotation
+                    },
+                    onPageBounds = { pageIdx, rect, bitmap ->
+                        pageBoundsInStage[pageIdx] = rect to bitmap
+                    },
+                    stageRootOrigin = stageRootOrigin,
+                )
+            }
         }
 
         // YACReader Magnifying Glass Loupe Overlay
