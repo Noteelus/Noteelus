@@ -246,6 +246,7 @@ class ComicExternalLibraryStore(
     private val onLocalSourcesChanged: (() -> Unit)? = null,
 ) : ComicCatalogSyncBridge, ComicCoverSyncBridge {
     private val mutex = Mutex()
+    private val pickFolderMutex = Mutex()
     private val scanControlMutex = Mutex()
     private val checkpointDiskMutex = Mutex()
     private val portableExportMutex = Mutex()
@@ -821,12 +822,37 @@ class ComicExternalLibraryStore(
 
     suspend fun addFolder(): ComicExternalSource? {
         if (!access.isSupported) return null
-        val picked = access.pickFolder() ?: return null
+        if (!pickFolderMutex.tryLock()) return null
+        val picked = try {
+            access.pickFolder()
+        } finally {
+            pickFolderMutex.unlock()
+        } ?: return null
         val target = mutex.withLock {
             loadCachedLocked()
-            val existing = localSources.firstOrNull { it.id == picked.id || it.path == picked.path }
+            val normalizedPickedPath = picked.path.trimEnd('/')
+            val existing = localSources.firstOrNull {
+                it.id == picked.id ||
+                    (normalizedPickedPath.isNotEmpty() && it.path.trimEnd('/') == normalizedPickedPath)
+            }
             if (existing != null) {
-                existing
+                val refreshed = existing.copy(
+                    displayName = picked.displayName.ifBlank { existing.displayName },
+                    path = picked.path,
+                    bookmarkBase64 = picked.bookmarkBase64 ?: existing.bookmarkBase64,
+                    isAccessible = true,
+                )
+                val nextSources = localSources.map { if (it.id == existing.id) refreshed else it }
+                updateLocalStateLocked(sources = nextSources)
+                if (existing.id in removedTombstones) {
+                    removedTombstones = removedTombstones - existing.id
+                    writeTombstonesToDisk(removedTombstones)
+                }
+                localCatalogDirty = true
+                syncedCatalogHash = null
+                writeSourcesToDisk(nextSources)
+                publishCombinedStateLocked(notifyLocalChanged = true)
+                refreshed
             } else {
                 val nextSources = localSources + picked
                 updateLocalStateLocked(sources = nextSources)
@@ -991,6 +1017,14 @@ class ComicExternalLibraryStore(
             return@withContext false
         }
 
+        val resolvedBookmark = scan.refreshedBookmarkBase64?.takeIf { it.isNotBlank() } ?: source.bookmarkBase64
+        val resolvedPath = scan.refreshedPath?.takeIf { it.isNotBlank() } ?: source.path
+        val effectiveSource = if (resolvedBookmark != source.bookmarkBase64 || resolvedPath != source.path) {
+            source.copy(path = resolvedPath, bookmarkBase64 = resolvedBookmark)
+        } else {
+            source
+        }
+
         val existingCovers = runCatching { storage.existingComicCoverKeys() }
             .getOrDefault(emptySet())
             .toMutableSet()
@@ -999,7 +1033,7 @@ class ComicExternalLibraryStore(
 
         // Load portable sidecar index (`.noteelus-comics/index.json`) once if present on the drive.
         val portablePayload = runCatching {
-            val bytes = access.readPortableIndexBytes(source) ?: return@runCatching null
+            val bytes = access.readPortableIndexBytes(effectiveSource) ?: return@runCatching null
             if (bytes.size.toLong() > MAX_PORTABLE_INDEX_BYTES) return@runCatching null
             externalJson.decodeFromString<PortableComicIndexPayload>(bytes.decodeToString())
         }.getOrNull()
@@ -1030,6 +1064,7 @@ class ComicExternalLibraryStore(
         val workIndices = ArrayList<Int>()
         val portableSeeded = ArrayList<Pair<Int, ComicExternalIndexEntry>>()
         val neededPortableCoverKeys = HashSet<String>()
+        var anyMetadataOrPathChanged = false
 
         // Phase 1: fast in-memory diff against local index, then portable sidecar index.
         for (idx in 0 until total) {
@@ -1041,7 +1076,12 @@ class ComicExternalLibraryStore(
                 prev.sizeBytes == fileEntry.sizeBytes &&
                 prev.lastModifiedMillis == fileEntry.lastModifiedMillis
             if (statsMatch && prev.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) && hasInfo && hasCover) {
-                resolvedByIndex[idx] = prev
+                resolvedByIndex[idx] = if (prev.uriOrPath != fileEntry.uriOrPath) {
+                    anyMetadataOrPathChanged = true
+                    prev.copy(uriOrPath = fileEntry.uriOrPath)
+                } else {
+                    prev
+                }
                 remainingPrevByRelPath.remove(prev.relativePath)
                 if (prev.key in existingCovers && prev.key !in currentCoverPaths) {
                     newCoverPaths[prev.key] = storage.comicCoverPathOf(prev.key)
@@ -1090,7 +1130,7 @@ class ComicExternalLibraryStore(
             try {
                 runCatching {
                     access.streamPortableCovers(
-                        source = source,
+                        source = effectiveSource,
                         shouldDecode = { key -> key in neededPortableCoverKeys && key !in existingCovers },
                         onCover = { key, jpegBytes ->
                             val savedPath = runCatching { storage.saveComicCover(key, jpegBytes) }.getOrNull()
@@ -1116,7 +1156,6 @@ class ComicExternalLibraryStore(
         var resolvedCount = total - workIndices.size - portableSeeded.size
         var changedSinceLastWrite = 0
         var dirtyEntriesProcessed = 0
-        var anyMetadataOrPathChanged = false
         var lastCheckpointMillis = clock.now().toEpochMilliseconds()
 
         for ((idx, seeded) in portableSeeded) {
@@ -1157,6 +1196,8 @@ class ComicExternalLibraryStore(
             val merged = otherEntries + mergedForSource
             val checkpointSource = source.copy(
                 displayName = scan.resolvedDisplayName?.takeIf { it.isNotBlank() } ?: source.displayName,
+                path = resolvedPath,
+                bookmarkBase64 = resolvedBookmark,
                 itemCount = mergedForSource.size,
                 isAccessible = true,
             )
@@ -1214,7 +1255,7 @@ class ComicExternalLibraryStore(
                                     prevByPath.key
                                 } else {
                                     try {
-                                        access.computeFingerprint(fileEntry, source) ?: fileEntry.key
+                                        access.computeFingerprint(fileEntry, effectiveSource) ?: fileEntry.key
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Throwable) {
@@ -1300,7 +1341,7 @@ class ComicExternalLibraryStore(
                                     val metaResult = try {
                                         access.indexEntry(
                                             entry = fileEntry,
-                                            source = source,
+                                            source = effectiveSource,
                                             opener = opener,
                                             needInfo = !infoReady,
                                             needCover = !coverReady,
@@ -1455,7 +1496,9 @@ class ComicExternalLibraryStore(
         val resolvedDisplay = scan.resolvedDisplayName?.takeIf { it.isNotBlank() } ?: source.displayName
         val sourceMetaChanged = !source.isAccessible ||
             source.itemCount != finalForSource.size ||
-            source.displayName != resolvedDisplay
+            source.displayName != resolvedDisplay ||
+            resolvedBookmark != source.bookmarkBase64 ||
+            resolvedPath != source.path
 
         val nextFinalEntries = if (entriesChanged) {
             (otherEntries + finalForSource).also { writeIndexToDisk(it) }
@@ -1465,6 +1508,8 @@ class ComicExternalLibraryStore(
         if (entriesChanged || sourceMetaChanged) {
             val updatedSource = source.copy(
                 displayName = resolvedDisplay,
+                path = resolvedPath,
+                bookmarkBase64 = resolvedBookmark,
                 lastScannedAtMillis = now,
                 itemCount = finalForSource.size,
                 isAccessible = true,
@@ -1493,7 +1538,7 @@ class ComicExternalLibraryStore(
                         job = appScope.launch(IoDispatcher) {
                             try {
                                 exportPortableCacheIfNeeded(
-                                    source = source,
+                                    source = effectiveSource,
                                     finalForSource = finalForSource,
                                     existingCovers = existingCoversSnapshot,
                                     portablePayload = portablePayload,
@@ -1511,7 +1556,7 @@ class ComicExternalLibraryStore(
                 }
             } else {
                 exportPortableCacheIfNeeded(
-                    source = source,
+                    source = effectiveSource,
                     finalForSource = finalForSource,
                     existingCovers = existingCoversSnapshot,
                     portablePayload = portablePayload,

@@ -125,6 +125,8 @@ data class ComicExternalScanResult(
     val entries: List<ComicExternalFileEntry>,
     val isAccessible: Boolean,
     val resolvedDisplayName: String? = null,
+    val refreshedBookmarkBase64: String? = null,
+    val refreshedPath: String? = null,
 )
 
 data class ComicExternalIndexedMeta(

@@ -28,6 +28,8 @@ import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
 import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.externalComicKey
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -1342,6 +1344,261 @@ class ComicExternalLibraryStoreTest {
             val decodedSecond = manager.fetchAndDecodeCover(key, 320)
             assertNotNull(decodedSecond)
             assertEquals(1, coverFetchCalls, "Second call should serve from local disk cache without hitting LAN")
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun reAddingExistingFolderUpdatesAndPersistsBookmarkAndPath() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-readd-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            var pickResult = ComicExternalSource(
+                id = "src_ios_folder_01",
+                displayName = "BD iPad",
+                path = "/private/var/mobile/old-container/Comics",
+                bookmarkBase64 = "old_bookmark_b64",
+                isAccessible = false,
+            )
+            val entry = ComicExternalFileEntry(
+                sourceId = pickResult.id,
+                relativePath = "Saga/T01.cbz",
+                uriOrPath = "${pickResult.path}/Saga/T01.cbz",
+                fileName = "T01.cbz",
+                format = ComicFormat.CBZ,
+                sizeBytes = 5000L,
+                lastModifiedMillis = 1000L,
+            )
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = pickResult
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(listOf(entry.copy(uriOrPath = "${source.path}/Saga/T01.cbz")), isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(entry.format, pageCount = 24, firstPageAspectRatio = 0.7f, metadata = null)
+            }
+
+            val store1 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(store1.addFolder())
+            assertEquals("old_bookmark_b64", store1.sources.value.single().bookmarkBase64)
+
+            pickResult = pickResult.copy(
+                displayName = "BD iPad Renamed",
+                path = "/private/var/mobile/new-container/Comics/",
+                bookmarkBase64 = "new_bookmark_b64",
+                isAccessible = true,
+            )
+            val reAdded = store1.addFolder()
+            assertNotNull(reAdded)
+            assertEquals(1, store1.sources.value.size)
+            assertEquals("new_bookmark_b64", store1.sources.value.single().bookmarkBase64)
+            assertEquals("BD iPad Renamed", store1.sources.value.single().displayName)
+            assertTrue(store1.sources.value.single().isAccessible)
+
+            val store2 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store2.loadCached()
+            assertEquals(1, store2.sources.value.size)
+            assertEquals("new_bookmark_b64", store2.sources.value.single().bookmarkBase64)
+            assertEquals("/private/var/mobile/new-container/Comics/", store2.sources.value.single().path)
+            assertEquals("BD iPad Renamed", store2.sources.value.single().displayName)
+            assertTrue(store2.sources.value.single().isAccessible)
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rescanPersistsRefreshedBookmarkAndUpdatedEntryUriEvenWhenFilesUnchanged() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-refresh-bm-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val source = ComicExternalSource(
+                id = "src_ios_stale_bm",
+                displayName = "BD",
+                path = "/container-v1/Comics",
+                bookmarkBase64 = "stale_bm",
+            )
+            var currentRoot = "/container-v1/Comics"
+            var refreshedBm: String? = null
+            var refreshedPath: String? = null
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String =
+                    "fp_0123456789abcdef012345"
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(
+                        entries = listOf(
+                            ComicExternalFileEntry(
+                                sourceId = source.id,
+                                relativePath = "Series/T01.cbz",
+                                uriOrPath = "$currentRoot/Series/T01.cbz",
+                                fileName = "T01.cbz",
+                                format = ComicFormat.CBZ,
+                                sizeBytes = 4096L,
+                                lastModifiedMillis = 2000L,
+                            ),
+                        ),
+                        isAccessible = true,
+                        refreshedBookmarkBase64 = refreshedBm,
+                        refreshedPath = refreshedPath,
+                    )
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(entry.format, pageCount = 32, firstPageAspectRatio = 0.7f, metadata = null)
+            }
+
+            val store1 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(store1.addFolder())
+            assertEquals("stale_bm", store1.sources.value.single().bookmarkBase64)
+            assertEquals("/container-v1/Comics/Series/T01.cbz", store1.entries.value.single().uriOrPath)
+
+            // Same file size/mtime, only bookmark & container path refreshed.
+            currentRoot = "/container-v2/Comics"
+            refreshedBm = "fresh_bm"
+            refreshedPath = "/container-v2/Comics"
+            store1.rescanSource(source.id)
+
+            val store2 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store2.loadCached()
+            assertEquals("fresh_bm", store2.sources.value.single().bookmarkBase64)
+            assertEquals("/container-v2/Comics", store2.sources.value.single().path)
+            assertEquals("/container-v2/Comics/Series/T01.cbz", store2.entries.value.single().uriOrPath)
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun inaccessibleScanPreservesCachedEntriesAndBookmark() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-inaccessible-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val source = ComicExternalSource(
+                id = "src_ios_keep_cache",
+                displayName = "BD Offline",
+                path = "/container/Comics",
+                bookmarkBase64 = "valid_bm",
+            )
+            var accessible = true
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    if (accessible) {
+                        ComicExternalScanResult(
+                            entries = listOf(
+                                ComicExternalFileEntry(
+                                    sourceId = source.id,
+                                    relativePath = "Book/T01.cbz",
+                                    uriOrPath = "/container/Comics/Book/T01.cbz",
+                                    fileName = "T01.cbz",
+                                    format = ComicFormat.CBZ,
+                                    sizeBytes = 1024L,
+                                    lastModifiedMillis = 500L,
+                                ),
+                            ),
+                            isAccessible = true,
+                        )
+                    } else {
+                        ComicExternalScanResult(emptyList(), isAccessible = false)
+                    }
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(entry.format, pageCount = 12, firstPageAspectRatio = 0.7f, metadata = null)
+            }
+
+            val store1 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            assertNotNull(store1.addFolder())
+            assertEquals(1, store1.entries.value.size)
+
+            accessible = false
+            store1.rescanSource(source.id)
+
+            val store2 = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            store2.loadCached()
+            assertEquals(1, store2.sources.value.size)
+            assertFalse(store2.sources.value.single().isAccessible)
+            assertEquals("valid_bm", store2.sources.value.single().bookmarkBase64)
+            assertEquals(1, store2.entries.value.size)
+            assertEquals("Book/T01.cbz", store2.entries.value.single().relativePath)
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun concurrentAddFolderDoesNotOpenPickerTwice() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-concurrent-pick-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val pickerStarted = CompletableDeferred<Unit>()
+            val releasePicker = CompletableDeferred<ComicExternalSource?>()
+            var pickCalls = 0
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? {
+                    pickCalls++
+                    pickerStarted.complete(Unit)
+                    return releasePicker.await()
+                }
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            val first = async { store.addFolder() }
+            pickerStarted.await()
+            val second = store.addFolder()
+            assertEquals(null, second)
+            assertEquals(1, pickCalls)
+            releasePicker.complete(null)
+            assertEquals(null, first.await())
+            assertEquals(1, pickCalls)
         } finally {
             appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()

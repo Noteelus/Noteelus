@@ -1,15 +1,18 @@
 package com.melanoxy.noteelus.core.filekit.core.util
 
 import platform.Foundation.NSURL
+import platform.UIKit.UIAdaptivePresentationControllerDelegateProtocol
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerViewController
+import platform.UIKit.UIPresentationController
 import platform.darwin.NSObject
 
 internal class DocumentPickerDelegate(
     private val onFilesPicked: (List<NSURL>) -> Unit,
     private val onPickerCancelled: () -> Unit
 ) : NSObject(),
-    UIDocumentPickerDelegateProtocol {
+    UIDocumentPickerDelegateProtocol,
+    UIAdaptivePresentationControllerDelegateProtocol {
     override fun documentPicker(
         controller: UIDocumentPickerViewController,
         didPickDocumentAtURL: NSURL
@@ -26,6 +29,10 @@ internal class DocumentPickerDelegate(
     }
 
     override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
+        onPickerCancelled()
+    }
+
+    override fun presentationControllerDidDismiss(presentationController: UIPresentationController) {
         onPickerCancelled()
     }
 }
