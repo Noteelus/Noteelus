@@ -43,6 +43,19 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 - [Capture d'écran défilante, OCR, vidéo et annotations (FR)](https://noteelus.github.io/fr/capture-ecran-defilante-ocr-video/)
 - [Lecteur et bibliothèque BD et manga hors-ligne (FR)](https://noteelus.github.io/fr/lecteur-bibliotheque-bd-manga/)
 
+## Multilingual Landing Pages (ES, PT-BR, RU, TR, ZH-CN)
+
+- [Captura de pantalla, scroll, OCR y vídeo (ES)](https://noteelus.github.io/es/captura-pantalla-desplazamiento-ocr-video/)
+- [Captura de tela, rolagem, OCR e vídeo (PT-BR)](https://noteelus.github.io/pt-br/captura-tela-rolagem-ocr-video/)
+- [Скриншоты, прокрутка, OCR и запись экрана (RU)](https://noteelus.github.io/ru/skrinshoty-prokrutka-ocr-zapis-ekrana/)
+- [Ekran görüntüsü, kaydırma, OCR ve video (TR)](https://noteelus.github.io/tr/ekran-goruntusu-kaydirma-ocr-video/)
+- [截图标注、滚动长图、离线 OCR 与录屏 (ZH-CN)](https://noteelus.github.io/zh-cn/jietu-gundong-ocr-luping/)
+- [Lector y biblioteca de cómics y manga CBZ (ES)](https://noteelus.github.io/es/lector-biblioteca-comics-manga-cbz/)
+- [Leitor e biblioteca de quadrinhos e mangá CBZ (PT-BR)](https://noteelus.github.io/pt-br/leitor-biblioteca-quadrinhos-manga-cbz/)
+- [Читалка и библиотека комиксов и манги CBZ (RU)](https://noteelus.github.io/ru/chitalka-biblioteka-komiksov-mangi-cbz/)
+- [Çevrimdışı çizgi roman ve manga okuyucu (TR)](https://noteelus.github.io/tr/cizgi-roman-manga-okuyucu-cbz/)
+- [离线漫画阅读器与漫画库 CBZ/CBR/PDF (ZH-CN)](https://noteelus.github.io/zh-cn/manhua-yueduqi-tushuguan-cbz/)
+
 ## Guide Highlights
 
 - [Getting started](https://noteelus.github.io/guide/getting-started/)

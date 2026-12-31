@@ -96,6 +96,56 @@
     <priority>0.85</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/es/captura-pantalla-desplazamiento-ocr-video/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/pt-br/captura-tela-rolagem-ocr-video/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/ru/skrinshoty-prokrutka-ocr-zapis-ekrana/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/tr/ekran-goruntusu-kaydirma-ocr-video/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/zh-cn/jietu-gundong-ocr-luping/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/es/lector-biblioteca-comics-manga-cbz/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/pt-br/leitor-biblioteca-quadrinhos-manga-cbz/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/ru/chitalka-biblioteka-komiksov-mangi-cbz/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/tr/cizgi-roman-manga-okuyucu-cbz/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/zh-cn/manhua-yueduqi-tushuguan-cbz/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <priority>0.85</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/release-notes/</loc>
     <lastmod>2026-12-31</lastmod>
     <priority>0.8</priority>

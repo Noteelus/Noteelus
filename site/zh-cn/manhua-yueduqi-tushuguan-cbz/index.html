@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>免费离线漫画阅读器与漫画库 (CBZ/CBR/PDF) · Noteelus</title>
+<meta name="description" content="免费离线整理与阅读 CBZ、CBR、CB7、CBT 和 PDF 漫画与日漫，支持 macOS、Windows、Linux 和 Android。3D 收藏盒、自动元数据、条漫/右向左翻页与局域网 Wi-Fi 串流。">
+<link rel="canonical" href="https://noteelus.github.io/zh-cn/manhua-yueduqi-tushuguan-cbz/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/compare/comic-book-manga-reader-app/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/fr/lecteur-bibliotheque-bd-manga/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/es/lector-biblioteca-comics-manga-cbz/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/pt-br/leitor-biblioteca-quadrinhos-manga-cbz/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/ru/chitalka-biblioteka-komiksov-mangi-cbz/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/tr/cizgi-roman-manga-okuyucu-cbz/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/zh-cn/manhua-yueduqi-tushuguan-cbz/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/compare/comic-book-manga-reader-app/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="免费离线漫画阅读器与漫画库 (CBZ/CBR/PDF) · Noteelus">
+<meta property="og:description" content="支持 CBZ/CBR/CB7/CBT/PDF 的免费离线漫画库与阅读器，含 3D 收藏盒、多语言元数据、条漫/日漫模式与局域网 Wi-Fi 串流。">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
+<meta property="og:url" content="https://noteelus.github.io/zh-cn/manhua-yueduqi-tushuguan-cbz/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="免费离线漫画阅读器与漫画库 (CBZ/CBR/PDF) · Noteelus">
+<meta name="twitter:description" content="支持 CBZ/CBR/CB7/CBT/PDF 的免费离线漫画库与阅读器，含 3D 收藏盒、多语言元数据、条漫/日漫模式与局域网 Wi-Fi 串流。">
+<meta name="twitter:image" content="https://noteelus.github.io/assets/og.png?v=9">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Noteelus",
+  "applicationCategory": "EntertainmentApplication",
+  "operatingSystem": "macOS, Windows, Linux, Android, Web",
+  "softwareVersion": "1.0.347",
+  "isAccessibleForFree": true,
+  "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
+  "inLanguage": "zh-CN",
+  "description": "支持 CBZ、CBR、CB7、CBT 和 PDF 的免费离线漫画阅读器与漫画库，具备 3D 文件夹收藏盒、自动元数据、本地语义搜索、Google Drive 进度同步与局域网 Wi-Fi 串流。",
+  "url": "https://noteelus.github.io/",
+  "downloadUrl": "https://noteelus.github.io/download/",
+  "image": "https://noteelus.github.io/assets/icon-512.png?v=3",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "CNY"
+  },
+  "author": {
+    "@type": "Organization",
+    "name": "Noteelus",
+    "url": "https://noteelus.github.io/"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Noteelus 支持打开哪些漫画格式？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "在 macOS、Windows、Linux 和 Android 上均支持离线阅读 .cbz、.cbr、.cb7、.cbt 和 .pdf 文件。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "需要把漫画文件夹复制到软件里面吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "不需要。可在「来源」中直接关联电脑、手机、平板或移动硬盘中的现有文件夹，便携缓存可避免重复扫描。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "怎样在平板或手机上阅读电脑里的漫画？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "在「来源」中启用带 6 位访问码的局域网 Wi-Fi 漫画库，同一网络下的设备会自动发现并浏览封面、串流翻页，无需输入 IP 地址。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "支持日漫从右向左翻页和条漫纵向滚动吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "支持。可随时切换单页、智能双页和条漫 Webtoon 纵向滚动，自由选择从左向右或从右向左阅读，并提供放大镜、书签以及亮度/伽马调节。"
+      }
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "首页",
+      "item": "https://noteelus.github.io/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "离线漫画阅读器与漫画库",
+      "item": "https://noteelus.github.io/zh-cn/manhua-yueduqi-tushuguan-cbz/"
+    }
+  ]
+}
+</script>
+<script>
+(function(){var d=false;try{var s=localStorage.getItem("noteelus_theme");d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}catch(_){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);}if(d)document.documentElement.setAttribute("data-theme","dark");})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=32">
+<link rel="stylesheet" href="/assets/compare.css?v=1">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
+        <span>Noteelus</span>
+      </a>
+      <nav class="topbar-nav" aria-label="主导航">
+        <a class="nav-link" href="/guide/zh-cn/" aria-label="指南" title="指南">
+          <svg class="guide-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5h4.2A1.8 1.8 0 0 1 8 5.3v7.7a1.5 1.5 0 0 0-1.5-1.3H2V3.5z"/><path d="M14 3.5H9.8A1.8 1.8 0 0 0 8 5.3v7.7a1.5 1.5 0 0 1 1.5-1.3H14V3.5z"/></svg>
+          <span>指南</span>
+        </a>
+        <a class="nav-link" href="/community/" aria-label="社区" title="社区">
+          <svg class="com-nav-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.8A1.8 1.8 0 0 1 4.3 2h7.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H6.6L3.4 13.7V11A1.8 1.8 0 0 1 2.5 9.2V3.8z"/></svg>
+          <span>社区</span>
+        </a>
+        <a class="nav-link top-coffee" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer" aria-label="请我喝杯咖啡" title="请我喝杯咖啡">
+          <svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg>
+          <span data-coffee-label>请我喝杯咖啡</span>
+        </a>
+      </nav>
+    </div>
+    <div class="tools">
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="浅色" data-label-dark="深色" aria-pressed="false" aria-label="深色" title="切换浅色 / 深色模式">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <a class="btn small" href="/download/">下载</a>
+    </div>
+  </div>
+</header>
+
+<main class="cmp-wrap">
+  <section class="cmp-hero">
+    <span class="cmp-pill">漫画与日漫库</span>
+    <h1>免费离线漫画阅读器与漫画库（CBZ、CBR、PDF）。</h1>
+    <p class="cmp-lede">
+      在全屏漫画库中整理全部收藏：3D 文件夹收藏盒、系列叠层、继续阅读轮播、多语言自动元数据，以及免输 IP 的局域网 Wi-Fi 串流到平板和手机，无广告无订阅。
+    </p>
+    <div class="actions">
+      <a class="btn accent" href="/download/">免费下载 Noteelus</a>
+      <a class="btn outline" href="/guide/zh-cn/comic-library/">查看漫画库指南</a>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="feat-heading">
+    <h2 id="feat-heading">专为本地漫画收藏打造</h2>
+    <p class="cmp-section-sub">无需移动现有文件夹，在电脑和平板上顺畅阅读，随时从上次停下的页码继续。</p>
+
+    <div class="cmp-features">
+      <article class="cmp-feat">
+        <h3>不移动文件直读 CBZ/CBR/CB7/CBT/PDF</h3>
+        <p>在「来源」中直接关联电脑、移动硬盘或平板上的已有文件夹，无需重复复制。便携缓存可避免重连硬盘时重复扫描，内置重复检测器帮助清理多余副本。</p>
+        <a class="quiet-link" href="/guide/zh-cn/comic-library/">查看漫画库指南</a>
+      </article>
+      <article class="cmp-feat">
+        <h3>3D 收藏盒、系列叠层与多种阅读模式</h3>
+        <p>子文件夹呈现为 3D 收藏盒，多卷系列呈现实体封面叠层，顶部配有继续阅读轮播。支持单页、智能双页、条漫 Webtoon 纵向滚动、日漫从右向左翻页、放大镜及亮度/对比度调节。</p>
+        <a class="quiet-link" href="/guide/zh-cn/comic-library/">了解阅读模式</a>
+      </article>
+      <article class="cmp-feat">
+        <h3>多语言元数据与本地语义搜索</h3>
+        <p>在「来源」中按应用语言自动补全简介与作者信息。桌面端可选本地语义搜索，按剧情、主题和画风为你推荐风格相近的作品。</p>
+        <a class="quiet-link" href="/guide/zh-cn/semantic-search/">了解语义搜索</a>
+      </article>
+      <article class="cmp-feat">
+        <h3>局域网 Wi-Fi 串流与 Google Drive 同步</h3>
+        <p>在「来源」中开启带 6 位访问码的局域网服务，同一 Wi-Fi 下的 Android 平板、iPad 或另一台电脑会自动发现并串流阅读，无需手动输入 IP。进度、书签和元数据可通过自己的 Google Drive 同步。</p>
+        <a class="quiet-link" href="/guide/zh-cn/comic-library/">了解局域网串流</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="table-heading">
+    <h2 id="table-heading">告别繁琐自建服务器与简陋看图器</h2>
+    <p class="cmp-section-sub">比普通压缩包阅读器更完整，比搭建 Docker 服务器更省心。</p>
+
+    <div class="cmp-table-wrap">
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th scope="col">功能</th>
+            <th scope="col" class="cmp-col-highlight">Noteelus</th>
+            <th scope="col">普通压缩包阅读器</th>
+            <th scope="col">自建网页服务器</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">支持格式</th>
+            <td class="cmp-col-highlight cmp-yes">CBZ、CBR、CB7、CBT、PDF</td>
+            <td class="cmp-no">仅基础 CBZ/CBR</td>
+            <td class="cmp-no">需搭建服务器或 Docker</td>
+          </tr>
+          <tr>
+            <th scope="row">阅读模式</th>
+            <td class="cmp-col-highlight cmp-yes">单页、双页、条漫、日漫右→左、放大镜</td>
+            <td class="cmp-no">仅单页浏览</td>
+            <td class="cmp-no">浏览器阅读</td>
+          </tr>
+          <tr>
+            <th scope="row">外部文件夹与局域网</th>
+            <td class="cmp-col-highlight cmp-yes">直接关联 + Wi-Fi 自动发现串流</td>
+            <td class="cmp-no">需手动复制文件</td>
+            <td class="cmp-no">需配置端口与网络</td>
+          </tr>
+          <tr>
+            <th scope="row">元数据与发现</th>
+            <td class="cmp-col-highlight cmp-yes">多语言自动补全 + 剧情/画风搜索</td>
+            <td class="cmp-no">仅显示文件名</td>
+            <td class="cmp-no">需手工脚本刮削</td>
+          </tr>
+          <tr>
+            <th scope="row">价格与隐私</th>
+            <td class="cmp-col-highlight cmp-yes">免费开源 AGPL-3.0，零广告</td>
+            <td class="cmp-no">付费解锁或含广告</td>
+            <td class="cmp-no">需持续维护服务器</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="visuals-heading">
+    <h2 id="visuals-heading">视觉书架与智能发现</h2>
+    <p class="cmp-section-sub">支持浅色与深色模式，让封面成为绝对主角。</p>
+
+    <div class="cmp-media-grid">
+      <figure class="cmp-media-item">
+        <div class="frame">
+          <picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-library-800.avif?v=6 800w, /assets/guide/guide-library.avif?v=6 1600w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/guide/guide-library.jpg?v=6" width="1600" height="1110" loading="lazy" decoding="async" alt="Noteelus 漫画库浅色模式：复古封面、继续阅读轮播、3D 收藏盒和系列叠层。"></picture>
+          <picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-library-dark-800.avif?v=6 800w, /assets/guide/guide-library-dark.avif?v=6 1600w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/guide/guide-library-dark.jpg?v=6" width="1600" height="1110" loading="lazy" decoding="async" alt="Noteelus 漫画库深色模式。"></picture>
+        </div>
+        <figcaption><strong>全屏漫画库</strong> 含继续阅读轮播、3D 文件夹收藏盒和系列叠层。</figcaption>
+      </figure>
+
+      <figure class="cmp-media-item">
+        <div class="frame">
+          <picture class="theme-light"><source type="image/avif" srcset="/assets/guide/guide-semantic-search-800.avif?v=3 800w, /assets/guide/guide-semantic-search.avif?v=3 1400w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/guide/guide-semantic-search.jpg?v=3" width="1400" height="1158" loading="lazy" decoding="async" alt="Noteelus 本地语义搜索设置（浅色模式）。"></picture>
+          <picture class="theme-dark"><source type="image/avif" srcset="/assets/guide/guide-semantic-search-dark-800.avif?v=3 800w, /assets/guide/guide-semantic-search-dark.avif?v=3 1400w" sizes="(max-width: 720px) calc(100vw - 48px), 396px"><img src="/assets/guide/guide-semantic-search-dark.jpg?v=3" width="1400" height="1158" loading="lazy" decoding="async" alt="Noteelus 本地语义搜索设置（深色模式）。"></picture>
+        </div>
+        <figcaption><strong>可选本地语义搜索</strong> 按剧情、主题或画风发现相似漫画与笔记。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="cmp-section" aria-labelledby="faq-heading">
+    <h2 id="faq-heading">常见问题</h2>
+    <div class="qa-list">
+      <details>
+        <summary>Noteelus 支持打开哪些漫画格式？</summary>
+        <p>在 macOS、Windows、Linux 和 Android 上均支持离线阅读 .cbz、.cbr、.cb7、.cbt 和 .pdf 文件。</p>
+      </details>
+      <details>
+        <summary>需要把漫画文件夹复制到软件里面吗？</summary>
+        <p>不需要。可在「来源」中直接关联电脑、手机、平板或移动硬盘中的现有文件夹，便携缓存可避免重复扫描。</p>
+      </details>
+      <details>
+        <summary>怎样在平板或手机上阅读电脑里的漫画？</summary>
+        <p>在「来源」中启用带 6 位访问码的局域网 Wi-Fi 漫画库，同一网络下的设备会自动发现并浏览封面、串流翻页，无需输入 IP 地址。</p>
+      </details>
+      <details>
+        <summary>支持日漫从右向左翻页和条漫纵向滚动吗？</summary>
+        <p>支持。可随时切换单页、智能双页和条漫 Webtoon 纵向滚动，自由选择从左向右或从右向左阅读，并提供放大镜、书签以及亮度/伽马调节。</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="cmp-cta-bar">
+    <h2>在本地安心整理你的漫画库</h2>
+    <p>支持 macOS、Windows、Linux 和 Android，免费开源，可选局域网串流与 Google Drive 进度同步。</p>
+    <a class="btn accent" href="/download/">免费下载 Noteelus</a>
+  </section>
+
+  <nav class="cmp-related" aria-label="相关页面">
+    <h2>更多页面</h2>
+    <div class="cmp-related-links">
+      <a class="cmp-related-link" href="/guide/zh-cn/comic-library/">漫画库使用指南</a>
+      <a class="cmp-related-link" href="/guide/zh-cn/semantic-search/">语义搜索指南</a>
+      <a class="cmp-related-link" href="/zh-cn/jietu-gundong-ocr-luping/">免费截图标注、滚动长图、OCR 与录屏</a>
+      <a class="cmp-related-link" href="/compare/comic-book-manga-reader-app/">English</a>
+      <a class="cmp-related-link" href="/fr/lecteur-bibliotheque-bd-manga/">Français</a>
+      <a class="cmp-related-link" href="/es/lector-biblioteca-comics-manga-cbz/">Español</a>
+      <a class="cmp-related-link" href="/pt-br/leitor-biblioteca-quadrinhos-manga-cbz/">Português (BR)</a>
+      <a class="cmp-related-link" href="/ru/chitalka-biblioteka-komiksov-mangi-cbz/">Русский</a>
+      <a class="cmp-related-link" href="/tr/cizgi-roman-manga-okuyucu-cbz/">Türkçe</a>
+    </div>
+  </nav>
+</main>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/guide/zh-cn/">指南</a>
+    <a href="/community/">社区</a>
+    <a href="/download/">下载</a>
+    <a href="/anywhere/">Noteelus Anywhere</a>
+    <a href="/release-notes/">更新日志</a>
+    <a href="/privacy.html">隐私政策</a>
+    <a href="/terms.html">使用条款</a>
+    <a href="/THIRD_PARTY_NOTICES.md">开源声明</a>
+    <a href="https://github.com/Noteelus/Noteelus">GitHub</a>
+    <a class="coffee-link" href="https://ko-fi.com/noteelus" target="_blank" rel="noopener noreferrer"><svg class="coffee-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h8.5v4.2a3.3 3.3 0 0 1-3.3 3.3H5.8a3.3 3.3 0 0 1-3.3-3.3V5.5z"/><path d="M11 6.5h1.5a1.8 1.8 0 0 1 0 3.6H11"/><path d="M5.2 2.4c0 .9.6 1 .6 1.8M7.8 2.4c0 .9.6 1 .6 1.8"/></svg><span>请我喝杯咖啡</span></a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <nav class="foot-links" aria-label="Languages">
+    <a href="/compare/screenshot-scroll-ocr-recorder-app/">EN Capture</a>
+    <a href="/fr/capture-ecran-defilante-ocr-video/">FR Capture</a>
+    <a href="/es/captura-pantalla-desplazamiento-ocr-video/">ES Captura</a>
+    <a href="/pt-br/captura-tela-rolagem-ocr-video/">PT-BR Captura</a>
+    <a href="/ru/skrinshoty-prokrutka-ocr-zapis-ekrana/">RU Скриншоты</a>
+    <a href="/tr/ekran-goruntusu-kaydirma-ocr-video/">TR Ekran</a>
+    <a href="/zh-cn/jietu-gundong-ocr-luping/">ZH 截图</a>
+    <a href="/compare/comic-book-manga-reader-app/">EN Comics</a>
+    <a href="/fr/lecteur-bibliotheque-bd-manga/">FR BD</a>
+    <a href="/es/lector-biblioteca-comics-manga-cbz/">ES Cómics</a>
+    <a href="/pt-br/leitor-biblioteca-quadrinhos-manga-cbz/">PT-BR HQs</a>
+    <a href="/ru/chitalka-biblioteka-komiksov-mangi-cbz/">RU Комиксы</a>
+    <a href="/tr/cizgi-roman-manga-okuyucu-cbz/">TR Çizgi Roman</a>
+    <a href="/zh-cn/manhua-yueduqi-tushuguan-cbz/">ZH 漫画</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+<script src="/assets/site.js?v=22" defer></script>
+</body>
+</html>
