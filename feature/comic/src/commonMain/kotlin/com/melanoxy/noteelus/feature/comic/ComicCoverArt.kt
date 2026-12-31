@@ -42,6 +42,10 @@ import com.melanoxy.noteelus.core.platform.ComicPageImage
 internal fun comicPlaceholderSurface(isDark: Boolean): Color =
     if (isDark) Color(0xFF262932) else Color(0xFFE9ECF1)
 
+internal fun shouldTriggerComicCoverLoad(item: ComicLibraryItem): Boolean =
+    item.coverPosterPath == null &&
+        (item.path.isNotEmpty() || (item.isExternal && !item.isOfflineUnavailable))
+
 /**
  * Tactile 3D comic cover box:
  * - Portrait images fill the frame cleanly (`ContentScale.Crop`).
@@ -66,11 +70,11 @@ internal fun ComicCoverArtBox(
     val offlineFilter = remember(isOffline) {
         if (isOffline) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.32f) }) else null
     }
-    var renderedCover by remember(item.uniqueKey, item.path, item.coverPosterPath) { mutableStateOf<ComicPageImage?>(null) }
+    var renderedCover by remember(item.uniqueKey, item.path) { mutableStateOf<ComicPageImage?>(null) }
     var isLandscapePoster by remember(item.coverPosterPath) { mutableStateOf(false) }
 
-    LaunchedEffect(item.uniqueKey, item.path, item.coverPosterPath) {
-        if (item.coverPosterPath == null && item.path.isNotEmpty()) {
+    LaunchedEffect(item.uniqueKey, item.path, item.coverPosterPath, item.isOfflineUnavailable) {
+        if (renderedCover == null && shouldTriggerComicCoverLoad(item)) {
             renderedCover = loadCover(item, widthPx)
         }
     }
@@ -88,12 +92,26 @@ internal fun ComicCoverArtBox(
     ) {
         when {
             item.coverPosterPath != null -> {
+                val fallbackImg = renderedCover
+                if (fallbackImg != null && !isLandscapePoster) {
+                    val isFallbackLandscape = fallbackImg.width > fallbackImg.height * 1.08f
+                    Image(
+                        bitmap = fallbackImg.picture,
+                        contentDescription = null,
+                        contentScale = if (isFallbackLandscape) ContentScale.Fit else ContentScale.Crop,
+                        colorFilter = offlineFilter,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 if (isLandscapePoster) {
                     AsyncImage(
                         model = item.coverPosterPath,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         colorFilter = offlineFilter,
+                        onSuccess = {
+                            if (renderedCover != null) renderedCover = null
+                        },
                         modifier = Modifier.fillMaxSize().blur(20.dp),
                     )
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
@@ -126,6 +144,7 @@ internal fun ComicCoverArtBox(
                             if (size.width > 0f && size.height > 0f && size.width > size.height * 1.08f) {
                                 isLandscapePoster = true
                             }
+                            if (renderedCover != null) renderedCover = null
                         },
                         modifier = Modifier.fillMaxSize(),
                     )

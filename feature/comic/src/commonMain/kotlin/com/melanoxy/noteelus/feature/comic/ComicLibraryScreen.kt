@@ -1924,6 +1924,10 @@ private fun ComicLibraryScreenImpl(
                                                 adHocReadingOrderSeries = null
                                                 readingOrderScreenOpen = true
                                             },
+                                            onContinue = { target ->
+                                                val playlist = folderOrder.resolvedItems.mapNotNull { it.libraryItem }.ifEmpty { listOf(target) }
+                                                handleOpenComic(target, playlist)
+                                            },
                                             onEdit = if (onSaveReadingOrder != null) {
                                                 { folderStudioDraft = folderOrder.order to true }
                                             } else null,
@@ -2015,6 +2019,10 @@ private fun ComicLibraryScreenImpl(
                                                 selectedReadingOrderId = folderOrder.order.id
                                                 adHocReadingOrderSeries = null
                                                 readingOrderScreenOpen = true
+                                            },
+                                            onContinue = { target ->
+                                                val playlist = folderOrder.resolvedItems.mapNotNull { it.libraryItem }.ifEmpty { listOf(target) }
+                                                handleOpenComic(target, playlist)
                                             },
                                             onEdit = if (onSaveReadingOrder != null) {
                                                 { folderStudioDraft = folderOrder.order to true }

@@ -49,7 +49,7 @@ import kotlin.time.Clock
 private const val MAX_OPEN_LAN_SESSIONS = 4
 private const val LAN_SESSION_IDLE_MS = 5 * 60 * 1000L
 private const val MAX_RAW_PAGE_BYTES = 6 * 1024 * 1024
-private const val LAN_COVER_FETCH_PARALLELISM = 4
+private const val LAN_COVER_FETCH_PARALLELISM = 6
 
 enum class ComicLanConnectError {
     INVALID_ADDRESS,
@@ -456,6 +456,28 @@ class ComicLanLibraryManager(
                 )
                 return false
             }
+        }
+    }
+
+    suspend fun fetchAndDecodeCover(comicKey: String, maxWidthPx: Int = 320): ComicPageImage? = withContext(IoDispatcher) {
+        if (runCatching { storage.comicCoverExists(comicKey) }.getOrDefault(false)) {
+            val path = storage.comicCoverPathOf(comicKey)
+            store.registerCachedCoverPath(comicKey, path)
+            val bytes = runCatching { storage.readFile(path) }.getOrNull()
+            return@withContext bytes?.let { decodeComicImageBitmap(it) }
+        }
+        val endpoint = (_clientState.value as? ComicLanClientState.Connected)?.endpoint ?: return@withContext null
+        coverFetchSemaphore.withPermit {
+            if (runCatching { storage.comicCoverExists(comicKey) }.getOrDefault(false)) {
+                val path = storage.comicCoverPathOf(comicKey)
+                store.registerCachedCoverPath(comicKey, path)
+                val bytes = runCatching { storage.readFile(path) }.getOrNull()
+                return@withPermit bytes?.let { decodeComicImageBitmap(it) }
+            }
+            val bytes = client.fetchCoverJpeg(endpoint, comicKey, maxWidthPx) ?: return@withPermit null
+            val saved = runCatching { storage.saveComicCover(comicKey, bytes) }.getOrNull() ?: return@withPermit null
+            store.registerCachedCoverPath(comicKey, saved)
+            decodeComicImageBitmap(bytes)
         }
     }
 

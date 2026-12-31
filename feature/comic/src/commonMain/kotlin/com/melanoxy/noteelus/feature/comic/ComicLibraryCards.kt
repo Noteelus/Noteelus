@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -84,6 +86,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_favorite_add
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_remove
 import com.melanoxy.noteelus.core.resources.comic_library_folder_eyebrow
 import com.melanoxy.noteelus.core.resources.comic_library_offline_badge
+import com.melanoxy.noteelus.core.resources.comic_library_series_continue
 import com.melanoxy.noteelus.core.resources.comic_library_series_issues
 import com.melanoxy.noteelus.core.resources.comic_library_subfolders_count
 import com.melanoxy.noteelus.core.resources.comic_library_volumes_short
@@ -1150,12 +1153,14 @@ internal fun BoxScope.ComicReadFiligreeOverlay(
  * cleanly into [colors.windowBg], animated 3-cover fan on the left, and native-ink editorial
  * typography on the right.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ComicFolderReadingOrderBanner(
     item: FolderReadingOrderItem,
     compact: Boolean,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
+    onContinue: ((ComicLibraryItem) -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1428,31 +1433,116 @@ internal fun ComicFolderReadingOrderBanner(
 
                 Spacer(Modifier.height(2.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+                val continueItem = item.frontierItem?.libraryItem?.takeIf {
+                    !isComplete && !it.isOfflineUnavailable && onContinue != null
+                }
+                val continueInteraction = remember { MutableInteractionSource() }
+                val continueHovered by continueInteraction.collectIsHoveredAsState()
+                val timelineInteraction = remember { MutableInteractionSource() }
+                val timelineHovered by timelineInteraction.collectIsHoveredAsState()
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(colors.text)
-                            .padding(horizontal = 13.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.comic_reading_order_open_timeline),
-                            color = colors.windowBg,
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                        )
-                        Icon(
-                            imageVector = ActionbarIconPack.ChevronRight,
-                            contentDescription = null,
-                            tint = colors.windowBg,
-                            modifier = Modifier.size(14.dp),
-                        )
+                    if (continueItem != null && frontier != null) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(
+                                    if (continueHovered) colors.accent.copy(alpha = 0.88f) else colors.accent,
+                                )
+                                .hoverable(continueInteraction)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(
+                                    interactionSource = continueInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { onContinue?.invoke(continueItem) },
+                                )
+                                .padding(horizontal = 13.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = ComicPlayIcon,
+                                contentDescription = null,
+                                tint = colors.onAccent,
+                                modifier = Modifier.size(11.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_library_series_continue, "#${frontier.position}"),
+                                color = colors.onAccent,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            )
+                        }
+                        val secondaryBg = if (colors.isDark) {
+                            colors.cardBg.copy(alpha = if (timelineHovered) 0.90f else 0.72f)
+                        } else {
+                            colors.cardBg.copy(alpha = if (timelineHovered) 1.0f else 0.88f)
+                        }
+                        val secondaryShape = RoundedCornerShape(9.dp)
+                        Row(
+                            modifier = Modifier
+                                .clip(secondaryShape)
+                                .background(secondaryBg)
+                                .border(1.dp, colors.cardBorder, secondaryShape)
+                                .hoverable(timelineInteraction)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(
+                                    interactionSource = timelineInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onClick,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_reading_order_open_timeline),
+                                color = colors.text,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            Icon(
+                                imageVector = ActionbarIconPack.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.text,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(colors.text)
+                                .padding(horizontal = 13.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_reading_order_open_timeline),
+                                color = colors.windowBg,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                            Icon(
+                                imageVector = ActionbarIconPack.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.windowBg,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                     }
 
                     Row(

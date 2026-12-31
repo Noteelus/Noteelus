@@ -469,4 +469,23 @@ class ComicReadingOrderTest {
         val endWindow = selectFolderBannerWindow(resolved, resolved[18], maxItems = 9)
         assertEquals((12..20).toList(), endWindow.map { it.position })
     }
+
+    @Test
+    fun shouldTriggerComicCoverLoadAllowsLanRemoteWithoutLocalPath() {
+        val lanItem = fakeExternalItem(
+            id = "lan_1",
+            relativePath = "Elfes/T01.cbz",
+            series = "Elfes",
+        ).copy(path = "", isOfflineUnavailable = false, coverPosterPath = null)
+        assertTrue(shouldTriggerComicCoverLoad(lanItem))
+
+        val offlineItem = lanItem.copy(isOfflineUnavailable = true)
+        assertEquals(false, shouldTriggerComicCoverLoad(offlineItem))
+
+        val cachedItem = lanItem.copy(coverPosterPath = "/tmp/cover.jpg")
+        assertEquals(false, shouldTriggerComicCoverLoad(cachedItem))
+
+        val localItem = lanItem.copy(isExternal = false, path = "/local/T01.cbz")
+        assertTrue(shouldTriggerComicCoverLoad(localItem))
+    }
 }

@@ -517,7 +517,18 @@ fun ComicLibraryWorkspace(
                 hasBuiltAsyncSnapshot = true
                 return@LaunchedEffect
             }
-            if (indexingProgress != null && hasBuiltAsyncSnapshot) {
+            val onlyCoversChanged = hasBuiltAsyncSnapshot && cache != null &&
+                cache.snapshotExternalEntries === externalEntries &&
+                cache.snapshotExternalSources === externalSources &&
+                cache.snapshotComicStates === comicStates &&
+                cache.snapshotLibraryFiles === libraryFiles &&
+                cache.snapshotPosterCount == comicPosterPaths.size &&
+                cache.snapshotStandaloneLabel == standaloneOriginLabel &&
+                cache.snapshotLanKeys == lanAvailableKeys &&
+                cache.snapshotExternalCoverPaths !== externalCoverPaths
+            if (onlyCoversChanged) {
+                delay(400L)
+            } else if (indexingProgress != null && hasBuiltAsyncSnapshot) {
                 delay(INDEXING_SNAPSHOT_COALESCE_MS)
             }
             val posterSnapshot = comicPosterPaths.toMap()
@@ -683,11 +694,13 @@ fun ComicLibraryWorkspace(
                 val entry = externalEntryByUniqueKey[item.uniqueKey]
                 val source = item.externalSourceId?.let { externalSourceById[it] }
                 if (comicLanManager != null && item.storedName in lanAvailableKeys && (source?.isAccessible != true || source.isLanRemote)) {
-                    comicLanManager.fetchAndCacheCover(item.storedName, widthPx)
-                } else if (entry != null && externalStore != null) {
-                    externalStore.getOrCacheCoverPath(entry, widthPx)
+                    comicLanManager.fetchAndDecodeCover(item.storedName, widthPx)
+                } else {
+                    if (entry != null && externalStore != null) {
+                        externalStore.getOrCacheCoverPath(entry, widthPx)
+                    }
+                    null
                 }
-                null
             } else if (item.path.isNotEmpty()) {
                 val (rendered, savedPath) = withContext(IoDispatcher) {
                     val img = runCatching { comicOpener.renderCover(item.path, widthPx, item.fileName) }.getOrNull()

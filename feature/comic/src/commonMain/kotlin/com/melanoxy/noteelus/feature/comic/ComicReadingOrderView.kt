@@ -55,12 +55,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -716,7 +719,7 @@ internal fun ComicReadingOrderView(
                                     }
                                 }
 
-                                // Sleek 10dp full-saga scrubber bar
+                                // Sleek single-band timeline rail with monochrome optical loupe
                                 ReadingOrderScrubberBar(
                                     trackLayout = trackLayout,
                                     resolvedItems = resolvedItems,
@@ -724,7 +727,7 @@ internal fun ComicReadingOrderView(
                                     scrollState = trackScrollState,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        .padding(horizontal = 16.dp, vertical = 6.dp),
                                 )
                             } else {
                                 // Vue 100 %: zero-scroll condensed monochrome overview
@@ -1248,13 +1251,9 @@ private fun ReadingOrderScrubberBar(
         scope.launch { scrollState.scrollTo(targetScroll) }
     }
 
-    val barShape = RoundedCornerShape(8.dp)
     Canvas(
         modifier = modifier
-            .height(24.dp)
-            .clip(barShape)
-            .background(colors.insetBg)
-            .border(1.dp, colors.cardBorder.copy(alpha = 0.75f), barShape)
+            .height(26.dp)
             .hoverable(interactionSource)
             .onSizeChanged { barWidthPx = it.width.coerceAtLeast(1) }
             .pointerHoverIcon(PointerIcon.Hand)
@@ -1277,95 +1276,90 @@ private fun ReadingOrderScrubberBar(
         val w = size.width
         val h = size.height
         val safeTotal = trackLayout.totalWidthDp.coerceAtLeast(1f)
-        val rowCount = trackLayout.seriesRows.size.coerceAtLeast(1)
 
-        // Mini staggered item bars across the full saga
-        val padV = 4.dp.toPx()
-        val usableH = (h - padV * 2f).coerceAtLeast(4f)
-        val laneH = (usableH / rowCount).coerceAtLeast(2.5f)
-        for (p in trackLayout.placements) {
-            if (p.itemIndex == frontierIdx) continue
-            val isRead = resolvedItems[p.itemIndex].isRead
-            val tx = (p.xDp / safeTotal) * w
-            val itemW = ((trackLayout.coverWidthDp / safeTotal) * w).coerceIn(2f, 8f)
-            val barY = if (rowCount == 1) padV + 1.dp.toPx() else padV + p.seriesRowIndex * laneH
-            val barH = if (rowCount == 1) (usableH - 2.dp.toPx()).coerceAtLeast(4f) else (laneH - 1f).coerceAtLeast(2f)
-            drawRoundRect(
-                color = if (isRead) readGreen.copy(alpha = 0.70f) else colors.textMuted.copy(alpha = 0.30f),
-                topLeft = Offset(tx, barY),
-                size = Size(itemW, barH),
-                cornerRadius = CornerRadius(1.5f, 1.5f),
-            )
-        }
-
-        // Reading-window lens [thumbX, thumbX + thumbW]
         val thumbW = (viewportFraction * w).coerceIn(32f, w)
         val thumbX = (thumbStartFraction * w).coerceIn(0f, (w - thumbW).coerceAtLeast(0f))
-        val outsideScrim = if (colors.isDark) Color.Black.copy(alpha = 0.42f) else colors.windowBg.copy(alpha = 0.56f)
-        if (thumbX > 0f) {
-            drawRect(
-                color = outsideScrim,
-                topLeft = Offset(0f, 0f),
-                size = Size(thumbX, h),
-            )
-        }
-        val rightStart = thumbX + thumbW
-        if (rightStart < w) {
-            drawRect(
-                color = outsideScrim,
-                topLeft = Offset(rightStart, 0f),
-                size = Size(w - rightStart, h),
-            )
-        }
+        val lensH = 18.dp.toPx()
+        val lensY = (h - lensH) / 2f
+        val lensCorner = CornerRadius(lensH / 2f, lensH / 2f)
 
-        // Crisp frontier marker drawn above the outside veil so it stays visible everywhere
-        val frontierPlacement = trackLayout.placements.getOrNull(frontierIdx)
-        if (frontierPlacement != null) {
-            val fw = 2.5.dp.toPx()
-            val fInset = 2.dp.toPx()
-            val fx = ((frontierPlacement.xDp + trackLayout.coverWidthDp * 0.5f) / safeTotal) * w - fw / 2f
-            drawRoundRect(
-                color = colors.accent,
-                topLeft = Offset(fx.coerceIn(0f, (w - fw).coerceAtLeast(0f)), fInset),
-                size = Size(fw, (h - fInset * 2f).coerceAtLeast(2f)),
-                cornerRadius = CornerRadius(fw / 2f, fw / 2f),
-            )
-        }
-
-        // Lens interior tint, border frame, and subtle grip handles
-        val lensInset = 1.dp.toPx()
-        val lensH = (h - lensInset * 2f).coerceAtLeast(2f)
-        val lensCorner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+        // Subtle translucent backdrop for the monochrome optical loupe
         drawRoundRect(
-            color = colors.accent.copy(alpha = 0.07f + 0.05f * activeBoost),
-            topLeft = Offset(thumbX, lensInset),
+            color = if (colors.isDark) {
+                Color.White.copy(alpha = 0.07f + 0.05f * activeBoost)
+            } else {
+                Color.White.copy(alpha = 0.52f + 0.14f * activeBoost)
+            },
+            topLeft = Offset(thumbX, lensY),
             size = Size(thumbW, lensH),
             cornerRadius = lensCorner,
         )
+
+        // Centered 8dp capsule rail clipped to a single clean band
+        val railH = 8.dp.toPx()
+        val railY = (h - railH) / 2f
+        val railCorner = CornerRadius(railH / 2f, railH / 2f)
+        val railPath = Path().apply {
+            addRoundRect(RoundRect(left = 0f, top = railY, right = w, bottom = railY + railH, cornerRadius = railCorner))
+        }
+        clipPath(railPath) {
+            drawRect(
+                color = colors.text.copy(alpha = if (colors.isDark) 0.09f else 0.07f),
+                topLeft = Offset(0f, railY),
+                size = Size(w, railH),
+            )
+            val gapPx = 1.dp.toPx()
+            for (p in trackLayout.placements) {
+                if (p.itemIndex == frontierIdx) continue
+                val resolved = resolvedItems[p.itemIndex]
+                val isOwned = resolved.libraryItem != null
+                if (!isOwned && !resolved.isRead) continue
+                val tx = (p.xDp / safeTotal) * w
+                val rawItemW = ((trackLayout.coverWidthDp / safeTotal) * w).coerceAtLeast(2f)
+                val itemW = (rawItemW - gapPx).coerceAtLeast(1.5f)
+                val center = tx + itemW / 2f
+                val inLens = center in thumbX..(thumbX + thumbW)
+                val segColor = when {
+                    resolved.isRead -> readGreen.copy(alpha = if (inLens) 0.58f else 0.30f)
+                    else -> colors.textMuted.copy(alpha = if (inLens) 0.18f else 0.10f)
+                }
+                drawRect(
+                    color = segColor,
+                    topLeft = Offset(tx, railY),
+                    size = Size(itemW, railH),
+                )
+            }
+        }
+
+        // Crisp monochrome optical loupe border (zero internal grip bars)
         drawRoundRect(
-            color = colors.accent.copy(alpha = 0.68f + 0.27f * activeBoost),
-            topLeft = Offset(thumbX + lensInset * 0.5f, lensInset),
-            size = Size((thumbW - lensInset).coerceAtLeast(2f), lensH),
+            color = colors.text.copy(alpha = 0.24f + 0.26f * activeBoost),
+            topLeft = Offset(thumbX, lensY),
+            size = Size(thumbW, lensH),
             cornerRadius = lensCorner,
-            style = Stroke(width = (1.5f + 0.5f * activeBoost).dp.toPx()),
+            style = Stroke(width = 1.25.dp.toPx()),
         )
-        if (thumbW >= 40f) {
-            val gripW = 2.dp.toPx()
-            val gripH = 10.dp.toPx().coerceAtMost(lensH - 4f)
-            val gripY = (h - gripH) / 2f
-            val gripInset = 5.dp.toPx()
-            val gripColor = colors.accent.copy(alpha = 0.72f + 0.25f * activeBoost)
+
+        // Single focal coral frontier pin with subtle cardBg halo
+        val frontierPlacement = trackLayout.placements.getOrNull(frontierIdx)
+        if (frontierPlacement != null) {
+            val fw = 3.dp.toPx()
+            val fh = 16.dp.toPx()
+            val fx = (((frontierPlacement.xDp + trackLayout.coverWidthDp * 0.5f) / safeTotal) * w - fw / 2f)
+                .coerceIn(1.dp.toPx(), (w - fw - 1.dp.toPx()).coerceAtLeast(1.dp.toPx()))
+            val fy = (h - fh) / 2f
+            val halo = 1.dp.toPx()
             drawRoundRect(
-                color = gripColor,
-                topLeft = Offset(thumbX + gripInset, gripY),
-                size = Size(gripW, gripH),
-                cornerRadius = CornerRadius(gripW / 2f, gripW / 2f),
+                color = colors.cardBg,
+                topLeft = Offset(fx - halo, fy - halo),
+                size = Size(fw + halo * 2f, fh + halo * 2f),
+                cornerRadius = CornerRadius((fw + halo * 2f) / 2f, (fw + halo * 2f) / 2f),
             )
             drawRoundRect(
-                color = gripColor,
-                topLeft = Offset(thumbX + thumbW - gripInset - gripW, gripY),
-                size = Size(gripW, gripH),
-                cornerRadius = CornerRadius(gripW / 2f, gripW / 2f),
+                color = colors.accent,
+                topLeft = Offset(fx, fy),
+                size = Size(fw, fh),
+                cornerRadius = CornerRadius(fw / 2f, fw / 2f),
             )
         }
     }

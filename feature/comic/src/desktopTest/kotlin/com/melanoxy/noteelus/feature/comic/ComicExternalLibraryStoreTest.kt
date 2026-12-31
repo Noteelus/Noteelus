@@ -6,8 +6,15 @@ import com.melanoxy.noteelus.data.drive.CloudComicEntryDto
 import com.melanoxy.noteelus.data.drive.CloudComicMetadataDto
 import com.melanoxy.noteelus.data.drive.CloudComicSourceCatalogDto
 import com.melanoxy.noteelus.data.lan.ComicLanCatalogPayload
+import com.melanoxy.noteelus.data.lan.ComicLanCatalogResult
+import com.melanoxy.noteelus.data.lan.ComicLanClient
+import com.melanoxy.noteelus.data.lan.ComicLanEndpoint
 import com.melanoxy.noteelus.data.lan.ComicLanEntryDto
+import com.melanoxy.noteelus.data.lan.ComicLanOpenResponse
+import com.melanoxy.noteelus.data.lan.ComicLanPingResponse
+import com.melanoxy.noteelus.data.lan.ComicLanPingResult
 import com.melanoxy.noteelus.data.lan.ComicLanSourceDto
+import com.melanoxy.noteelus.data.lan.UnavailableComicLanHost
 import com.melanoxy.noteelus.core.platform.ComicBookInfo
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicBookOpener
@@ -1248,6 +1255,93 @@ class ComicExternalLibraryStoreTest {
             val etagAfter = store.exportAccessibleLanCatalog("Mac", "mac_1").etag
 
             assertTrue(etagBefore != etagAfter, "ETag must change when relativePath changes (before=$etagBefore, after=$etagAfter)")
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun lanFetchAndDecodeCoverCachesAndRegistersPathWithoutRefetch() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-lan-cover-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val key = "fp_0123456789abcdef01234567"
+            val sampleJpeg = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "jpg", it)
+            }.toByteArray()
+            var coverFetchCalls = 0
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun probeAccessible(source: ComicExternalSource): Boolean = false
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = false)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+            val fakeClient = object : ComicLanClient {
+                override val isSupported: Boolean = true
+                override suspend fun ping(endpoint: ComicLanEndpoint): ComicLanPingResult =
+                    ComicLanPingResult.Ok(ComicLanPingResponse(serverName = "Mac", serverId = "mac_1", itemCount = 1, sourceCount = 1))
+                override suspend fun fetchCatalog(endpoint: ComicLanEndpoint, ifNoneMatch: String?): ComicLanCatalogResult =
+                    ComicLanCatalogResult.Updated(
+                        ComicLanCatalogPayload(
+                            serverName = "Mac",
+                            serverId = "mac_1",
+                            etag = "e1",
+                            sources = listOf(ComicLanSourceDto(id = "src_mac", displayName = "BD", itemCount = 1, updatedAtMillis = 100)),
+                            entries = listOf(
+                                ComicLanEntryDto(
+                                    key = key,
+                                    sourceId = "src_mac",
+                                    relativePath = "Elfes/T01.cbz",
+                                    fileName = "T01.cbz",
+                                    formatName = "CBZ",
+                                    sizeBytes = 100,
+                                    lastModifiedMillis = 100,
+                                    pageCount = 50,
+                                ),
+                            ),
+                        ),
+                    )
+                override suspend fun fetchCoverJpeg(endpoint: ComicLanEndpoint, comicKey: String, maxWidthPx: Int): ByteArray? {
+                    coverFetchCalls++
+                    return if (comicKey == key) sampleJpeg else null
+                }
+                override suspend fun openComic(endpoint: ComicLanEndpoint, comicKey: String): ComicLanOpenResponse? = null
+                override suspend fun fetchPageBytes(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int, maxWidthPx: Int): ByteArray? = null
+                override suspend fun probePageDimensions(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int): Pair<Int, Int>? = null
+            }
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            val manager = ComicLanLibraryManager(
+                store = store,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                storage = storage,
+                host = UnavailableComicLanHost,
+                client = fakeClient,
+                preferences = null,
+                scope = backgroundScope,
+            )
+
+            assertTrue(manager.connect("127.0.0.1:44444", "123456"))
+
+            val decodedFirst = manager.fetchAndDecodeCover(key, 320)
+            assertNotNull(decodedFirst)
+            assertEquals(1, coverFetchCalls)
+            assertTrue(storage.comicCoverExists(key))
+            assertEquals(storage.comicCoverPathOf(key), store.coverPaths.value[key])
+
+            val decodedSecond = manager.fetchAndDecodeCover(key, 320)
+            assertNotNull(decodedSecond)
+            assertEquals(1, coverFetchCalls, "Second call should serve from local disk cache without hitting LAN")
         } finally {
             appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
