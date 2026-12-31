@@ -351,18 +351,22 @@ val ComicSortIcon: ImageVector by lazy {
 }
 
 val ComicReadingOrderIcon: ImageVector by lazy {
-    comicStrokeIcon("ComicReadingOrder") {
-        // Horizontal stepped multi-track timeline
-        moveTo(3f, 6.5f); lineTo(21f, 6.5f)
-        moveTo(3f, 12f); lineTo(21f, 12f)
-        moveTo(3f, 17.5f); lineTo(21f, 17.5f)
-        // Nodes along tracks
-        moveTo(7f, 4.5f); lineTo(7f, 8.5f)
-        moveTo(12.5f, 10f); lineTo(12.5f, 14f)
-        moveTo(17.5f, 15.5f); lineTo(17.5f, 19.5f)
-        // Vertical frontier connector hint
-        moveTo(12.5f, 4f); lineTo(12.5f, 10f)
-        moveTo(12.5f, 14f); lineTo(12.5f, 20f)
+    comicStrokeIcon("ComicReadingOrder", strokeWidth = 1.85f) {
+        // Bottom-left waypoint circle centered at (6, 18.5), radius 2.2
+        moveTo(8.2f, 18.5f)
+        arcTo(2.2f, 2.2f, 0f, false, true, 3.8f, 18.5f)
+        arcTo(2.2f, 2.2f, 0f, false, true, 8.2f, 18.5f)
+        // Top-right waypoint circle centered at (18, 5.5), radius 2.2
+        moveTo(20.2f, 5.5f)
+        arcTo(2.2f, 2.2f, 0f, false, true, 15.8f, 5.5f)
+        arcTo(2.2f, 2.2f, 0f, false, true, 20.2f, 5.5f)
+        // Smooth continuous S-curve reading route connecting waypoints
+        moveTo(8.2f, 18.5f)
+        lineTo(14.5f, 18.5f)
+        arcTo(3.25f, 3.25f, 0f, false, false, 14.5f, 12.0f)
+        lineTo(9.5f, 12.0f)
+        arcTo(3.25f, 3.25f, 0f, false, true, 9.5f, 5.5f)
+        lineTo(15.8f, 5.5f)
     }
 }
 

@@ -180,4 +180,36 @@ class ComicReadingOrderTest {
         assertTrue(abs(widthsHover[2] - (rowH * 0.75f)) < 0.5f)
         assertTrue(widthsHover.all { it >= 28f })
     }
+
+    @Test
+    fun inferIsJapaneseMangaRejectsWesternFalsePositives() {
+        // Real Japanese mangas
+        assertTrue(inferIsJapaneseManga("Berserk", "Glénat", "Dark fantasy, Manga", "Guts..."))
+        assertTrue(inferIsJapaneseManga("Ah! My Goddess", "Pika éd.", "Action", ""))
+        assertTrue(inferIsJapaneseManga("City Hunter", "Jump Comics", "Shōnen, Manga", ""))
+        assertTrue(inferIsJapaneseManga("Gunnm", "Glénat", "cyberpunk", "Gunnm Mars Chronicle est un seinen manga de Yukito Kishiro"))
+
+        // Western comics / BD that casually mention "manga"
+        assertEquals(
+            false,
+            inferIsJapaneseManga(
+                "Empowered",
+                "Bragelonne - Milady",
+                "Super-héros, Manga",
+                "Empowered est un comics américain de style manga écrit par Adam Warren.",
+            ),
+        )
+        assertEquals(
+            false,
+            inferIsJapaneseManga("The Boys", "Panini Comics", null, "The Boys est une bande dessinée américaine."),
+        )
+        assertEquals(
+            false,
+            inferIsJapaneseManga("Mélusine", "Dupuis", "BD et mangas", "Mélusine est une série de bande dessinée."),
+        )
+        assertEquals(
+            false,
+            inferIsJapaneseManga("Batman Detective", "Urban Comics", "Super-héros", "Gotham City."),
+        )
+    }
 }

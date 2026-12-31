@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -139,36 +140,85 @@ private fun buildCollectorTabTopCurve(
     tabFraction: Float,
     dropPx: Float,
     leftRadius: Float,
+    inset: Float = 0f,
+    topRightRadius: Float = 0f,
 ): Path = Path().apply {
-    val tabEnd = (width * tabFraction).coerceAtLeast(leftRadius + 8f)
-    val slope = (dropPx * 1.15f).coerceAtMost((width - tabEnd) * 0.45f)
-    moveTo(0f, leftRadius)
-    quadraticTo(0f, 0f, leftRadius, 0f)
-    lineTo(tabEnd - leftRadius * 0.4f, 0f)
-    quadraticTo(tabEnd + slope * 0.2f, 0f, tabEnd + slope * 0.45f, dropPx * 0.5f)
-    quadraticTo(tabEnd + slope * 0.72f, dropPx, tabEnd + slope, dropPx)
-    lineTo(width, dropPx)
+    val l = inset
+    val t = inset
+    val r = (width - inset).coerceAtLeast(l + 1f)
+    val availW = r - l
+    val lr = leftRadius.coerceAtMost(availW * 0.25f)
+    val rr = topRightRadius.coerceAtMost(availW * 0.15f)
+    val tabEnd = (l + availW * tabFraction).coerceAtLeast(l + lr + 8f)
+    val slope = (dropPx * 1.15f).coerceAtMost((r - rr - tabEnd) * 0.45f).coerceAtLeast(4f)
+    moveTo(l, t + lr)
+    quadraticTo(l, t, l + lr, t)
+    lineTo(tabEnd - lr * 0.4f, t)
+    quadraticTo(tabEnd + slope * 0.2f, t, tabEnd + slope * 0.45f, t + dropPx * 0.5f)
+    quadraticTo(tabEnd + slope * 0.72f, t + dropPx, tabEnd + slope, t + dropPx)
+    if (rr > 0f) {
+        lineTo(r - rr, t + dropPx)
+        quadraticTo(r, t + dropPx, r, t + dropPx + rr)
+    } else {
+        lineTo(r, t + dropPx)
+    }
+}
+
+private fun buildCollectorTabPocketPath(
+    width: Float,
+    height: Float,
+    inset: Float,
+    tabFraction: Float,
+    dropPx: Float,
+    topLeftRadiusPx: Float,
+    topRightRadiusPx: Float,
+    bottomRadiusPx: Float,
+): Path = Path().apply {
+    val l = inset
+    val t = inset
+    val r = (width - inset).coerceAtLeast(l + 1f)
+    val b = (height - inset).coerceAtLeast(t + 1f)
+    val availW = r - l
+    val availH = b - t
+    val tlr = topLeftRadiusPx.coerceAtMost(minOf(availW, availH) * 0.2f)
+    val trr = topRightRadiusPx.coerceAtMost(minOf(availW, availH) * 0.12f)
+    val br = bottomRadiusPx.coerceAtMost(minOf(availW, availH) * 0.22f)
+    val tabEnd = (l + availW * tabFraction).coerceAtLeast(l + tlr + 8f)
+    val slope = (dropPx * 1.15f).coerceAtMost((r - trr - tabEnd) * 0.45f).coerceAtLeast(4f)
+
+    moveTo(l, t + tlr)
+    quadraticTo(l, t, l + tlr, t)
+    lineTo(tabEnd - tlr * 0.4f, t)
+    quadraticTo(tabEnd + slope * 0.2f, t, tabEnd + slope * 0.45f, t + dropPx * 0.5f)
+    quadraticTo(tabEnd + slope * 0.72f, t + dropPx, tabEnd + slope, t + dropPx)
+    lineTo(r - trr, t + dropPx)
+    quadraticTo(r, t + dropPx, r, t + dropPx + trr)
+    lineTo(r, b - br)
+    quadraticTo(r, b, r - br, b)
+    lineTo(l + br, b)
+    quadraticTo(l, b, l, b - br)
+    close()
 }
 
 private fun collectorTabFrontShape(
-    tabFraction: Float = 0.44f,
+    tabFraction: Float = 0.42f,
     dropPx: Float = 24f,
-    topLeftRadiusPx: Float = 16f,
+    topLeftRadiusPx: Float = 20f,
+    topRightRadiusPx: Float = 8f,
+    bottomRadiusPx: Float = 20f,
 ) = GenericShape { size, _ ->
-    val w = size.width
-    val h = size.height
-    val r = topLeftRadiusPx.coerceAtMost(minOf(w, h) * 0.12f)
-    val tabEnd = (w * tabFraction).coerceAtLeast(r + 8f)
-    val slope = (dropPx * 1.15f).coerceAtMost((w - tabEnd) * 0.45f)
-    moveTo(0f, r)
-    quadraticTo(0f, 0f, r, 0f)
-    lineTo(tabEnd - r * 0.4f, 0f)
-    quadraticTo(tabEnd + slope * 0.2f, 0f, tabEnd + slope * 0.45f, dropPx * 0.5f)
-    quadraticTo(tabEnd + slope * 0.72f, dropPx, tabEnd + slope, dropPx)
-    lineTo(w, dropPx)
-    lineTo(w, h)
-    lineTo(0f, h)
-    close()
+    addPath(
+        buildCollectorTabPocketPath(
+            width = size.width,
+            height = size.height,
+            inset = 0f,
+            tabFraction = tabFraction,
+            dropPx = dropPx,
+            topLeftRadiusPx = topLeftRadiusPx,
+            topRightRadiusPx = topRightRadiusPx,
+            bottomRadiusPx = bottomRadiusPx,
+        ),
+    )
 }
 
 @Composable
@@ -489,7 +539,19 @@ internal fun ComicSubfolderCollectorTile(
     val hasRealPeekCover = peekCovers.any {
         it.coverPosterPath != null || (!it.isExternal && it.path.isNotEmpty())
     }
-    val frontShape = remember { collectorTabFrontShape(tabFraction = 0.42f, dropPx = 14f, topLeftRadiusPx = 14f) }
+    val dropPx = with(density) { 9.dp.toPx() }
+    val topLeftRadiusPx = with(density) { 10.dp.toPx() }
+    val topRightRadiusPx = with(density) { 4.dp.toPx() }
+    val bottomRadiusPx = with(density) { 10.dp.toPx() }
+    val frontShape = remember(dropPx, topLeftRadiusPx, topRightRadiusPx, bottomRadiusPx) {
+        collectorTabFrontShape(
+            tabFraction = 0.42f,
+            dropPx = dropPx,
+            topLeftRadiusPx = topLeftRadiusPx,
+            topRightRadiusPx = topRightRadiusPx,
+            bottomRadiusPx = bottomRadiusPx,
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -697,90 +759,102 @@ internal fun ComicSubfolderCollectorTile(
                 )
             }
 
-            // Clean matte curved front pocket clipped to bottom rounded corners
+            // Clean matte curved front pocket with unclipped rounded bottom corners and inset stroke
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .clip(outerShape),
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.42f)
+                    .softCardShadow(
+                        cornerRadius = 10.dp,
+                        isDark = colors.isDark,
+                        hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
+                    )
+                    .clip(frontShape)
+                    .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor))),
             ) {
-                Box(
+                // Continuous inset border + subtle top S-curve specular highlight
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = (if (isHovered) 1.5.dp else 1.dp).toPx()
+                    val half = strokePx / 2f
+                    val specularPath = buildCollectorTabTopCurve(
+                        width = size.width,
+                        tabFraction = 0.42f,
+                        dropPx = dropPx,
+                        leftRadius = topLeftRadiusPx,
+                        inset = strokePx + 0.5f,
+                        topRightRadius = topRightRadiusPx,
+                    )
+                    drawPath(
+                        path = specularPath,
+                        color = specularColor,
+                        style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                    val borderPath = buildCollectorTabPocketPath(
+                        width = size.width,
+                        height = size.height,
+                        inset = half,
+                        tabFraction = 0.42f,
+                        dropPx = dropPx,
+                        topLeftRadiusPx = (topLeftRadiusPx - half).coerceAtLeast(1f),
+                        topRightRadiusPx = (topRightRadiusPx - half).coerceAtLeast(1f),
+                        bottomRadiusPx = (bottomRadiusPx - half).coerceAtLeast(1f),
+                    )
+                    drawPath(
+                        path = borderPath,
+                        color = borderColor,
+                        style = Stroke(width = strokePx, join = StrokeJoin.Round),
+                    )
+                }
+
+                // Clean typography inside the matte pocket
+                Column(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.42f)
-                        .softCardShadow(
-                            cornerRadius = 10.dp,
-                            isDark = colors.isDark,
-                            hoverFraction = if (isOffline) hoverFraction * 0.45f else hoverFraction,
-                        )
-                        .clip(frontShape)
-                        .background(Brush.verticalGradient(listOf(frontTopColor, frontBottomColor)))
-                        .border(if (isHovered) 1.5.dp else 1.dp, borderColor, frontShape),
+                        .fillMaxSize()
+                        .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    // Top specular highlight hugging the sculpted S-curve
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val path = buildCollectorTabTopCurve(
-                            width = size.width,
-                            tabFraction = 0.42f,
-                            dropPx = 14f,
-                            leftRadius = 14f,
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(Res.string.comic_library_folder_eyebrow),
+                            color = colors.accent.copy(alpha = if (isOffline) 0.50f else 1f),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
                         )
-                        drawPath(
-                            path = path,
-                            color = specularColor,
-                            style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round),
+                        Text(
+                            text = node.name,
+                            color = colors.text,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(
+                                fontSize = if (compact) 13.sp else 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = if (compact) 16.sp else 17.sp,
+                            ),
                         )
                     }
 
-                    // Clean typography inside the matte pocket
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 10.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(Res.string.comic_library_folder_eyebrow),
-                                color = colors.accent.copy(alpha = if (isOffline) 0.50f else 1f),
-                                maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
+                        Text(
+                            text = stringResource(Res.string.comic_library_subfolders_count, node.directSubfolderCount, node.items.size),
+                            color = colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (node.isOfflineUnavailable) {
+                            Icon(
+                                imageVector = ActionbarIconPack.AlertTriangle,
+                                contentDescription = null,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(12.dp),
                             )
-                            Text(
-                                text = node.name,
-                                color = colors.text,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                style = NoteeStyle().copy(
-                                    fontSize = if (compact) 13.sp else 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    lineHeight = if (compact) 16.sp else 17.sp,
-                                ),
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.comic_library_subfolders_count, node.directSubfolderCount, node.items.size),
-                                color = colors.textMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (node.isOfflineUnavailable) {
-                                Icon(
-                                    imageVector = ActionbarIconPack.AlertTriangle,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF59E0B),
-                                    modifier = Modifier.size(12.dp),
-                                )
-                            }
                         }
                     }
                 }

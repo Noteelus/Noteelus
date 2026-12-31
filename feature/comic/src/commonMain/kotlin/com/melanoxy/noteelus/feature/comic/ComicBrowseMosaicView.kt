@@ -1,8 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +58,9 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +78,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Maximize
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
@@ -195,7 +197,7 @@ internal fun ComicBrowseMosaicView(
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
-    val isDesktop = !isCompact && platformIsDesktop()
+    val isTouch = !platformIsDesktop()
 
     var activeSession by remember(item.uniqueKey) { mutableStateOf<ComicBookSession?>(null) }
     var sessionError by remember(item.uniqueKey) { mutableStateOf(false) }
@@ -208,24 +210,24 @@ internal fun ComicBrowseMosaicView(
     var peekedPages by remember(item.uniqueKey) { mutableStateOf<Set<Int>>(emptySet()) }
     var lightboxSamplePos by remember(item.uniqueKey) { mutableStateOf<Int?>(null) }
 
-    // Hover-intent state for desktop calm accordion
-    var activeHover by remember(item.uniqueKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    // Unified active tile state for both hover (desktop / iPad trackpad) and touch tap
+    var activeTile by remember(item.uniqueKey) { mutableStateOf<Pair<Int, Int>?>(null) }
     var pendingHover by remember(item.uniqueKey) { mutableStateOf<Pair<Int, Int>?>(null) }
 
     LaunchedEffect(pendingHover) {
         val target = pendingHover
         if (target == null) {
-            activeHover = null
+            if (!isTouch) activeTile = null
             return@LaunchedEffect
         }
-        val current = activeHover
+        val current = activeTile
         val delayMs = when {
-            current == null -> 110L
-            current.first == target.first -> 55L
-            else -> 110L
+            current == null -> 90L
+            current.first == target.first -> 25L
+            else -> 70L
         }
         delay(delayMs)
-        activeHover = target
+        activeTile = target
     }
 
     LaunchedEffect(item.uniqueKey) {
@@ -252,7 +254,7 @@ internal fun ComicBrowseMosaicView(
         for (pageIdx in indices) {
             launch(IoDispatcher) {
                 sem.withPermit {
-                    val img = runCatching { opened.renderPage(pageIdx, maxWidthPx = 420) }.getOrNull()
+                    val img = runCatching { opened.renderPage(pageIdx, maxWidthPx = 680) }.getOrNull()
                     if (img != null) {
                         val aspect = if (img.height > 0) img.width.toFloat() / img.height.toFloat() else 0.72f
                         decodedPages[pageIdx] = BrowseMosaicPage(
@@ -382,151 +384,84 @@ internal fun ComicBrowseMosaicView(
                     )
                 }
             }
-            isDesktop -> {
+            else -> {
                 val density = LocalDensity.current
                 val gapDp = 6.dp
-                val rows = remember(sampleIndices) { sampleIndices.chunked(6) }
-                val restRowH = 152.dp
+                val columnsPerRow = if (isCompact) 3 else 6
+                val rows = remember(sampleIndices, columnsPerRow) { sampleIndices.chunked(columnsPerRow) }
+                val weightsTable = if (isCompact) COMPACT_MOSAIC_ROW_WEIGHTS else BROWSE_MOSAIC_ROW_WEIGHTS
+                val restRowH = if (isCompact) 136.dp else 152.dp
 
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(Unit) {
+                        .pointerInput(isTouch) {
                             awaitPointerEventScope {
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     if (event.type == PointerEventType.Exit) {
                                         pendingHover = null
+                                        if (!isTouch) activeTile = null
                                     }
                                 }
                             }
                         },
                 ) {
                     val containerWidth = maxWidth
-                    val expandedRowH = (containerWidth * 0.44f).coerceIn(320.dp, 440.dp)
+                    val expandedRowH = if (isCompact) {
+                        (containerWidth * 0.92f).coerceIn(280.dp, 380.dp)
+                    } else {
+                        (containerWidth * 0.44f).coerceIn(320.dp, 440.dp)
+                    }
                     val totalRowWidthPx = with(density) { containerWidth.toPx() }
+                    val restRowHPx = with(density) { restRowH.toPx() }
+                    val expandedRowHPx = with(density) { expandedRowH.toPx() }
                     val gapPx = with(density) { gapDp.toPx() }
-                    val minSiblingPx = with(density) { 28.dp.toPx() }
+                    val minSiblingPx = with(density) { (if (isCompact) 24.dp else 28.dp).toPx() }
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(gapDp),
                     ) {
                         rows.forEachIndexed { rowIdx, rowPages ->
-                            val isRowHovered = activeHover?.first == rowIdx
-                            val hoveredCol = if (isRowHovered) activeHover?.second else null
-                            val animatedRowH by animateDpAsState(
-                                targetValue = if (isRowHovered) expandedRowH else restRowH,
-                                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                            )
-                            val targetRowHPx = with(density) {
-                                (if (isRowHovered) expandedRowH else restRowH).toPx()
-                            }
-                            val baseWeights = BROWSE_MOSAIC_ROW_WEIGHTS[rowIdx % BROWSE_MOSAIC_ROW_WEIGHTS.size]
-                            val rowWeights = remember(rowPages.size, rowIdx) {
+                            val isRowActive = activeTile?.first == rowIdx
+                            val activeCol = if (isRowActive) activeTile?.second else null
+                            val baseWeights = weightsTable[rowIdx % weightsTable.size]
+                            val rowWeights = remember(rowPages.size, rowIdx, columnsPerRow) {
                                 FloatArray(rowPages.size) { c -> baseWeights[c % baseWeights.size] }
                             }
-                            val hoveredAspect = hoveredCol
+                            val activeAspect = activeCol
                                 ?.let { rowPages.getOrNull(it) }
                                 ?.let { decodedPages[it]?.naturalAspect }
                                 ?: 0.72f
-                            val targetWidthsPx = computeAccordionRowWidths(
+
+                            BrowseAccordionRow(
+                                rowIdx = rowIdx,
+                                rowPages = rowPages,
                                 restWeights = rowWeights,
-                                hoveredCol = hoveredCol,
-                                hoveredNaturalAspect = hoveredAspect,
-                                rowTargetHeightPx = targetRowHPx,
+                                activeCol = activeCol,
+                                activeNaturalAspect = activeAspect,
+                                restRowHPx = restRowHPx,
+                                expandedRowHPx = expandedRowHPx,
                                 totalRowWidthPx = totalRowWidthPx,
                                 gapPx = gapPx,
                                 minSiblingWidthPx = minSiblingPx,
-                            )
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(animatedRowH),
-                                horizontalArrangement = Arrangement.spacedBy(gapDp),
-                            ) {
-                                rowPages.forEachIndexed { colIdx, pageIdx ->
-                                    val tileTargetW = with(density) { targetWidthsPx[colIdx].toDp() }
-                                    val animatedW by animateDpAsState(
-                                        targetValue = tileTargetW,
-                                        animationSpec = tween(260, easing = FastOutSlowInEasing),
-                                    )
-                                    val isTileHovered = hoveredCol == colIdx
+                                decodedPages = decodedPages,
+                                spoilerSafe = spoilerSafe,
+                                spoilerCutoffPage = spoilerCutoffPage,
+                                peekedPages = peekedPages,
+                                onHoverTile = { colIdx -> pendingHover = rowIdx to colIdx },
+                                onClickTile = { colIdx, pageIdx ->
                                     val isMasked = spoilerSafe && pageIdx >= spoilerCutoffPage && pageIdx !in peekedPages
-                                    val decoded = decodedPages[pageIdx]
-                                    val globalSamplePos = sampleIndices.indexOf(pageIdx).coerceAtLeast(0)
-
-                                    BrowseMosaicTile(
-                                        pageIndex = pageIdx,
-                                        decoded = decoded,
-                                        isHovered = isTileHovered,
-                                        isMasked = isMasked,
-                                        onClick = {
-                                            if (isMasked) {
-                                                peekedPages = peekedPages + pageIdx
-                                            } else {
-                                                lightboxSamplePos = globalSamplePos
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .width(animatedW)
-                                            .fillMaxHeight()
-                                            .pointerInput(rowIdx, colIdx) {
-                                                awaitPointerEventScope {
-                                                    while (true) {
-                                                        val ev = awaitPointerEvent()
-                                                        if (ev.type == PointerEventType.Enter) {
-                                                            pendingHover = rowIdx to colIdx
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            else -> {
-                // Compact / touch asymmetric 3-column rows
-                val rows = remember(sampleIndices) { sampleIndices.chunked(3) }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    rows.forEachIndexed { rowIdx, rowPages ->
-                        val baseWeights = COMPACT_MOSAIC_ROW_WEIGHTS[rowIdx % COMPACT_MOSAIC_ROW_WEIGHTS.size]
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(150.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            rowPages.forEachIndexed { colIdx, pageIdx ->
-                                val w = baseWeights[colIdx % baseWeights.size]
-                                val isMasked = spoilerSafe && pageIdx >= spoilerCutoffPage && pageIdx !in peekedPages
-                                val decoded = decodedPages[pageIdx]
-                                val globalSamplePos = sampleIndices.indexOf(pageIdx).coerceAtLeast(0)
-
-                                BrowseMosaicTile(
-                                    pageIndex = pageIdx,
-                                    decoded = decoded,
-                                    isHovered = false,
-                                    isMasked = isMasked,
-                                    onClick = {
-                                        if (isMasked) {
-                                            peekedPages = peekedPages + pageIdx
-                                        } else {
-                                            lightboxSamplePos = globalSamplePos
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(w)
-                                        .fillMaxHeight(),
-                                )
-                            }
+                                    if (isMasked) {
+                                        peekedPages = peekedPages + pageIdx
+                                    } else if (isTouch && activeTile != (rowIdx to colIdx)) {
+                                        activeTile = rowIdx to colIdx
+                                    } else {
+                                        lightboxSamplePos = sampleIndices.indexOf(pageIdx).coerceAtLeast(0)
+                                    }
+                                },
+                            )
                         }
                     }
                 }
@@ -553,21 +488,142 @@ internal fun ComicBrowseMosaicView(
 }
 
 @Composable
+private fun BrowseAccordionRow(
+    rowIdx: Int,
+    rowPages: List<Int>,
+    restWeights: FloatArray,
+    activeCol: Int?,
+    activeNaturalAspect: Float,
+    restRowHPx: Float,
+    expandedRowHPx: Float,
+    totalRowWidthPx: Float,
+    gapPx: Float,
+    minSiblingWidthPx: Float,
+    decodedPages: Map<Int, BrowseMosaicPage>,
+    spoilerSafe: Boolean,
+    spoilerCutoffPage: Int,
+    peekedPages: Set<Int>,
+    onHoverTile: (Int) -> Unit,
+    onClickTile: (colIdx: Int, pageIdx: Int) -> Unit,
+) {
+    val n = rowPages.size
+    if (n == 0) return
+    val initialSum = remember(restWeights) { restWeights.sum().coerceAtLeast(0.001f) }
+    val heightAnim = remember(rowIdx, restRowHPx) { Animatable(restRowHPx) }
+    val widthAnims = remember(n, rowIdx) {
+        List(n) { i -> Animatable(restWeights[i] / initialSum) }
+    }
+    val rowSpring = remember {
+        spring<Float>(dampingRatio = 0.88f, stiffness = 240f)
+    }
+
+    LaunchedEffect(activeCol, activeNaturalAspect, restRowHPx, expandedRowHPx, totalRowWidthPx) {
+        val targetH = if (activeCol != null) expandedRowHPx else restRowHPx
+        val targetWidths = computeAccordionRowWidths(
+            restWeights = restWeights,
+            hoveredCol = activeCol,
+            hoveredNaturalAspect = activeNaturalAspect,
+            rowTargetHeightPx = targetH,
+            totalRowWidthPx = totalRowWidthPx,
+            gapPx = gapPx,
+            minSiblingWidthPx = minSiblingWidthPx,
+        )
+        val sumW = targetWidths.sum().coerceAtLeast(1f)
+        launch { heightAnim.animateTo(targetH, rowSpring) }
+        for (i in 0 until n) {
+            val targetFrac = targetWidths[i] / sumW
+            launch { widthAnims[i].animateTo(targetFrac, rowSpring) }
+        }
+    }
+
+    Layout(
+        content = {
+            rowPages.forEachIndexed { colIdx, pageIdx ->
+                val isExpanded = activeCol == colIdx
+                val isMasked = spoilerSafe && pageIdx >= spoilerCutoffPage && pageIdx !in peekedPages
+                BrowseMosaicTile(
+                    pageIndex = pageIdx,
+                    decoded = decodedPages[pageIdx],
+                    isExpanded = isExpanded,
+                    isMasked = isMasked,
+                    onClick = { onClickTile(colIdx, pageIdx) },
+                    modifier = Modifier.pointerInput(rowIdx, colIdx) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                if (ev.type == PointerEventType.Enter) {
+                                    onHoverTile(colIdx)
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val rowH = heightAnim.value.roundToInt().coerceAtLeast(1)
+        val maxW = constraints.maxWidth
+        val gapInt = gapPx.roundToInt().coerceAtLeast(0)
+        val usableW = (maxW - (n - 1) * gapInt).coerceAtLeast(n)
+        var fracSum = 0f
+        for (i in 0 until n) fracSum += widthAnims[i].value.coerceAtLeast(0.001f)
+        val safeSum = fracSum.coerceAtLeast(0.001f)
+
+        var usedW = 0
+        val placeables = measurables.mapIndexed { idx, measurable ->
+            val tileW = if (idx == n - 1) {
+                (usableW - usedW).coerceAtLeast(1)
+            } else {
+                val w = (usableW * (widthAnims[idx].value.coerceAtLeast(0.001f) / safeSum)).roundToInt().coerceAtLeast(1)
+                usedW += w
+                w
+            }
+            measurable.measure(Constraints.fixed(tileW, rowH))
+        }
+
+        layout(maxW, rowH) {
+            var x = 0
+            for (p in placeables) {
+                p.placeRelative(x, 0)
+                x += p.width + gapInt
+            }
+        }
+    }
+}
+
+@Composable
 private fun BrowseMosaicTile(
     pageIndex: Int,
     decoded: BrowseMosaicPage?,
-    isHovered: Boolean,
+    isExpanded: Boolean,
     isMasked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
     val shape = RoundedCornerShape(6.dp)
-    val borderColor = if (isHovered) colors.accent else colors.cardBorder.copy(alpha = 0.55f)
-    val borderW = if (isHovered) 2.dp else 0.75.dp
+    val borderColor = if (isExpanded) {
+        colors.text.copy(alpha = if (colors.isDark) 0.26f else 0.18f)
+    } else {
+        colors.cardBorder.copy(alpha = 0.45f)
+    }
+    val borderW = if (isExpanded) 1.dp else 0.75.dp
 
     Box(
         modifier = modifier
+            .then(
+                if (isExpanded) {
+                    Modifier.softCardShadow(
+                        cornerRadius = 6.dp,
+                        isDark = colors.isDark,
+                        hoverFraction = 1f,
+                        alphaScale = 0.85f,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .clip(shape)
             .background(if (colors.isDark) Color(0xFF161618) else colors.insetBg)
             .border(borderW, borderColor, shape)
@@ -578,7 +634,7 @@ private fun BrowseMosaicTile(
             Image(
                 bitmap = decoded.bitmap,
                 contentDescription = null,
-                contentScale = if (isHovered && !isMasked) ContentScale.Fit else ContentScale.Crop,
+                contentScale = ContentScale.Crop,
                 alignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
@@ -619,14 +675,16 @@ private fun BrowseMosaicTile(
             }
         }
 
-        // Subtle page badge
-        Box(
+        // Subtle monochrome page badge (+ quiet Maximize icon when expanded)
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(5.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(Color.Black.copy(alpha = if (isHovered) 0.80f else 0.56f))
+                .background(Color.Black.copy(alpha = if (isExpanded) 0.78f else 0.56f))
                 .padding(horizontal = 5.dp, vertical = 1.5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
                 text = "p. ${pageIndex + 1}",
@@ -639,6 +697,14 @@ private fun BrowseMosaicTile(
                     fontFeatureSettings = "tnum",
                 ),
             )
+            if (isExpanded && !isMasked) {
+                Icon(
+                    imageVector = ActionbarIconPack.Maximize,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.90f),
+                    modifier = Modifier.size(10.dp),
+                )
+            }
         }
     }
 }

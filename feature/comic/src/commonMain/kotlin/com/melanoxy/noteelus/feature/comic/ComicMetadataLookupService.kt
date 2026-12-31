@@ -867,8 +867,12 @@ internal fun parseBnfSruXml(xml: String): List<ComicMetadataCandidate> {
             penciller = cleanBnfCatalogString(penciller)
         }
 
-        val combinedText = listOfNotNull(genre, title, series, publisher).joinToString(" ").lowercase()
-        val isManga = "manga" in combinedText
+        val isManga = inferIsJapaneseManga(
+            title = title,
+            publisher = publisher,
+            genre = genre,
+            summary = summary,
+        )
 
         results += ComicMetadataCandidate(
             provider = ComicLookupProvider.BNF,
@@ -1063,7 +1067,12 @@ internal fun parseWikipediaLocalizedJson(
                 series = title,
                 year = year,
                 summary = extract,
-                isManga = "manga" in extractLower || "манга" in extractLower || "漫画" in extractLower || "漫畫" in extractLower,
+                isManga = inferIsJapaneseManga(
+                    title = title,
+                    publisher = null,
+                    genre = null,
+                    summary = extract,
+                ),
                 languageIso = languageIso,
             )
         }
@@ -1114,7 +1123,6 @@ internal fun parseAppleBooksJson(
             .joinToString(", ")
             .takeIf { it.isNotEmpty() }
         val summary = cleanText(obj["description"]?.jsonPrimitive?.contentOrNull, maxChars = MAX_SUMMARY_CHARS)
-        val combined = listOfNotNull(genre, title, summary).joinToString(" ").lowercase()
         ComicMetadataCandidate(
             provider = ComicLookupProvider.APPLE_BOOKS,
             title = title,
@@ -1123,7 +1131,12 @@ internal fun parseAppleBooksJson(
             year = year,
             genre = genre,
             summary = summary,
-            isManga = "manga" in combined || "манга" in combined || "漫画" in combined || "漫畫" in combined,
+            isManga = inferIsJapaneseManga(
+                title = title,
+                publisher = null,
+                genre = genre,
+                summary = summary,
+            ),
             languageIso = languageIso,
         )
     }
@@ -1168,7 +1181,12 @@ internal fun parseGoogleBooksJson(rawJson: String): List<ComicMetadataCandidate>
             year = year,
             genre = genre,
             summary = summary,
-            isManga = "manga" in combined,
+            isManga = inferIsJapaneseManga(
+                title = title,
+                publisher = publisher,
+                genre = genre,
+                summary = summary,
+            ),
             languageIso = lang,
         )
     }
@@ -1259,8 +1277,82 @@ internal fun parseOpenLibraryJson(rawJson: String): List<ComicMetadataCandidate>
             publisher = publisher,
             year = year,
             genre = genre,
-            isManga = rawSubjects.any { it.contains("manga", ignoreCase = true) },
+            isManga = inferIsJapaneseManga(
+                title = title,
+                publisher = publisher,
+                genre = rawSubjects.joinToString(", "),
+                summary = null,
+            ),
             languageIso = null,
         )
     }
+}
+
+private val MANGA_STRONG_PUBLISHERS = listOf(
+    "pika", "ki-oon", "kana", "kurokawa", "tonkam", "kazé", "kaze", "taifu",
+    "soleil manga", "panini manga", "glénat manga", "glenat manga", "hakusensha",
+    "jump comics", "big comics", "shueisha", "kodansha", "shogakukan", "wani books",
+    "viz media", "akata", "meian", "nobi nobi", "doki-doki", "ototo", "komikku",
+    "mana books", "hot manga", "irodori",
+)
+
+private val WESTERN_COMIC_SIGNALS = listOf(
+    "bande dessinée", "bande dessinee", "franco-belge", "comic book", "comics américain",
+    "comics americain", "super-héros", "super-heros", "marvel", "dc comics", "urban comics",
+    "dupuis", "dargaud", "le lombard", "lombard", "casterman", "futuropolis", "ankama",
+    "bamboo", "paquet", "humanoïdes", "humanoides", "arédit", "aredit", "hi comics",
+    "dynamite", "image comics", "vertigo", "dark horse", "vents d'ouest", "comix buro",
+    "zenda", "graph zeppelin", "wetta", "huginn", "réflexions", "reflexions", "tabou bd", "12bis",
+)
+
+private val MANGA_GENRE_TOKENS = listOf(
+    "shōnen", "shonen", "seinen", "shōjo", "shojo", "josei", "kodomo", "hentai", "ecchi",
+    "manga -", "manga :",
+)
+
+private val MANGA_DEFINING_PHRASES = listOf(
+    "est un manga", "est un shōnen", "est un shonen", "est un seinen", "est un shōjo",
+    "est un shojo", "série de manga", "serie de manga", "série de seinen", "série de shōnen",
+    "is a japanese manga", "manga series", "un manga écrit", "un manga ecrit", "манга", "漫画", "漫畫",
+)
+
+private val EXACT_MANGA_WORD_REGEX = Regex("""\bmanga\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * Classifies whether a metadata record genuinely describes a right-to-left Japanese manga,
+ * preventing false positives from Western BD/comics whose publisher, synopsis, or style note
+ * merely mentions the word "manga" (e.g. "de style manga" or generic "BD et mangas").
+ */
+internal fun inferIsJapaneseManga(
+    title: String?,
+    publisher: String?,
+    genre: String?,
+    summary: String?,
+): Boolean {
+    val pubLow = publisher.orEmpty().lowercase()
+    val genLow = genre.orEmpty().lowercase()
+    val sumLow = summary.orEmpty().lowercase()
+
+    if (pubLow.isNotEmpty() && MANGA_STRONG_PUBLISHERS.any { it in pubLow }) {
+        return true
+    }
+
+    val summaryDefinesManga = MANGA_DEFINING_PHRASES.any { it in sumLow }
+    val combinedWestern = "$pubLow $genLow $sumLow"
+    if (WESTERN_COMIC_SIGNALS.any { it in combinedWestern } && !summaryDefinesManga) {
+        return false
+    }
+
+    if (summaryDefinesManga) return true
+    if (MANGA_GENRE_TOKENS.any { it in genLow }) return true
+    if (genLow.split(',', ';', '/', '|').any { it.trim().equals("manga", ignoreCase = true) }) {
+        return true
+    }
+    if (EXACT_MANGA_WORD_REGEX.containsMatchIn(genLow) &&
+        !genLow.contains("bd et mangas") &&
+        !genLow.contains("style manga")
+    ) {
+        return true
+    }
+    return false
 }

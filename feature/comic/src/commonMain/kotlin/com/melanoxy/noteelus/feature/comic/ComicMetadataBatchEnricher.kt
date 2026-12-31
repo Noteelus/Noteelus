@@ -222,6 +222,12 @@ internal fun selectSeriesNeedingMetadata(
     return targets.map { it.target }
 }
 
+private val WESTERN_MANGA_BLOCK_TOKENS = listOf(
+    "marvel", "dc comics", "urban comics", "panini", "dupuis", "dargaud", "soleil",
+    "delcourt", "lombard", "spirou", "batman", "spider-man", "avengers", "x-men",
+    "justice league", "deadpool", "star wars", "conan",
+)
+
 /**
  * Picks the highest-scoring online candidate that genuinely matches [seriesName],
  * rejecting unrelated entries so batch enrichment never attaches bogus metadata.
@@ -256,7 +262,10 @@ internal fun pickBestAutoMetadataCandidate(
 
         val isMangaProvider = candidate.provider == ComicLookupProvider.MANGADEX ||
             candidate.provider == ComicLookupProvider.JIKAN
-        if (!preferManga && isMangaProvider && matchScore < 100) continue
+        if (!preferManga && isMangaProvider) {
+            if (matchScore < 100) continue
+            if (WESTERN_MANGA_BLOCK_TOKENS.any { it in normSeries }) continue
+        }
 
         var score = matchScore
         if (!candidate.summary.isNullOrBlank()) score += 20
