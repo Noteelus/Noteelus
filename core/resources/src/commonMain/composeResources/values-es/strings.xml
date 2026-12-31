@@ -3064,4 +3064,26 @@
     <string name="comic_duplicates_cancel">Cancelar</string>
     <string name="comic_duplicates_deleted_ok">%1$d archivos duplicados eliminados.</string>
     <string name="comic_duplicates_readonly_hint">La eliminación de archivos solo está disponible en escritorio. Revisa las rutas para limpiarlos manualmente.</string>
+    <string name="comic_drive_section_title">Respaldo en Google Drive</string>
+    <string name="comic_drive_section_hint">Mantiene las lecturas en curso en Google Drive para leer sin el disco. Los tomos terminados se eliminan automáticamente.</string>
+    <string name="comic_drive_auto_back_toggle">Respaldar lecturas en curso en Drive</string>
+    <string name="comic_drive_status_summary">%1$d disponibles (%2$s) · %3$d solicitados</string>
+    <string name="comic_drive_status_empty">No hay tomos en Google Drive</string>
+    <string name="comic_drive_sync_now">Sincronizar</string>
+    <string name="comic_drive_clear_all">Quitar todo de Drive</string>
+    <string name="comic_drive_badge_available">Drive</string>
+    <string name="comic_drive_badge_requested">Solicitado</string>
+    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_request_action">Solicitar en Drive</string>
+    <string name="comic_drive_stage_action">Subir a Drive</string>
+    <string name="comic_drive_cancel_request">Cancelar solicitud</string>
+    <string name="comic_drive_waiting_disk">Esperando el disco</string>
+    <string name="comic_drive_uploading_label">Subiendo a Google Drive…</string>
+    <string name="comic_drive_available_label">Disponible en Google Drive</string>
+    <string name="comic_drive_dialog_subtitle_none">Este tomo está en un disco desconectado. Solicita un respaldo en Google Drive para que otro dispositivo con el disco lo suba.</string>
+    <string name="comic_drive_dialog_subtitle_requested">Solicitud guardada. En cuanto se sincronice un dispositivo con el disco, este tomo se subirá a Google Drive.</string>
+    <string name="comic_drive_dialog_subtitle_uploading">Este tomo se está subiendo a Google Drive.</string>
+    <string name="comic_drive_dialog_not_signed_in">Inicia sesión en Google Drive en Ajustes o vincula la carpeta en este dispositivo para leer este tomo.</string>
+    <string name="comic_drive_manage_sources">Gestionar fuentes</string>
+    <string name="comic_drive_field_label">Google Drive</string>
 </resources>

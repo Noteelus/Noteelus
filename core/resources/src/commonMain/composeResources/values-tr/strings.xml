@@ -3064,4 +3064,26 @@
     <string name="comic_duplicates_cancel">İptal</string>
     <string name="comic_duplicates_deleted_ok">%1$d kopya dosya kaldırıldı.</string>
     <string name="comic_duplicates_readonly_hint">Dosya silme yalnızca masaüstünde kullanılabilir. Elle temizlemek için aşağıdaki yolları kontrol edin.</string>
+    <string name="comic_drive_section_title">Google Drive desteği</string>
+    <string name="comic_drive_section_hint">Disk olmadan okuyabilmeniz için devam eden okumaları Google Drive'da tutar. Biten ciltler otomatik silinir.</string>
+    <string name="comic_drive_auto_back_toggle">Devam eden okumaları Drive'da yedekle</string>
+    <string name="comic_drive_status_summary">%1$d hazır (%2$s) · %3$d istendi</string>
+    <string name="comic_drive_status_empty">Google Drive'da cilt yok</string>
+    <string name="comic_drive_sync_now">Şimdi eşitle</string>
+    <string name="comic_drive_clear_all">Tümünü Drive'dan kaldır</string>
+    <string name="comic_drive_badge_available">Drive</string>
+    <string name="comic_drive_badge_requested">İstendi</string>
+    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_request_action">Drive'dan iste</string>
+    <string name="comic_drive_stage_action">Drive'a yükle</string>
+    <string name="comic_drive_cancel_request">İsteği iptal et</string>
+    <string name="comic_drive_waiting_disk">Disk bekleniyor</string>
+    <string name="comic_drive_uploading_label">Google Drive'a yükleniyor…</string>
+    <string name="comic_drive_available_label">Google Drive'da kullanılabilir</string>
+    <string name="comic_drive_dialog_subtitle_none">Bu cilt çevrimdışı bir diskte. Diske sahip bir cihazın yüklemesi için Google Drive desteği isteyin.</string>
+    <string name="comic_drive_dialog_subtitle_requested">İstek kaydedildi. Diske sahip bir cihaz eşitlendiğinde bu cilt Google Drive'a yüklenecek.</string>
+    <string name="comic_drive_dialog_subtitle_uploading">Bu cilt şu anda Google Drive'a yükleniyor.</string>
+    <string name="comic_drive_dialog_not_signed_in">Bu cildi okumak için Ayarlar'dan Google Drive'a giriş yapın veya klasörü bu cihazda bağlayın.</string>
+    <string name="comic_drive_manage_sources">Kaynakları yönet</string>
+    <string name="comic_drive_field_label">Google Drive</string>
 </resources>

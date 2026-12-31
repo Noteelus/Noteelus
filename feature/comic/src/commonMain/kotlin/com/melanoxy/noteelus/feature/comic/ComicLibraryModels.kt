@@ -36,6 +36,13 @@ enum class ComicReadStatus {
     READ,
 }
 
+enum class ComicDriveBackingState {
+    NONE,
+    REQUESTED,
+    UPLOADING,
+    AVAILABLE,
+}
+
 @Immutable
 data class ComicLibraryItem(
     val storedName: String,
@@ -59,6 +66,8 @@ data class ComicLibraryItem(
     val externalSourceId: String? = null,
     val externalRelativePath: String? = null,
     val isOfflineUnavailable: Boolean = false,
+    val driveBackingState: ComicDriveBackingState = ComicDriveBackingState.NONE,
+    val driveUploadProgress: Float? = null,
 ) {
     /**
      * Stable UI identity unique per physical file instance so duplicate files sharing the same

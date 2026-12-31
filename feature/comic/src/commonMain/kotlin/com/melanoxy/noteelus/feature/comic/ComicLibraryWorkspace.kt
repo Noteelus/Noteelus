@@ -35,6 +35,9 @@ import com.melanoxy.noteelus.core.platform.UnsupportedComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.gallery_standalone_label
+import com.melanoxy.noteelus.core.drive.DriveAccount
+import com.melanoxy.noteelus.core.drive.DriveAuth
+import com.melanoxy.noteelus.data.drive.ComicCloudTransferState
 import com.melanoxy.noteelus.data.drive.ComicDriveSyncService
 import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.openDriveAwareComicSession
@@ -99,6 +102,9 @@ internal class ComicLibrarySessionCache {
     var snapshotPosterCount: Int = -1
     var snapshotStandaloneLabel: String? = null
     var snapshotLanKeys: Set<String> = emptySet()
+    var snapshotDriveBackedKeys: Set<String> = emptySet()
+    var snapshotDriveRequestedKeys: Set<String> = emptySet()
+    var snapshotDriveTransferStates: Map<String, ComicCloudTransferState> = emptyMap()
     var snapshot: LibraryWorkspaceSnapshot? = null
 
     var derivedItems: List<ComicLibraryItem>? = null
@@ -162,6 +168,9 @@ internal fun buildLibraryWorkspaceSnapshot(
     comicPosterPaths: Map<String, String?>,
     standaloneOriginLabel: String,
     lanAvailableKeys: Set<String> = emptySet(),
+    driveBackedKeys: Set<String> = emptySet(),
+    driveRequestedKeys: Set<String> = emptySet(),
+    driveTransferStates: Map<String, ComicCloudTransferState> = emptyMap(),
 ): LibraryWorkspaceSnapshot {
     val internalItems = libraryFiles.mapNotNull { file ->
         val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
@@ -208,6 +217,15 @@ internal fun buildLibraryWorkspaceSnapshot(
         } else {
             baseProgress
         }
+        val isDriveBacked = entry.key in driveBackedKeys
+        val transfer = driveTransferStates[entry.key]
+        val backingState = when {
+            transfer is ComicCloudTransferState.Uploading -> ComicDriveBackingState.UPLOADING
+            isDriveBacked -> ComicDriveBackingState.AVAILABLE
+            entry.key in driveRequestedKeys -> ComicDriveBackingState.REQUESTED
+            else -> ComicDriveBackingState.NONE
+        }
+        val uploadProgress = (transfer as? ComicCloudTransferState.Uploading)?.progress
         externalItems += ComicLibraryItem(
             storedName = entry.key,
             path = entry.uriOrPath,
@@ -229,7 +247,9 @@ internal fun buildLibraryWorkspaceSnapshot(
             isExternal = true,
             externalSourceId = entry.sourceId,
             externalRelativePath = entry.relativePath,
-            isOfflineUnavailable = source?.isAccessible == false && entry.key !in lanAvailableKeys,
+            isOfflineUnavailable = source?.isAccessible == false && entry.key !in lanAvailableKeys && !isDriveBacked,
+            driveBackingState = backingState,
+            driveUploadProgress = uploadProgress,
         )
     }
 
@@ -298,11 +318,22 @@ fun ComicLibraryWorkspace(
             }
     }
     val comicLanManager = remember(koin) { koin.getOrNull<ComicLanLibraryManager>() }
+    val cloudBackingStore = remember(koin) { koin.getOrNull<ComicCloudBackingStore>() }
+    val driveAuth = remember(koin) { koin.getOrNull<DriveAuth>() }
     val continueIgnoreStore = remember(koin) { koin.getOrNull<ComicContinueIgnoreStore>() }
     val readingOrderStore = remember(koin) { koin.getOrNull<ComicReadingOrderStore>() }
     val noteRepository = remember(koin) { koin.getOrNull<NoteRepository>() }
     val readingOrders by (readingOrderStore?.readingOrders ?: remember { MutableStateFlow(emptyList<ComicReadingOrderDto>()) }).collectAsState()
     val lanAvailableKeys by (externalStore?.lanAvailableKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
+    val driveAvailableFiles by (cloudBackingStore?.availableCloudFiles ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
+    val driveRequestedKeys by (cloudBackingStore?.requestedKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
+    val driveTransferStates by (cloudBackingStore?.transferStates ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
+    val autoBackOngoingReading by (cloudBackingStore?.autoBackOngoingReading ?: remember { MutableStateFlow(true) }).collectAsState()
+    val primaryDriveAccount by (driveAuth?.account ?: remember { MutableStateFlow(DriveAccount.SignedOut) }).collectAsState()
+    val secondaryDriveAccounts by (driveAuth?.secondaryAccounts ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val isDriveSignedIn = primaryDriveAccount is DriveAccount.SignedIn ||
+        secondaryDriveAccounts.any { it.account is DriveAccount.SignedIn }
+    val driveBackedKeys = remember(driveAvailableFiles) { driveAvailableFiles.keys }
     val lanServerState by (comicLanManager?.serverState ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState()) }).collectAsState()
     val lanClientState by (comicLanManager?.clientState ?: remember { MutableStateFlow(ComicLanClientState.Disconnected) }).collectAsState()
     val lanSavedEndpoint by (comicLanManager?.savedEndpoint ?: remember { MutableStateFlow(null) }).collectAsState()
@@ -331,6 +362,7 @@ fun ComicLibraryWorkspace(
     var activeComicPlaylist by remember { mutableStateOf<ActiveComicLaunch?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
+    var offlineRequisitionItemKey by remember { mutableStateOf<String?>(null) }
     DisposableEffect(comicLanManager, lanSavedEndpoint, lanClientState, sourcesDialogOpen) {
         val shouldListen = comicLanManager != null &&
             lanSavedEndpoint != null &&
@@ -489,6 +521,9 @@ fun ComicLibraryWorkspace(
         standaloneOriginLabel,
         comicPosterPaths.size,
         lanAvailableKeys,
+        driveBackedKeys,
+        driveRequestedKeys,
+        driveTransferStates,
     ) {
         if (externalEntries.size <= ASYNC_ITEMS_THRESHOLD) {
             buildLibraryWorkspaceSnapshot(
@@ -500,6 +535,9 @@ fun ComicLibraryWorkspace(
                 comicPosterPaths = comicPosterPaths.toMap(),
                 standaloneOriginLabel = standaloneOriginLabel,
                 lanAvailableKeys = lanAvailableKeys,
+                driveBackedKeys = driveBackedKeys,
+                driveRequestedKeys = driveRequestedKeys,
+                driveTransferStates = driveTransferStates,
             )
         } else {
             null
@@ -515,7 +553,10 @@ fun ComicLibraryWorkspace(
             cache.snapshotLibraryFiles === libraryFiles &&
             cache.snapshotPosterCount == comicPosterPaths.size &&
             cache.snapshotStandaloneLabel == standaloneOriginLabel &&
-            cache.snapshotLanKeys == lanAvailableKeys
+            cache.snapshotLanKeys == lanAvailableKeys &&
+            cache.snapshotDriveBackedKeys == driveBackedKeys &&
+            cache.snapshotDriveRequestedKeys == driveRequestedKeys &&
+            cache.snapshotDriveTransferStates == driveTransferStates
         ) {
             snap
         } else {
@@ -537,6 +578,9 @@ fun ComicLibraryWorkspace(
         standaloneOriginLabel,
         comicPosterPaths.size,
         lanAvailableKeys,
+        driveBackedKeys,
+        driveRequestedKeys,
+        driveTransferStates,
     ) {
         if (!isExternalLoaded || isInitialLoading || !isComicStatesLoaded) return@LaunchedEffect
         if (externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
@@ -550,7 +594,10 @@ fun ComicLibraryWorkspace(
                 cache.snapshotLibraryFiles === libraryFiles &&
                 cache.snapshotPosterCount == comicPosterPaths.size &&
                 cache.snapshotStandaloneLabel == standaloneOriginLabel &&
-                cache.snapshotLanKeys == lanAvailableKeys
+                cache.snapshotLanKeys == lanAvailableKeys &&
+                cache.snapshotDriveBackedKeys == driveBackedKeys &&
+                cache.snapshotDriveRequestedKeys == driveRequestedKeys &&
+                cache.snapshotDriveTransferStates == driveTransferStates
             if (cachedMatch) {
                 asyncSnapshot = cache.snapshot!!
                 hasBuiltAsyncSnapshot = true
@@ -564,6 +611,9 @@ fun ComicLibraryWorkspace(
                 cache.snapshotPosterCount == comicPosterPaths.size &&
                 cache.snapshotStandaloneLabel == standaloneOriginLabel &&
                 cache.snapshotLanKeys == lanAvailableKeys &&
+                cache.snapshotDriveBackedKeys == driveBackedKeys &&
+                cache.snapshotDriveRequestedKeys == driveRequestedKeys &&
+                cache.snapshotDriveTransferStates == driveTransferStates &&
                 cache.snapshotExternalCoverPaths !== externalCoverPaths
             if (onlyCoversChanged) {
                 delay(400L)
@@ -585,6 +635,9 @@ fun ComicLibraryWorkspace(
                         comicPosterPaths = posterSnapshot,
                         standaloneOriginLabel = standaloneOriginLabel,
                         lanAvailableKeys = lanAvailableKeys,
+                        driveBackedKeys = driveBackedKeys,
+                        driveRequestedKeys = driveRequestedKeys,
+                        driveTransferStates = driveTransferStates,
                     )
                 }
             }
@@ -598,6 +651,9 @@ fun ComicLibraryWorkspace(
                 cache.snapshotPosterCount = posterSnapshot.size
                 cache.snapshotStandaloneLabel = standaloneOriginLabel
                 cache.snapshotLanKeys = lanAvailableKeys
+                cache.snapshotDriveBackedKeys = driveBackedKeys
+                cache.snapshotDriveRequestedKeys = driveRequestedKeys
+                cache.snapshotDriveTransferStates = driveTransferStates
                 cache.snapshot = nextSnapshot
             }
             hasBuiltAsyncSnapshot = true
@@ -670,6 +726,17 @@ fun ComicLibraryWorkspace(
                 target.storedName in lanAvailableKeys &&
                 (externalSource?.isAccessible != true || externalSource.isLanRemote) ->
                 comicLanManager.openRemoteSession(target.storedName)
+            target.isExternal && externalEntry != null && externalSource != null && externalSource.isAccessible && !externalSource.isCloudSynced ->
+                externalAccess.openComicSession(externalEntry.toFileEntry(), externalSource, comicOpener)
+            target.isExternal && comicDriveSync != null && localStorage != null && target.storedName in driveAvailableFiles ->
+                comicDriveSync.openCloudComicSession(
+                    comicKey = target.storedName,
+                    fileName = target.fileName,
+                    format = target.format,
+                    comicOpener = comicOpener,
+                    storage = localStorage,
+                    onDownloadProgress = onProg,
+                )
             target.isExternal && externalEntry != null && externalSource != null ->
                 externalAccess.openComicSession(externalEntry.toFileEntry(), externalSource, comicOpener)
             localStorage != null -> openDriveAwareComicSession(
@@ -804,6 +871,9 @@ fun ComicLibraryWorkspace(
                         pageCount = item.progress.pageCount,
                         sealedContainerUuid = item.sealedContainerUuid,
                     )
+                    if (update.readStatusChange) {
+                        cloudBackingStore?.clearRequestIfPresent(item.storedName)
+                    }
                 }
             }
         },
@@ -819,7 +889,13 @@ fun ComicLibraryWorkspace(
         onLookupMetadata = { query, seriesHint, issueHint ->
             metadataLookup.search(query, seriesHint, issueHint, languageIso = metadataLookupLang)
         },
-        onOpenOfflineItem = { sourcesDialogOpen = true },
+        onOpenOfflineItem = { offlineItem ->
+            offlineRequisitionItemKey = offlineItem.uniqueKey
+        },
+        isDriveSignedIn = isDriveSignedIn,
+        onRequestDriveBacking = { item, requested ->
+            cloudBackingStore?.setRequested(item.storedName, requested)
+        },
         onToggleRead = { item, read ->
             scope.launch {
                 comicStateRepository?.markRead(
@@ -828,6 +904,9 @@ fun ComicLibraryWorkspace(
                     pageCount = item.progress.pageCount,
                     sealedContainerUuid = item.sealedContainerUuid,
                 )
+                if (read) {
+                    cloudBackingStore?.clearRequestIfPresent(item.storedName)
+                }
             }
         },
         onRemovePdfFromLibrary = { item ->
@@ -1229,7 +1308,58 @@ fun ComicLibraryWorkspace(
                     scope.launch { comicLanManager.disconnect(forget) }
                 }
             } else null,
+            driveSignedIn = isDriveSignedIn,
+            driveBackedCount = driveAvailableFiles.size,
+            driveBackedBytes = driveAvailableFiles.values.sumOf { it.byteSize },
+            driveRequestedCount = driveRequestedKeys.size,
+            driveActiveUploadProgress = driveTransferStates.values
+                .filterIsInstance<ComicCloudTransferState.Uploading>()
+                .firstOrNull()?.progress,
+            autoBackOngoingReading = autoBackOngoingReading,
+            onToggleAutoBackOngoingReading = cloudBackingStore?.let { store ->
+                { enabled -> store.setAutoBackOngoingReading(enabled) }
+            },
+            onSyncDriveCloudNow = comicDriveSync?.let { svc ->
+                {
+                    scope.launch(IoDispatcher) {
+                        runCatching { svc.syncAllAccounts() }
+                        runCatching { svc.syncCloudFilesNow() }
+                    }
+                }
+            },
+            onClearDriveCloudFiles = if (comicDriveSync != null && cloudBackingStore != null) {
+                {
+                    scope.launch(IoDispatcher) {
+                        cloudBackingStore.clearAllRequests()
+                        runCatching { comicDriveSync.purgeAllCloudFiles() }
+                        runCatching { comicDriveSync.syncAllAccounts() }
+                    }
+                }
+            } else null,
             onDismiss = { sourcesDialogOpen = false },
+        )
+    }
+
+    val reqItem = offlineRequisitionItemKey?.let { key ->
+        comicLibraryItems.firstOrNull { it.uniqueKey == key }
+    }
+    if (reqItem != null) {
+        ComicDriveRequisitionDialog(
+            item = reqItem,
+            isDriveSignedIn = isDriveSignedIn,
+            loadCover = { item, w ->
+                if (item.isExternal) {
+                    externalStore?.entries?.value?.firstOrNull { it.uniqueKey == item.uniqueKey }?.let { entry ->
+                        externalStore.getOrCacheCoverPath(entry, w)
+                    }
+                    null
+                } else null
+            },
+            onRequestDriveBacking = { requested ->
+                cloudBackingStore?.setRequested(reqItem.storedName, requested)
+            },
+            onManageSources = { sourcesDialogOpen = true },
+            onDismiss = { offlineRequisitionItemKey = null },
         )
     }
 
@@ -1290,6 +1420,9 @@ fun ComicLibraryWorkspace(
                                 offsetOverride = offsetOverride,
                                 sealedContainerUuid = currentItem.sealedContainerUuid,
                             )
+                            if (isRead) {
+                                cloudBackingStore?.clearRequestIfPresent(currentItem.storedName)
+                            }
                         }
                     },
                     onOpenExternal = if (canOpenExternal) {

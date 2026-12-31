@@ -373,6 +373,8 @@ fun ComicLibraryScreen(
     onRemovePdfFromLibrary: (ComicLibraryItem) -> Unit,
     onLookupMetadata: (suspend (query: String, seriesHint: String?, issueHint: String?) -> List<ComicMetadataCandidate>)? = null,
     onOpenOfflineItem: ((ComicLibraryItem) -> Unit)? = null,
+    isDriveSignedIn: Boolean = false,
+    onRequestDriveBacking: ((ComicLibraryItem, Boolean) -> Unit)? = null,
     onOpenNote: ((Long) -> Unit)? = null,
     onImportComics: (() -> Unit)? = null,
     onManageSources: (() -> Unit)? = null,
@@ -407,6 +409,8 @@ fun ComicLibraryScreen(
     onRemovePdfFromLibrary = onRemovePdfFromLibrary,
     onLookupMetadata = onLookupMetadata,
     onOpenOfflineItem = onOpenOfflineItem,
+    isDriveSignedIn = isDriveSignedIn,
+    onRequestDriveBacking = onRequestDriveBacking,
     onOpenNote = onOpenNote,
     onImportComics = onImportComics,
     onManageSources = onManageSources,
@@ -446,6 +450,8 @@ internal fun ComicLibraryScreen(
     onRemovePdfFromLibrary: (ComicLibraryItem) -> Unit,
     onLookupMetadata: (suspend (query: String, seriesHint: String?, issueHint: String?) -> List<ComicMetadataCandidate>)? = null,
     onOpenOfflineItem: ((ComicLibraryItem) -> Unit)? = null,
+    isDriveSignedIn: Boolean = false,
+    onRequestDriveBacking: ((ComicLibraryItem, Boolean) -> Unit)? = null,
     onOpenNote: ((Long) -> Unit)? = null,
     onImportComics: (() -> Unit)? = null,
     onManageSources: (() -> Unit)? = null,
@@ -482,6 +488,8 @@ internal fun ComicLibraryScreen(
     onRemovePdfFromLibrary = onRemovePdfFromLibrary,
     onLookupMetadata = onLookupMetadata,
     onOpenOfflineItem = onOpenOfflineItem,
+    isDriveSignedIn = isDriveSignedIn,
+    onRequestDriveBacking = onRequestDriveBacking,
     onOpenNote = onOpenNote,
     onImportComics = onImportComics,
     onManageSources = onManageSources,
@@ -521,6 +529,8 @@ private fun ComicLibraryScreenImpl(
     onRemovePdfFromLibrary: (ComicLibraryItem) -> Unit,
     onLookupMetadata: (suspend (query: String, seriesHint: String?, issueHint: String?) -> List<ComicMetadataCandidate>)? = null,
     onOpenOfflineItem: ((ComicLibraryItem) -> Unit)? = null,
+    isDriveSignedIn: Boolean = false,
+    onRequestDriveBacking: ((ComicLibraryItem, Boolean) -> Unit)? = null,
     onOpenNote: ((Long) -> Unit)? = null,
     onImportComics: (() -> Unit)? = null,
     onManageSources: (() -> Unit)? = null,
@@ -1123,6 +1133,8 @@ private fun ComicLibraryScreenImpl(
                 onOpenComic = { comic -> handleOpenComic(comic, detailPlaylist) },
                 onToggleFavorite = onToggleFavorite,
                 onToggleRead = onToggleRead,
+                onRequestDriveBacking = onRequestDriveBacking,
+                isDriveSignedIn = isDriveSignedIn,
                 semanticTargetKey = activeSemanticKey,
                 onEditComic = { editingItem = it },
                 allSeriesGroups = derived.allSeriesGroups,
@@ -2249,6 +2261,13 @@ private fun ComicLibraryScreenImpl(
                         editingItem = null
                         open(noteId)
                     }
+                }
+            },
+            isDriveSignedIn = isDriveSignedIn,
+            onRequestDriveBacking = onRequestDriveBacking?.let { fn ->
+                { requested ->
+                    fn(editing, requested)
+                    editingItem = null
                 }
             },
         )

@@ -31,6 +31,9 @@ private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_re
 private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
 private const val KEY_LIBRARY_CONTINUE_IGNORED_SYNC = "comic.library.continue_ignored.sync"
+private const val KEY_LIBRARY_CLOUD_AUTO_BACK = "comic.library.cloud.auto_back"
+private const val KEY_LIBRARY_CLOUD_REQUESTS_SYNC = "comic.library.cloud.requests.sync"
+private const val KEY_LIBRARY_CLOUD_FILES_CACHE = "comic.library.cloud.files.cache"
 private const val KEY_READING_ORDERS_JSON = "comic_reading_orders_json"
 private const val KEY_LIBRARY_SEMANTIC_INTERIOR_PAGES = "comic.library.semantic_interior_pages"
 private const val KEY_LIBRARY_SEMANTIC_AUTO_INDEX = "comic.library.semantic_auto_index"
@@ -203,6 +206,24 @@ class ComicReaderPreferences(
 
     fun saveContinueIgnoredSyncJson(json: String) =
         settings.setString(KEY_LIBRARY_CONTINUE_IGNORED_SYNC, json)
+
+    fun loadAutoBackOngoingReading(): Boolean =
+        settings.boolean(KEY_LIBRARY_CLOUD_AUTO_BACK) ?: true
+
+    fun saveAutoBackOngoingReading(enabled: Boolean) =
+        settings.setBoolean(KEY_LIBRARY_CLOUD_AUTO_BACK, enabled)
+
+    fun loadCloudRequestsSyncJson(): String? =
+        settings.string(KEY_LIBRARY_CLOUD_REQUESTS_SYNC)?.takeIf { it.isNotBlank() }
+
+    fun saveCloudRequestsSyncJson(raw: String) =
+        settings.setString(KEY_LIBRARY_CLOUD_REQUESTS_SYNC, raw)
+
+    fun loadCloudFilesCacheJson(): String? =
+        settings.string(KEY_LIBRARY_CLOUD_FILES_CACHE)?.takeIf { it.isNotBlank() }
+
+    fun saveCloudFilesCacheJson(raw: String) =
+        settings.setString(KEY_LIBRARY_CLOUD_FILES_CACHE, raw)
 
     fun loadReadingOrdersJson(): String? =
         settings.string(KEY_READING_ORDERS_JSON)?.takeIf { it.isNotBlank() }

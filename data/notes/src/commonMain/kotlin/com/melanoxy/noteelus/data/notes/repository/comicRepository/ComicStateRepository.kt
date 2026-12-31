@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.notes.repository.comicRepository
 
 import com.melanoxy.noteelus.core.database.dao.ComicReadingStateDao
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
+import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
 import com.melanoxy.noteelus.core.platform.EXTERNAL_COMIC_KEY_PREFIX
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import kotlinx.coroutines.CoroutineScope
@@ -55,12 +56,41 @@ data class ComicContinueIgnoreDto(
 )
 
 @Serializable
+data class ComicCloudRequestDto(
+    val comicKey: String,
+    val requested: Boolean = true,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
 data class ComicStatesPayload(
     val schemaVersion: Int = 1,
     val items: List<ComicReadingStateDto> = emptyList(),
     val continueIgnored: List<ComicContinueIgnoreDto> = emptyList(),
     val readingOrders: List<ComicReadingOrderDto> = emptyList(),
+    val cloudRequests: List<ComicCloudRequestDto> = emptyList(),
 )
+
+/**
+ * Deterministic per-key Last-Write-Wins merge for portable external comic Drive backing requests.
+ * Only `fp_`-prefixed content-addressed keys are accepted; tie-break favors `requested = true`.
+ */
+fun mergeComicCloudRequestDtos(
+    local: List<ComicCloudRequestDto>,
+    remote: List<ComicCloudRequestDto>,
+): List<ComicCloudRequestDto> {
+    val byKey = LinkedHashMap<String, ComicCloudRequestDto>()
+    for (entry in local + remote) {
+        if (entry.comicKey.isBlank() || !entry.comicKey.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) continue
+        val prev = byKey[entry.comicKey]
+        if (prev == null || entry.updatedAt > prev.updatedAt ||
+            (entry.updatedAt == prev.updatedAt && entry.requested && !prev.requested)
+        ) {
+            byKey[entry.comicKey] = entry
+        }
+    }
+    return byKey.values.sortedBy { it.comicKey }
+}
 
 /**
  * Deterministic per-key Last-Write-Wins merge for excluded/hidden « Continue Reading » entries.

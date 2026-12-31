@@ -78,6 +78,7 @@ import androidx.compose.ui.zIndex
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicPageImage
@@ -101,6 +102,10 @@ import com.melanoxy.noteelus.core.resources.comic_continue_series_progress
 import com.melanoxy.noteelus.core.resources.comic_continue_shelf_action
 import com.melanoxy.noteelus.core.resources.comic_continue_swipe_put_back
 import com.melanoxy.noteelus.core.resources.comic_continue_undo
+import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
+import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
+import com.melanoxy.noteelus.core.resources.comic_drive_request_action
+import com.melanoxy.noteelus.core.resources.comic_drive_waiting_disk
 import com.melanoxy.noteelus.core.resources.comic_library_continue_reading
 import com.melanoxy.noteelus.core.resources.comic_library_full_collection_heading
 import com.melanoxy.noteelus.core.resources.comic_progress_page
@@ -842,7 +847,38 @@ private fun HeroEditorialPanel(
                 ),
             )
 
-            if (!isCompact && item.progress.pageCount > 0 && !isReading) {
+            if (item.driveBackingState != ComicDriveBackingState.NONE) {
+                val badgeTint = when (item.driveBackingState) {
+                    ComicDriveBackingState.AVAILABLE -> readGreen
+                    ComicDriveBackingState.REQUESTED, ComicDriveBackingState.UPLOADING -> colors.accent
+                    ComicDriveBackingState.NONE -> colors.textMuted
+                }
+                val badgeText = when (item.driveBackingState) {
+                    ComicDriveBackingState.AVAILABLE -> stringResource(Res.string.comic_drive_badge_available)
+                    ComicDriveBackingState.REQUESTED -> stringResource(Res.string.comic_drive_waiting_disk)
+                    ComicDriveBackingState.UPLOADING ->
+                        stringResource(Res.string.comic_drive_badge_uploading, ((item.driveUploadProgress ?: 0f) * 100f).toInt().coerceIn(0, 99))
+                    ComicDriveBackingState.NONE -> ""
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Cloud,
+                        contentDescription = null,
+                        tint = badgeTint,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = badgeText,
+                        color = badgeTint,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    )
+                }
+            } else if (!isCompact && item.progress.pageCount > 0 && !isReading) {
                 Text(
                     text = "${item.format.badgeLabel} · ${item.progress.pageCount} p.",
                     color = colors.textHint,
@@ -929,19 +965,37 @@ private fun HeroEditorialPanel(
                         .clickable(enabled = interactive, role = Role.Button, onClick = onOpen),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = stringResource(
-                            if (isReading) Res.string.comic_continue_resume
-                            else Res.string.comic_continue_read_next,
-                        ),
-                        color = colors.onAccent,
-                        maxLines = 1,
-                        softWrap = false,
-                        style = NoteeStyle().copy(
-                            fontSize = if (isCompact) 12.sp else 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
+                    val ctaLabel = when {
+                        item.isOfflineUnavailable && item.driveBackingState == ComicDriveBackingState.REQUESTED ->
+                            stringResource(Res.string.comic_drive_waiting_disk)
+                        item.isOfflineUnavailable ->
+                            stringResource(Res.string.comic_drive_request_action)
+                        isReading -> stringResource(Res.string.comic_continue_resume)
+                        else -> stringResource(Res.string.comic_continue_read_next)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (item.isOfflineUnavailable) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Cloud,
+                                contentDescription = null,
+                                tint = colors.onAccent,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                        Text(
+                            text = ctaLabel,
+                            color = colors.onAccent,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(
+                                fontSize = if (isCompact) 12.sp else 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
                 }
                 Row(
                     modifier = Modifier

@@ -2,34 +2,48 @@ package com.melanoxy.noteelus.data.drive
 
 import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.common.platformIsWeb
+import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.crypto.sha256
 import com.melanoxy.noteelus.core.crypto.sha256Hex
 import com.melanoxy.noteelus.core.database.NoteeDatabase
 import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_MANIFEST_HASH
 import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_MANIFEST_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_COVER_PACK_ID
+import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_EXT
+import com.melanoxy.noteelus.core.drive.DRIVE_COMIC_KEY
 import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_CATALOG_FILE_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_CATALOG_HASH
 import com.melanoxy.noteelus.core.drive.DRIVE_COMICS_FILE_NAME
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND
+import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_CLOUD_FILE
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_MANIFEST
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMIC_COVER_PACK
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS
 import com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS_CATALOG
+import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveAuth
 import com.melanoxy.noteelus.core.drive.DriveClient
 import com.melanoxy.noteelus.core.drive.DriveException
+import com.melanoxy.noteelus.core.drive.DriveFile
 import com.melanoxy.noteelus.core.drive.SEALED_MIME_TYPE
+import com.melanoxy.noteelus.core.drive.openDriveRangeSource
 import com.melanoxy.noteelus.core.platform.AppDiagnostics
+import com.melanoxy.noteelus.core.platform.ComicBookOpener
+import com.melanoxy.noteelus.core.platform.ComicBookSession
+import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.core.platform.FileStorageManager
 import com.melanoxy.noteelus.core.platform.decodeDeflateWire
 import com.melanoxy.noteelus.core.platform.encodeDeflateWire
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicCloudRequestDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStatesPayload
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicCloudRequestDtos
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicContinueIgnoreDtos
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicReadingOrderDtos
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicStateDtos
+import kotlinx.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -71,20 +85,32 @@ class ComicDriveSyncService(
     private val continueIgnoreBridge: ComicContinueIgnoreSyncBridge? = null,
     private val readingOrderBridge: ComicReadingOrderSyncBridge? = null,
     private val coverBridge: ComicCoverSyncBridge? = null,
+    private val cloudBackingBridge: ComicCloudBackingBridge? = null,
     private val scope: CoroutineScope? = null,
     private val debounceMillis: Long = 2_500L,
     private val maxPackBytes: Int = 10 * 1024 * 1024,
     private val enableCoverSync: Boolean = !platformIsWeb(),
+    private val enableCloudBackingSync: Boolean = !platformIsWeb(),
 ) {
     private val mutex = Mutex()
     private val coverSyncMutex = Mutex()
+    private val cloudFilesSyncMutex = Mutex()
     private var scheduledJob: Job? = null
     private var coverSyncJob: Job? = null
+    private var cloudFilesSyncJob: Job? = null
     @OptIn(ExperimentalAtomicApi::class)
     private val coverSyncRunning = AtomicBoolean(false)
     @OptIn(ExperimentalAtomicApi::class)
     private val coverSyncPending = AtomicBoolean(false)
+    @OptIn(ExperimentalAtomicApi::class)
+    private val cloudFilesSyncRunning = AtomicBoolean(false)
+    @OptIn(ExperimentalAtomicApi::class)
+    private val cloudFilesSyncPending = AtomicBoolean(false)
     private val lastCleanCoverSignatureByAccount = HashMap<String, String>()
+
+    val isDriveSignedIn: Boolean
+        get() = auth.account.value is DriveAccount.SignedIn ||
+            auth.secondaryAccounts.value.any { it.account is DriveAccount.SignedIn }
 
     /**
      * Schedules a debounced Drive sync when a coroutine [scope] is attached, coalescing burst
@@ -138,6 +164,7 @@ class ComicDriveSyncService(
                 val localItems = repository.exportPlainDtos()
                 val localIgnored = continueIgnoreBridge?.exportLocalContinueIgnored().orEmpty()
                 val localReadingOrders = readingOrderBridge?.exportLocalReadingOrders().orEmpty()
+                val localCloudRequests = cloudBackingBridge?.exportLocalCloudRequests().orEmpty()
                 val remoteFiles = accountDrive.listComicStateFiles(rootFolderId)
                 val canonicalFile = remoteFiles.firstOrNull()
                 var remoteItems = emptyList<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingStateDto>()
@@ -146,6 +173,8 @@ class ComicDriveSyncService(
                 var canonicalIgnored = emptyList<ComicContinueIgnoreDto>()
                 var remoteReadingOrders = emptyList<ComicReadingOrderDto>()
                 var canonicalReadingOrders = emptyList<ComicReadingOrderDto>()
+                var remoteCloudRequests = emptyList<ComicCloudRequestDto>()
+                var canonicalCloudRequests = emptyList<ComicCloudRequestDto>()
 
                 for ((index, file) in remoteFiles.withIndex()) {
                     val raw = accountDrive.download(file.id)
@@ -154,15 +183,18 @@ class ComicDriveSyncService(
                         canonicalItems = decoded.items.sortedBy { it.storedName }
                         canonicalIgnored = decoded.continueIgnored.sortedBy { it.key }
                         canonicalReadingOrders = decoded.readingOrders.sortedBy { it.id }
+                        canonicalCloudRequests = decoded.cloudRequests.sortedBy { it.comicKey }
                     }
                     remoteItems = mergeComicStateDtos(remoteItems, decoded.items)
                     remoteIgnored = mergeComicContinueIgnoreDtos(remoteIgnored, decoded.continueIgnored)
                     remoteReadingOrders = mergeComicReadingOrderDtos(remoteReadingOrders, decoded.readingOrders)
+                    remoteCloudRequests = mergeComicCloudRequestDtos(remoteCloudRequests, decoded.cloudRequests)
                 }
 
                 if (localItems.isNotEmpty() || remoteItems.isNotEmpty() ||
                     localIgnored.isNotEmpty() || remoteIgnored.isNotEmpty() ||
-                    localReadingOrders.isNotEmpty() || remoteReadingOrders.isNotEmpty()
+                    localReadingOrders.isNotEmpty() || remoteReadingOrders.isNotEmpty() ||
+                    localCloudRequests.isNotEmpty() || remoteCloudRequests.isNotEmpty()
                 ) {
                     val merged = mergeComicStateDtos(localItems, remoteItems)
                     if (merged != localItems) {
@@ -182,11 +214,18 @@ class ComicDriveSyncService(
                             anyLocalChanged = true
                         }
                     }
+                    val mergedCloudRequests = mergeComicCloudRequestDtos(localCloudRequests, remoteCloudRequests)
+                    if (cloudBackingBridge != null && mergedCloudRequests != localCloudRequests) {
+                        if (cloudBackingBridge.applyMergedCloudRequests(mergedCloudRequests)) {
+                            anyLocalChanged = true
+                        }
+                    }
 
                     val needsUpload = canonicalFile == null ||
                         merged != canonicalItems ||
                         mergedIgnored != canonicalIgnored ||
-                        mergedReadingOrders != canonicalReadingOrders
+                        mergedReadingOrders != canonicalReadingOrders ||
+                        mergedCloudRequests != canonicalCloudRequests
                     if (needsUpload) {
                         val encoded = comicSyncJson.encodeToString(
                             ComicStatesPayload.serializer(),
@@ -194,6 +233,7 @@ class ComicDriveSyncService(
                                 items = merged,
                                 continueIgnored = mergedIgnored,
                                 readingOrders = mergedReadingOrders,
+                                cloudRequests = mergedCloudRequests,
                             ),
                         )
                         val props = mapOf(DRIVE_KIND to DRIVE_KIND_COMICS)
@@ -241,7 +281,318 @@ class ComicDriveSyncService(
         if (coverBridge != null && enableCoverSync && scope != null) {
             triggerCoverPackSync()
         }
+        if (cloudBackingBridge != null && enableCloudBackingSync && scope != null) {
+            triggerCloudFilesSync()
+        }
         ComicDriveSyncOutcome(syncedAccounts = synced, localChanged = anyLocalChanged)
+    }
+
+    private fun signedInDriveAccounts(): List<Pair<String, DriveAuth>> = buildList {
+        val primary = auth.account.value as? DriveAccount.SignedIn
+        if (primary != null) add(primary.email.lowercase() to auth)
+        for (sec in auth.secondaryAccounts.value) {
+            val signedIn = sec.account as? DriveAccount.SignedIn ?: continue
+            val secAuth = auth.authForSecondary(signedIn.email) ?: continue
+            add(signedIn.email.lowercase() to secAuth)
+        }
+    }
+
+    private suspend fun primaryCloudAccount(): Triple<String, DriveClient, String>? {
+        val (accountKey, accountAuth) = signedInDriveAccounts().firstOrNull() ?: return null
+        val driveDao = database.driveDao()
+        val rootFolderId = if (accountAuth === auth) {
+            driveDao.accountRoot("")?.rootFolderId?.takeIf { it.isNotBlank() }
+                ?: driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+        } else {
+            driveDao.accountRoot(accountKey)?.rootFolderId?.takeIf { it.isNotBlank() }
+        } ?: return null
+        val accountDrive = if (accountAuth === auth) drive else drive.withAuth(accountAuth)
+        return Triple(accountKey, accountDrive, rootFolderId)
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    fun triggerCloudFilesSync() {
+        val targetScope = scope ?: return
+        if (cloudBackingBridge == null || !enableCloudBackingSync) return
+        cloudFilesSyncPending.store(true)
+        if (!cloudFilesSyncRunning.compareAndSet(expectedValue = false, newValue = true)) {
+            return
+        }
+        cloudFilesSyncJob = targetScope.launch(IoDispatcher) {
+            var wasCancelled = false
+            try {
+                while (cloudFilesSyncPending.exchange(false)) {
+                    try {
+                        syncCloudFilesNow()
+                    } catch (cancelled: CancellationException) {
+                        wasCancelled = true
+                        throw cancelled
+                    } catch (e: Exception) {
+                        if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                            AppDiagnostics.recordError(tag = "ComicDriveSync", event = "cloud_files_sync_failed", throwable = e)
+                        }
+                    }
+                }
+            } finally {
+                cloudFilesSyncRunning.store(false)
+                if (!wasCancelled && cloudFilesSyncPending.load()) {
+                    triggerCloudFilesSync()
+                }
+            }
+        }
+    }
+
+    /**
+     * Synchronizes cloud-backed comic files in the `ComicCloud` Google Drive folder:
+     * 1. Discovers live files and permanently removes duplicates.
+     * 2. Permanently deletes any file no longer wanted (e.g. finished `isRead == true` or cancelled request).
+     * 3. Streams wanted files (manual requisitions first, then ongoing readings if enabled) from local disk.
+     */
+    suspend fun syncCloudFilesNow(): Boolean = cloudFilesSyncMutex.withLock {
+        val bridge = cloudBackingBridge ?: return@withLock false
+        if (!enableCloudBackingSync) return@withLock false
+        val (accountKey, accountDrive, rootFolderId) = primaryCloudAccount() ?: return@withLock false
+
+        val states = repository.exportPlainDtos()
+        val requests = bridge.exportLocalCloudRequests()
+        val plan = computeWantedCloudComicKeys(states, requests)
+        if (plan.completedRequestsToClear.isNotEmpty()) {
+            val cleared = bridge.clearCompletedCloudRequests(plan.completedRequestsToClear)
+            if (cleared) {
+                scheduleSync()
+            }
+        }
+
+        var cloudFolder = accountDrive.findComicCloudFolder(rootFolderId)
+        val remoteFiles = if (cloudFolder != null) {
+            accountDrive.listComicCloudFiles(cloudFolder.id)
+        } else {
+            emptyList()
+        }
+
+        val liveMap = LinkedHashMap<String, ComicCloudFileRef>()
+        val grouped = remoteFiles.groupBy { it.appProperties[DRIVE_COMIC_KEY].orEmpty() }
+        for ((comicKey, files) in grouped) {
+            if (comicKey.isBlank()) {
+                for (orphan in files) {
+                    runCatching { accountDrive.delete(orphan.id) }
+                }
+                continue
+            }
+            val winner = files.maxWithOrNull(compareBy<DriveFile> { it.createdTime }.thenBy { it.id }) ?: continue
+            for (dup in files) {
+                if (dup.id != winner.id) {
+                    runCatching { accountDrive.delete(dup.id) }
+                }
+            }
+            val ext = winner.appProperties[DRIVE_COMIC_EXT]
+                ?.takeIf { it.isNotBlank() }
+                ?: winner.name.substringAfterLast('.', "cbz").lowercase()
+            liveMap[comicKey] = ComicCloudFileRef(
+                comicKey = comicKey,
+                fileId = winner.id,
+                accountEmail = accountKey,
+                byteSize = winner.size ?: 0L,
+                ext = ext,
+                uploadedAtMillis = winner.createdTime.toEpochMilliseconds(),
+            )
+        }
+        bridge.updateAvailableCloudFiles(liveMap.toMap())
+
+        var changed = false
+
+        // Delete unwanted files (finished readings, cancelled requests, etc.) permanently so quota is freed immediately.
+        val keysToDelete = liveMap.keys.filterNot { it in plan.keepOnDrive }
+        for (comicKey in keysToDelete) {
+            val ref = liveMap[comicKey] ?: continue
+            bridge.updateTransferState(comicKey, ComicCloudTransferState.Deleting)
+            try {
+                accountDrive.delete(ref.fileId)
+                bridge.deleteLocalTempCopy(comicKey, ref.ext)
+                liveMap.remove(comicKey)
+                bridge.updateAvailableCloudFiles(liveMap.toMap())
+                changed = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: DriveException) {
+                if (e is DriveException.Offline || e is DriveException.Unauthorized) {
+                    bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.message))
+                    return@withLock changed
+                }
+                bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.message))
+            } catch (e: Exception) {
+                bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.message))
+            } finally {
+                bridge.updateTransferState(comicKey, null)
+            }
+        }
+
+        // Upload missing wanted files: manual requests first (most recently requested), then ongoing readings.
+        val reqUpdatedByKey = requests.associateBy({ it.comicKey }, { it.updatedAt })
+        val stateLastReadByKey = states.associateBy({ it.storedName }, { it.lastReadAt })
+        val manualOrdered = plan.manualRequested.sortedByDescending { reqUpdatedByKey[it] ?: 0L }
+        val ongoingOrdered = if (bridge.isAutoBackOngoingReadingEnabled()) {
+            plan.ongoingReading.sortedByDescending { stateLastReadByKey[it] ?: 0L }
+        } else {
+            emptyList()
+        }
+        val uploadOrder = buildList {
+            addAll(manualOrdered)
+            addAll(ongoingOrdered)
+        }.distinct().filter { it !in liveMap }
+
+        for (comicKey in uploadOrder) {
+            val local = bridge.openLocalFileForUpload(comicKey) ?: continue
+            try {
+                local.randomAccess.use { src ->
+                    if (local.sizeBytes <= 0L || local.sizeBytes > MAX_COMIC_CLOUD_FILE_BYTES) {
+                        return@use
+                    }
+                    val targetFolder = cloudFolder ?: accountDrive.findOrCreateComicCloudFolder(rootFolderId).also {
+                        cloudFolder = it
+                    }
+                    bridge.updateTransferState(comicKey, ComicCloudTransferState.Uploading(0f))
+                    val safeExt = local.ext.lowercase().ifBlank { "cbz" }
+                    val uploaded = accountDrive.uploadFile(
+                        name = "$comicKey.$safeExt",
+                        parentId = targetFolder.id,
+                        appProperties = mapOf(
+                            DRIVE_KIND to DRIVE_KIND_COMIC_CLOUD_FILE,
+                            DRIVE_COMIC_KEY to comicKey,
+                            DRIVE_COMIC_EXT to safeExt,
+                        ),
+                        size = local.sizeBytes,
+                        mimeType = mimeTypeForComicExt(safeExt),
+                    ) { offset, length ->
+                        val piece = readFullyFromSource(src, offset, length)
+                        val progress = ((offset + length).toFloat() / local.sizeBytes.toFloat()).coerceIn(0f, 0.99f)
+                        bridge.updateTransferState(comicKey, ComicCloudTransferState.Uploading(progress))
+                        piece
+                    }
+                    liveMap[comicKey] = ComicCloudFileRef(
+                        comicKey = comicKey,
+                        fileId = uploaded.id,
+                        accountEmail = accountKey,
+                        byteSize = uploaded.size ?: local.sizeBytes,
+                        ext = safeExt,
+                        uploadedAtMillis = uploaded.createdTime.toEpochMilliseconds(),
+                    )
+                    bridge.updateAvailableCloudFiles(liveMap.toMap())
+                    bridge.updateTransferState(comicKey, null)
+                    changed = true
+                }
+            } catch (cancelled: CancellationException) {
+                bridge.updateTransferState(comicKey, null)
+                throw cancelled
+            } catch (e: DriveException.Offline) {
+                bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.message))
+                break
+            } catch (e: DriveException.Unauthorized) {
+                bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.message))
+                break
+            } catch (e: DriveException.Http) {
+                bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.reason ?: e.message))
+                if (e.reason == "storageQuotaExceeded" || e.status == 403) break
+            } catch (e: Exception) {
+                bridge.updateTransferState(comicKey, ComicCloudTransferState.Failed(e.message))
+            }
+        }
+        changed
+    }
+
+    /**
+     * Permanently deletes every cloud-backed comic file in `ComicCloud` on the primary Drive
+     * account and removes any cached local temp copies.
+     */
+    suspend fun purgeAllCloudFiles(): Boolean = cloudFilesSyncMutex.withLock {
+        val bridge = cloudBackingBridge ?: return@withLock false
+        val (_, accountDrive, rootFolderId) = primaryCloudAccount() ?: return@withLock false
+        val cloudFolder = accountDrive.findComicCloudFolder(rootFolderId)
+        val remoteFiles = if (cloudFolder != null) accountDrive.listComicCloudFiles(cloudFolder.id) else emptyList()
+        var deletedAny = false
+        for (file in remoteFiles) {
+            val comicKey = file.appProperties[DRIVE_COMIC_KEY].orEmpty()
+            val ext = file.appProperties[DRIVE_COMIC_EXT]
+                ?.takeIf { it.isNotBlank() }
+                ?: file.name.substringAfterLast('.', "cbz").lowercase()
+            try {
+                accountDrive.delete(file.id)
+                if (comicKey.isNotBlank()) {
+                    bridge.deleteLocalTempCopy(comicKey, ext)
+                }
+                deletedAny = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort purge per file
+            }
+        }
+        bridge.updateAvailableCloudFiles(emptyMap())
+        deletedAny
+    }
+
+    /**
+     * Opens a Drive-staged comic volume seamlessly without requiring the local external disk:
+     * - Reuses an already-downloaded temp copy when present.
+     * - Streams `.cbz` / `.cbt` directly over Google Drive HTTP Range requests.
+     * - Streams `.cbr` / `.cb7` / `.pdf` (or Range fallback) to a bounded temp cache file.
+     */
+    suspend fun openCloudComicSession(
+        comicKey: String,
+        fileName: String,
+        format: ComicFormat,
+        comicOpener: ComicBookOpener,
+        storage: FileStorageManager,
+        onDownloadProgress: (Float?) -> Unit = {},
+    ): ComicBookSession? {
+        val ref = cloudBackingBridge?.currentAvailableCloudFiles()?.get(comicKey) ?: return null
+        val targetEmail = ref.accountEmail.lowercase()
+        val matchingAuth = signedInDriveAccounts().firstOrNull { (email, _) -> email == targetEmail }?.second
+            ?: signedInDriveAccounts().firstOrNull()?.second
+            ?: return null
+        val accountDrive = if (matchingAuth === auth) drive else drive.withAuth(matchingAuth)
+
+        val tempName = comicCloudTempFileName(comicKey, ref.ext)
+        if (runCatching { storage.tempFileExists(tempName) }.getOrDefault(false)) {
+            val tempPath = "${storage.getTempStoragePath()}/$tempName"
+            comicOpener.open(tempPath, fileName)?.let { return it }
+        }
+
+        if ((format == ComicFormat.CBZ || format == ComicFormat.CBT) && ref.byteSize > 0L) {
+            val stream = runCatching { openDriveRangeSource(accountDrive, ref.fileId, ref.byteSize) }.getOrNull()
+            if (stream != null) {
+                val session = runCatching { comicOpener.openSource(stream, format, fileName) }.getOrNull()
+                if (session != null) return session
+                runCatching { stream.close() }
+            }
+        }
+
+        onDownloadProgress(0.15f)
+        return try {
+            accountDrive.downloadTo(ref.fileId) { channel ->
+                storage.saveTempFile(tempName, channel, ref.byteSize.takeIf { it > 0L })
+            }
+            onDownloadProgress(0.95f)
+            val tempPath = "${storage.getTempStoragePath()}/$tempName"
+            comicOpener.open(tempPath, fileName)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            null
+        } finally {
+            onDownloadProgress(null)
+        }
+    }
+
+    private fun readFullyFromSource(source: RandomAccessByteSource, offset: Long, length: Int): ByteArray {
+        val buffer = ByteArray(length)
+        var filled = 0
+        while (filled < length) {
+            val n = source.readAt(offset + filled, buffer, filled, length - filled)
+            if (n <= 0) throw IOException("Unexpected EOF while reading comic for Drive upload at ${offset + filled}")
+            filled += n
+        }
+        return buffer
     }
 
     @OptIn(ExperimentalAtomicApi::class)

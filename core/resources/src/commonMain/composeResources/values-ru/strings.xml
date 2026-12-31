@@ -3126,4 +3126,26 @@
     <string name="comic_duplicates_cancel">Отмена</string>
     <string name="comic_duplicates_deleted_ok">Удалено дубликатов: %1$d.</string>
     <string name="comic_duplicates_readonly_hint">Удаление файлов доступно только на компьютере. Проверьте пути ниже для ручной очистки.</string>
+    <string name="comic_drive_section_title">Хранение в Google Drive</string>
+    <string name="comic_drive_section_hint">Хранит текущие чтения в Google Drive для доступа без диска. Прочитанные тома удаляются автоматически.</string>
+    <string name="comic_drive_auto_back_toggle">Сохранять текущие чтения в Drive</string>
+    <string name="comic_drive_status_summary">%1$d загружено (%2$s) · %3$d запрошено</string>
+    <string name="comic_drive_status_empty">Нет томов в Google Drive</string>
+    <string name="comic_drive_sync_now">Синхронизировать</string>
+    <string name="comic_drive_clear_all">Удалить всё из Drive</string>
+    <string name="comic_drive_badge_available">Drive</string>
+    <string name="comic_drive_badge_requested">Запрошено</string>
+    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_request_action">Запросить в Drive</string>
+    <string name="comic_drive_stage_action">Загрузить в Drive</string>
+    <string name="comic_drive_cancel_request">Отменить запрос</string>
+    <string name="comic_drive_waiting_disk">Ожидание диска</string>
+    <string name="comic_drive_uploading_label">Загрузка в Google Drive…</string>
+    <string name="comic_drive_available_label">Доступно в Google Drive</string>
+    <string name="comic_drive_dialog_subtitle_none">Этот том находится на отключённом диске. Запросите копию в Google Drive, чтобы устройство с диском загрузило его.</string>
+    <string name="comic_drive_dialog_subtitle_requested">Запрос сохранён. Как только устройство с диском синхронизируется, том будет загружен в Google Drive.</string>
+    <string name="comic_drive_dialog_subtitle_uploading">Этот том загружается в Google Drive.</string>
+    <string name="comic_drive_dialog_not_signed_in">Войдите в Google Drive в настройках или подключите папку на этом устройстве, чтобы читать этот том.</string>
+    <string name="comic_drive_manage_sources">Источники</string>
+    <string name="comic_drive_field_label">Google Drive</string>
 </resources>

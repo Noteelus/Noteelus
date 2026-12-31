@@ -58,14 +58,24 @@ import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.designsystem.components.NoteeHashLoader
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSegmented
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
+import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.Search
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.comic_crop_cancel
+import com.melanoxy.noteelus.core.resources.comic_drive_available_label
+import com.melanoxy.noteelus.core.resources.comic_drive_cancel_request
+import com.melanoxy.noteelus.core.resources.comic_drive_field_label
+import com.melanoxy.noteelus.core.resources.comic_drive_request_action
+import com.melanoxy.noteelus.core.resources.comic_drive_stage_action
+import com.melanoxy.noteelus.core.resources.comic_drive_uploading_label
+import com.melanoxy.noteelus.core.resources.comic_drive_waiting_disk
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata_hint
 import com.melanoxy.noteelus.core.resources.comic_library_field_favorite
@@ -119,6 +129,8 @@ internal fun ComicMetadataEditDialog(
     onToggleRead: (Boolean) -> Unit,
     onRemovePdf: (() -> Unit)?,
     onOpenNote: (() -> Unit)?,
+    isDriveSignedIn: Boolean = false,
+    onRequestDriveBacking: ((Boolean) -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val meta = item.effectiveMetadata
@@ -600,6 +612,80 @@ internal fun ComicMetadataEditDialog(
                             modifier = Modifier.weight(1f),
                         )
                         SettingsSwitch(checked = mangaChecked)
+                    }
+
+                    if (isDriveSignedIn && onRequestDriveBacking != null && item.isExternal && item.storedName.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {
+                        HorizontalDivider(color = colors.dividerSoft)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Cloud,
+                                contentDescription = null,
+                                tint = when (item.driveBackingState) {
+                                    ComicDriveBackingState.AVAILABLE -> readGreen
+                                    ComicDriveBackingState.REQUESTED, ComicDriveBackingState.UPLOADING -> colors.accent
+                                    ComicDriveBackingState.NONE -> colors.textMuted
+                                },
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(Res.string.comic_drive_field_label),
+                                    color = colors.text,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                                )
+                                val subLabel = when (item.driveBackingState) {
+                                    ComicDriveBackingState.AVAILABLE -> stringResource(Res.string.comic_drive_available_label)
+                                    ComicDriveBackingState.REQUESTED -> stringResource(Res.string.comic_drive_waiting_disk)
+                                    ComicDriveBackingState.UPLOADING -> stringResource(Res.string.comic_drive_uploading_label)
+                                    ComicDriveBackingState.NONE -> null
+                                }
+                                if (subLabel != null) {
+                                    Text(
+                                        text = subLabel,
+                                        color = if (item.driveBackingState == ComicDriveBackingState.AVAILABLE) readGreen else colors.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = NoteeStyle().copy(fontSize = 11.sp),
+                                    )
+                                }
+                            }
+                            when (item.driveBackingState) {
+                                ComicDriveBackingState.NONE -> {
+                                    TextButton(onClick = { onRequestDriveBacking(true) }) {
+                                        Text(
+                                            text = stringResource(
+                                                if (item.isOfflineUnavailable) Res.string.comic_drive_request_action
+                                                else Res.string.comic_drive_stage_action,
+                                            ),
+                                            color = colors.accent,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                }
+                                ComicDriveBackingState.REQUESTED, ComicDriveBackingState.UPLOADING -> {
+                                    TextButton(onClick = { onRequestDriveBacking(false) }) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_drive_cancel_request),
+                                            color = colors.error,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                }
+                                ComicDriveBackingState.AVAILABLE -> Unit
+                            }
+                        }
                     }
                 }
             }

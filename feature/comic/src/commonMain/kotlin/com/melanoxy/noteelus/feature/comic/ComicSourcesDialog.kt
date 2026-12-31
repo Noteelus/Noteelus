@@ -167,6 +167,14 @@ import com.melanoxy.noteelus.core.resources.comic_sources_subtitle
 import com.melanoxy.noteelus.core.resources.comic_sources_title
 import com.melanoxy.noteelus.core.resources.comic_sources_unavailable
 import com.melanoxy.noteelus.core.resources.comic_sources_unsupported
+import com.melanoxy.noteelus.core.resources.comic_drive_auto_back_toggle
+import com.melanoxy.noteelus.core.resources.comic_drive_clear_all
+import com.melanoxy.noteelus.core.resources.comic_drive_section_hint
+import com.melanoxy.noteelus.core.resources.comic_drive_section_title
+import com.melanoxy.noteelus.core.resources.comic_drive_status_empty
+import com.melanoxy.noteelus.core.resources.comic_drive_status_summary
+import com.melanoxy.noteelus.core.resources.comic_drive_sync_now
+import com.melanoxy.noteelus.core.resources.comic_drive_uploading_label
 import org.jetbrains.compose.resources.stringResource
 
 internal sealed interface ComicBackupImportResult {
@@ -227,6 +235,15 @@ internal fun ComicSourcesDialog(
     onReconnectLan: (() -> Unit)? = null,
     onRefreshLan: (() -> Unit)? = null,
     onDisconnectLan: ((forget: Boolean) -> Unit)? = null,
+    driveSignedIn: Boolean = false,
+    driveBackedCount: Int = 0,
+    driveBackedBytes: Long = 0L,
+    driveRequestedCount: Int = 0,
+    driveActiveUploadProgress: Float? = null,
+    autoBackOngoingReading: Boolean = true,
+    onToggleAutoBackOngoingReading: ((Boolean) -> Unit)? = null,
+    onSyncDriveCloudNow: (() -> Unit)? = null,
+    onClearDriveCloudFiles: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -1501,6 +1518,123 @@ internal fun ComicSourcesDialog(
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 4b. Google Drive cloud backing card
+                if (driveSignedIn && onToggleAutoBackOngoingReading != null) {
+                    val driveCardShape = RoundedCornerShape(12.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(driveCardShape)
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, driveCardShape)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Cloud,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_drive_section_title),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                        Text(
+                            text = stringResource(Res.string.comic_drive_section_hint),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .toggleable(
+                                    value = autoBackOngoingReading,
+                                    role = Role.Switch,
+                                    onValueChange = onToggleAutoBackOngoingReading,
+                                )
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_drive_auto_back_toggle),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            )
+                            SettingsSwitch(checked = autoBackOngoingReading)
+                        }
+                        if (driveActiveUploadProgress != null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = stringResource(Res.string.comic_drive_uploading_label),
+                                    color = colors.accent,
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                )
+                                LinearProgressIndicator(
+                                    progress = { driveActiveUploadProgress.coerceIn(0f, 1f) },
+                                    color = colors.accent,
+                                    trackColor = colors.cardBorder,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (driveBackedCount == 0 && driveRequestedCount == 0) {
+                                stringResource(Res.string.comic_drive_status_empty)
+                            } else {
+                                stringResource(
+                                    Res.string.comic_drive_status_summary,
+                                    driveBackedCount,
+                                    formatComicByteSize(driveBackedBytes),
+                                    driveRequestedCount,
+                                )
+                            },
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (onSyncDriveCloudNow != null) {
+                                OutlinedButton(
+                                    onClick = onSyncDriveCloudNow,
+                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_drive_sync_now),
+                                        color = colors.text,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                    )
+                                }
+                            }
+                            if (onClearDriveCloudFiles != null && (driveBackedCount > 0 || driveRequestedCount > 0)) {
+                                TextButton(onClick = onClearDriveCloudFiles) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_drive_clear_all),
+                                        color = colors.error,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                    )
                                 }
                             }
                         }

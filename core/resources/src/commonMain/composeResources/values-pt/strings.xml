@@ -3064,4 +3064,26 @@
     <string name="comic_duplicates_cancel">Cancelar</string>
     <string name="comic_duplicates_deleted_ok">%1$d arquivos duplicados removidos.</string>
     <string name="comic_duplicates_readonly_hint">A exclusão de arquivos está disponível apenas no computador. Confira os caminhos abaixo para limpar manualmente.</string>
+    <string name="comic_drive_section_title">Suporte Google Drive</string>
+    <string name="comic_drive_section_hint">Mantém as leituras em andamento no Google Drive para ler sem o disco. Os volumes concluídos são removidos automaticamente.</string>
+    <string name="comic_drive_auto_back_toggle">Salvar leituras em andamento no Drive</string>
+    <string name="comic_drive_status_summary">%1$d disponíveis (%2$s) · %3$d solicitados</string>
+    <string name="comic_drive_status_empty">Nenhum volume no Google Drive</string>
+    <string name="comic_drive_sync_now">Sincronizar</string>
+    <string name="comic_drive_clear_all">Remover tudo do Drive</string>
+    <string name="comic_drive_badge_available">Drive</string>
+    <string name="comic_drive_badge_requested">Solicitado</string>
+    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_request_action">Solicitar no Drive</string>
+    <string name="comic_drive_stage_action">Enviar ao Drive</string>
+    <string name="comic_drive_cancel_request">Cancelar solicitação</string>
+    <string name="comic_drive_waiting_disk">Aguardando o disco</string>
+    <string name="comic_drive_uploading_label">Enviando para o Google Drive…</string>
+    <string name="comic_drive_available_label">Disponível no Google Drive</string>
+    <string name="comic_drive_dialog_subtitle_none">Este volume está em um disco offline. Solicite suporte no Google Drive para que um dispositivo com o disco envie o arquivo.</string>
+    <string name="comic_drive_dialog_subtitle_requested">Solicitação salva. Assim que um dispositivo com o disco sincronizar, este volume será enviado ao Google Drive.</string>
+    <string name="comic_drive_dialog_subtitle_uploading">Este volume está sendo enviado para o Google Drive.</string>
+    <string name="comic_drive_dialog_not_signed_in">Entre no Google Drive nas Configurações ou vincule a pasta neste dispositivo para ler este volume.</string>
+    <string name="comic_drive_manage_sources">Gerenciar fontes</string>
+    <string name="comic_drive_field_label">Google Drive</string>
 </resources>

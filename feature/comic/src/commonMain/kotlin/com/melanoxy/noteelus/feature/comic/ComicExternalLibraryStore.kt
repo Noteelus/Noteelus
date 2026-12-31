@@ -24,6 +24,7 @@ import com.melanoxy.noteelus.data.drive.CloudComicMetadataDto
 import com.melanoxy.noteelus.data.drive.CloudComicSourceCatalogDto
 import com.melanoxy.noteelus.data.drive.ComicCatalogSyncBridge
 import com.melanoxy.noteelus.data.drive.ComicCoverSyncBridge
+import com.melanoxy.noteelus.data.drive.LocalComicUploadSource
 import com.melanoxy.noteelus.data.drive.isSafeComicCoverKey
 import com.melanoxy.noteelus.data.lan.ComicLanCatalogPayload
 import com.melanoxy.noteelus.data.lan.ComicLanEntryDto
@@ -1678,6 +1679,45 @@ class ComicExternalLibraryStore(
         val jpeg = encodeComicBitmapToJpeg(img.picture, normalizedCrop = null, quality = COVER_THUMB_JPEG_QUALITY)
             ?: return null
         return runCatching { storage.saveComicCover(cacheKey, jpeg) }.getOrNull()
+    }
+
+    // ---- Cloud-backing local file opener ----
+
+    suspend fun openLocalComicForCloudUpload(comicKey: String): LocalComicUploadSource? = withContext(IoDispatcher) {
+        if (!comicKey.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) return@withContext null
+        val candidates = mutex.withLock {
+            loadCachedLocked()
+            val sourcesById = localSources
+                .filter { !it.isCloudSynced && !it.isLanRemote }
+                .associateBy { it.id }
+            if (sourcesById.isEmpty()) return@withLock emptyList()
+            localEntries.mapNotNull { entry ->
+                if (entry.key != comicKey) return@mapNotNull null
+                val src = sourcesById[entry.sourceId] ?: return@mapNotNull null
+                entry to src
+            }
+        }
+        for ((entry, source) in candidates) {
+            val accessible = runCatching { access.probeAccessible(source) }.getOrNull() ?: source.isAccessible
+            if (!accessible) continue
+            val randomAccess = runCatching { access.openRandomAccess(entry.toFileEntry(), source) }.getOrNull()
+                ?: continue
+            if (randomAccess.size <= 0L) {
+                runCatching { randomAccess.close() }
+                continue
+            }
+            val ext = entry.format.extension.ifBlank {
+                entry.fileName.substringAfterLast('.', "cbz").lowercase()
+            }
+            return@withContext LocalComicUploadSource(
+                comicKey = comicKey,
+                fileName = entry.fileName,
+                ext = ext,
+                sizeBytes = randomAccess.size,
+                randomAccess = randomAccess,
+            )
+        }
+        null
     }
 
     // ---- ComicCoverSyncBridge ----

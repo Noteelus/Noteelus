@@ -3067,4 +3067,26 @@
     <string name="comic_duplicates_cancel">Cancel</string>
     <string name="comic_duplicates_deleted_ok">%1$d duplicate files removed.</string>
     <string name="comic_duplicates_readonly_hint">File deletion is only available on desktop. Inspect paths below to clean them manually.</string>
+    <string name="comic_drive_section_title">Google Drive backing</string>
+    <string name="comic_drive_section_hint">Keeps ongoing readings on Google Drive so you can read without the disk. Finished volumes are removed automatically.</string>
+    <string name="comic_drive_auto_back_toggle">Back up ongoing readings on Drive</string>
+    <string name="comic_drive_status_summary">%1$d backed (%2$s) · %3$d requested</string>
+    <string name="comic_drive_status_empty">No volumes backed on Google Drive</string>
+    <string name="comic_drive_sync_now">Sync now</string>
+    <string name="comic_drive_clear_all">Remove all from Drive</string>
+    <string name="comic_drive_badge_available">Drive</string>
+    <string name="comic_drive_badge_requested">Requested</string>
+    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_request_action">Request on Drive</string>
+    <string name="comic_drive_stage_action">Put on Drive</string>
+    <string name="comic_drive_cancel_request">Cancel request</string>
+    <string name="comic_drive_waiting_disk">Waiting for disk</string>
+    <string name="comic_drive_uploading_label">Uploading to Google Drive…</string>
+    <string name="comic_drive_available_label">Available on Google Drive</string>
+    <string name="comic_drive_dialog_subtitle_none">This volume is on an offline disk. Request Google Drive backing so any device with the disk can upload it for you.</string>
+    <string name="comic_drive_dialog_subtitle_requested">Request saved. As soon as a device with the disk syncs, this volume will be uploaded to Google Drive.</string>
+    <string name="comic_drive_dialog_subtitle_uploading">This volume is currently uploading to Google Drive.</string>
+    <string name="comic_drive_dialog_not_signed_in">Sign in to Google Drive in Settings or link the folder on this device to read this volume.</string>
+    <string name="comic_drive_manage_sources">Manage sources</string>
+    <string name="comic_drive_field_label">Google Drive</string>
 </resources>

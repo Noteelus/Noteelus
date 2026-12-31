@@ -85,6 +85,11 @@ const val DRIVE_COMIC_COVER_MANIFEST_NAME = "manifest.json"
 const val DRIVE_COMIC_COVER_MANIFEST_HASH = "manifestHash"
 const val DRIVE_KIND_COMIC_COVER_PACK = "comic-cover-pack"
 const val DRIVE_COMIC_COVER_PACK_ID = "packId"
+const val DRIVE_KIND_COMIC_CLOUD_FOLDER = "comic-cloud"
+const val DRIVE_COMIC_CLOUD_FOLDER_NAME = "ComicCloud"
+const val DRIVE_KIND_COMIC_CLOUD_FILE = "comic-cloud-file"
+const val DRIVE_COMIC_KEY = "comicKey"
+const val DRIVE_COMIC_EXT = "comicExt"
 const val DRIVE_KIND_EXPLORER_ORDER = "explorer-order"
 const val DRIVE_EXPLORER_ORDER_FILE_NAME = "explorer-order.json"
 const val DRIVE_KIND_SEMANTIC_INDEX = "semantic-index"
@@ -365,6 +370,20 @@ class DriveClient(
 
     suspend fun listComicCoverManifestFiles(coversFolderId: String): List<DriveFile> =
         list("'$coversFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMIC_COVER_MANIFEST' } and trashed = false")
+
+    suspend fun findComicCloudFolder(rootId: String): DriveFile? =
+        list("'$rootId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMIC_CLOUD_FOLDER' } and trashed = false").firstOrNull()
+
+    suspend fun findOrCreateComicCloudFolder(rootId: String): DriveFile =
+        findComicCloudFolder(rootId)
+            ?: createFolder(
+                name = DRIVE_COMIC_CLOUD_FOLDER_NAME,
+                parentId = rootId,
+                appProperties = mapOf(DRIVE_KIND to DRIVE_KIND_COMIC_CLOUD_FOLDER),
+            )
+
+    suspend fun listComicCloudFiles(cloudFolderId: String): List<DriveFile> =
+        list("'$cloudFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_COMIC_CLOUD_FILE' } and trashed = false")
 
     suspend fun listSemanticIndexFiles(spaceFolderId: String): List<DriveFile> =
         list("'$spaceFolderId' in parents and appProperties has { key='$DRIVE_KIND' and value='$DRIVE_KIND_SEMANTIC_INDEX' } and trashed = false")

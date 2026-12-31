@@ -3033,4 +3033,26 @@
     <string name="comic_duplicates_cancel">取消</string>
     <string name="comic_duplicates_deleted_ok">已移除 %1$d 个重复文件。</string>
     <string name="comic_duplicates_readonly_hint">仅桌面端支持删除文件。请查看下方路径手动清理。</string>
+    <string name="comic_drive_section_title">Google Drive 云端支持</string>
+    <string name="comic_drive_section_hint">将正在阅读的卷保留在 Google Drive 上，无需硬盘也能阅读。读完后将自动删除。</string>
+    <string name="comic_drive_auto_back_toggle">在 Drive 上备份正在阅读的内容</string>
+    <string name="comic_drive_status_summary">%1$d 卷已就绪 (%2$s) · %3$d 卷已请求</string>
+    <string name="comic_drive_status_empty">Google Drive 上暂无漫画卷</string>
+    <string name="comic_drive_sync_now">立即同步</string>
+    <string name="comic_drive_clear_all">从 Drive 全部移除</string>
+    <string name="comic_drive_badge_available">Drive</string>
+    <string name="comic_drive_badge_requested">已请求</string>
+    <string name="comic_drive_badge_uploading">%1$d%%</string>
+    <string name="comic_drive_request_action">请求上传到 Drive</string>
+    <string name="comic_drive_stage_action">上传到 Drive</string>
+    <string name="comic_drive_cancel_request">取消请求</string>
+    <string name="comic_drive_waiting_disk">等待硬盘</string>
+    <string name="comic_drive_uploading_label">正在上传至 Google Drive…</string>
+    <string name="comic_drive_available_label">已在 Google Drive 就绪</string>
+    <string name="comic_drive_dialog_subtitle_none">该卷位于离线硬盘上。请求 Google Drive 支持后，连接硬盘的设备将自动上传。</string>
+    <string name="comic_drive_dialog_subtitle_requested">请求已保存。当连接硬盘的设备同步时，此卷将上传至 Google Drive。</string>
+    <string name="comic_drive_dialog_subtitle_uploading">此卷正在上传至 Google Drive。</string>
+    <string name="comic_drive_dialog_not_signed_in">请在设置中登录 Google Drive，或在此设备上关联文件夹以阅读此卷。</string>
+    <string name="comic_drive_manage_sources">管理来源</string>
+    <string name="comic_drive_field_label">Google Drive</string>
 </resources>

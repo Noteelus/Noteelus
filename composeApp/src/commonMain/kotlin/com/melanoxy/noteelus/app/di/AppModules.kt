@@ -287,6 +287,19 @@ val repositoryModule = module {
             },
             onLocalSourcesChanged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.notifyLocalCatalogChanged()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.triggerCloudFilesSync()
+            },
+        )
+    }
+    single {
+        val koinScope = this
+        val store = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>()
+        com.melanoxy.noteelus.feature.comic.ComicCloudBackingStore(
+            preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
+            storage = get(),
+            openLocalForUpload = store::openLocalComicForCloudUpload,
+            onChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
             },
         )
     }
@@ -393,6 +406,7 @@ val repositoryModule = module {
             continueIgnoreBridge = get<com.melanoxy.noteelus.feature.comic.ComicContinueIgnoreStore>(),
             readingOrderBridge = get<com.melanoxy.noteelus.feature.comic.ComicReadingOrderStore>(),
             coverBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
+            cloudBackingBridge = get<com.melanoxy.noteelus.feature.comic.ComicCloudBackingStore>(),
             scope = get(),
         )
     }

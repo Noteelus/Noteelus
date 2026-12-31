@@ -74,6 +74,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
@@ -84,6 +85,9 @@ import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.comic_badge_manga_rtl
 import com.melanoxy.noteelus.core.resources.comic_browse_heading
+import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
+import com.melanoxy.noteelus.core.resources.comic_drive_badge_requested
+import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
 import com.melanoxy.noteelus.core.resources.comic_info_title
 import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import com.melanoxy.noteelus.core.resources.comic_library_back_to_library
@@ -145,6 +149,8 @@ internal fun ComicSeriesDetailView(
     onToggleFavorite: (ComicLibraryItem, Boolean) -> Unit,
     onEditComic: (ComicLibraryItem) -> Unit,
     onToggleRead: ((ComicLibraryItem, Boolean) -> Unit)? = null,
+    onRequestDriveBacking: ((ComicLibraryItem, Boolean) -> Unit)? = null,
+    isDriveSignedIn: Boolean = false,
     semanticTargetKey: String? = null,
     allSeriesGroups: List<ComicSeriesGroup> = emptyList(),
     onSearchTag: ((String) -> Unit)? = null,
@@ -1741,8 +1747,85 @@ private fun ComicSeriesVolumeTile(
                 }
             }
 
-            // Offline badge when external volume is unreachable
-            if (issue.isOfflineUnavailable) {
+            // Offline / Drive backing badge
+            if (issue.driveBackingState == ComicDriveBackingState.UPLOADING) {
+                val pct = ((issue.driveUploadProgress ?: 0f) * 100f).toInt().coerceIn(0, 99)
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color.Black.copy(alpha = 0.76f))
+                        .border(0.75.dp, colors.accent.copy(alpha = 0.55f), RoundedCornerShape(5.dp))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Cloud,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.comic_drive_badge_uploading, pct),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    )
+                }
+            } else if (issue.driveBackingState == ComicDriveBackingState.AVAILABLE) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Cloud,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.comic_drive_badge_available),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            } else if (issue.isOfflineUnavailable && issue.driveBackingState == ComicDriveBackingState.REQUESTED) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, end = 6.dp, bottom = 8.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xE61E3A5F))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Cloud,
+                        contentDescription = null,
+                        tint = Color(0xFFBAE6FD),
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.comic_drive_badge_requested),
+                        color = Color(0xFFE0F2FE),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            } else if (issue.isOfflineUnavailable) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
