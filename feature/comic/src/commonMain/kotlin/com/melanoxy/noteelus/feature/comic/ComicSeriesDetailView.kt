@@ -1567,6 +1567,11 @@ private fun ComicSeriesVolumeTile(
     val isOffline = issue.isOfflineUnavailable
     val liftY by animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-4).dp) else 0.dp, animationSpec = tween(140))
     val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
+    val readOverlayAlpha by animateFloatAsState(
+        targetValue = if (issue.progress.isRead && !isHovered) 1f else 0f,
+        animationSpec = tween(160),
+        label = "volReadOverlay",
+    )
 
     val coverShape = RoundedCornerShape(6.dp)
     val borderWidth = if (isHovered || isActiveReading) 1.5.dp else 1.dp
@@ -1619,6 +1624,36 @@ private fun ComicSeriesVolumeTile(
                 isOffline = isOffline,
                 modifier = Modifier.fillMaxSize(),
             )
+
+            if (readOverlayAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.38f * readOverlayAlpha)),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(44.dp)
+                        .graphicsLayer {
+                            alpha = readOverlayAlpha
+                            val s = 0.86f + 0.14f * readOverlayAlpha
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CircleShape)
+                        .background(readGreen.copy(alpha = 0.92f))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.88f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = ComicCheckIcon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
 
             // Top-left frosted dark #N badge
             issue.effectiveIssueNumber?.let { num ->
@@ -1711,22 +1746,6 @@ private fun ComicSeriesVolumeTile(
                                 modifier = Modifier.size(13.dp),
                             )
                         }
-                    }
-                }
-                issue.progress.isRead -> {
-                    Box(
-                        modifier = topRightMod
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(readGreen),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ComicCheckIcon,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp),
-                        )
                     }
                 }
                 issue.isFavorite -> {

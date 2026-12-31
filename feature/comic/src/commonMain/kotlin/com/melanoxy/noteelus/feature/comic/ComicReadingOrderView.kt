@@ -1,5 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -509,7 +512,8 @@ internal fun ComicReadingOrderView(
                                         add("#${readoutItem.position}")
                                         val st = buildString {
                                             append(readoutItem.displaySeries)
-                                            if (readoutItem.displayIssue.isNotBlank()) append(" T.${readoutItem.displayIssue}")
+                                            val issueLabel = formatReadingOrderIssueLabel(readoutItem.displayIssue)
+                                            if (issueLabel.isNotBlank()) append(" $issueLabel")
                                         }
                                         add(st)
                                         add(readoutItem.displayTitle)
@@ -769,7 +773,8 @@ internal fun ComicReadingOrderView(
                                 }
                                 val metaLine = buildList {
                                     add(focusedItem.displaySeries)
-                                    if (focusedItem.displayIssue.isNotBlank()) add("T.${focusedItem.displayIssue}")
+                                    val issueLabel = formatReadingOrderIssueLabel(focusedItem.displayIssue)
+                                    if (issueLabel.isNotBlank()) add(issueLabel)
                                     if (focusedItem.entry.subSeries.isNotBlank()) add(focusedItem.entry.subSeries)
                                     if (focusedItem.entry.releaseDateIso.isNotBlank()) {
                                         add(formatReadingOrderDateShort(focusedItem.entry.releaseDateIso))
@@ -1090,6 +1095,13 @@ private fun OverviewCoverTile(
     val isHovered by interactionSource.collectIsHoveredAsState()
     LaunchedEffect(isHovered) { onHoverChange(isHovered) }
 
+    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
+    val readOverlayAlpha by animateFloatAsState(
+        targetValue = if (item.isRead && !isHovered) 1f else 0f,
+        animationSpec = tween(150),
+        label = "tileReadOverlay",
+    )
+
     val shape = RoundedCornerShape(4.dp)
     val borderColor = when {
         isFrontier || isFocused -> colors.accent
@@ -1106,8 +1118,7 @@ private fun OverviewCoverTile(
             .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
             .clip(shape)
             .background(if (item.isOwned) colors.insetBg else Color.Transparent)
-            .border(borderW, borderColor, shape)
-            .alpha(if (item.isRead && !isFocused && !isFrontier) 0.58f else 1f),
+            .border(borderW, borderColor, shape),
     ) {
         val lib = item.libraryItem
         if (lib != null) {
@@ -1132,6 +1143,30 @@ private fun OverviewCoverTile(
                 )
             }
         }
+        if (readOverlayAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.38f * readOverlayAlpha)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(22.dp)
+                    .graphicsLayer {
+                        alpha = readOverlayAlpha
+                        val s = 0.86f + 0.14f * readOverlayAlpha
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .clip(CircleShape)
+                    .background(readGreen.copy(alpha = 0.92f))
+                    .border(1.dp, Color.White.copy(alpha = 0.88f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(13.dp))
+            }
+        }
         // Compact #pos badge
         Box(
             modifier = Modifier
@@ -1148,19 +1183,6 @@ private fun OverviewCoverTile(
                 softWrap = false,
                 style = NoteeStyle().copy(fontSize = 7.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             )
-        }
-        if (item.isRead) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(2.dp)
-                    .size(11.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.75f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(7.dp))
-            }
         }
     }
 }
@@ -1354,6 +1376,14 @@ private fun ReadingStripCard(
     onClick: () -> Unit,
 ) {
     val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
+    val readOverlayAlpha by animateFloatAsState(
+        targetValue = if (item.isRead && !isHovered) 1f else 0f,
+        animationSpec = tween(160),
+        label = "stripReadOverlay",
+    )
     val shape = RoundedCornerShape(7.dp)
     val borderColor = when {
         isFrontier || isFocused -> colors.accent
@@ -1362,8 +1392,9 @@ private fun ReadingStripCard(
     Column(
         modifier = Modifier
             .width(width)
+            .hoverable(interactionSource)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(
@@ -1372,8 +1403,7 @@ private fun ReadingStripCard(
                 .height(coverHeight)
                 .clip(shape)
                 .background(if (item.isOwned) colors.insetBg else colors.cardBg)
-                .border(if (isFrontier || isFocused) 2.dp else 1.dp, borderColor, shape)
-                .alpha(if (item.isRead && !isFocused && !isFrontier) 0.65f else 1f),
+                .border(if (isFrontier || isFocused) 2.dp else 1.dp, borderColor, shape),
         ) {
             val lib = item.libraryItem
             if (lib != null) {
@@ -1413,6 +1443,30 @@ private fun ReadingStripCard(
                     )
                 }
             }
+            if (readOverlayAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.38f * readOverlayAlpha)),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(44.dp)
+                        .graphicsLayer {
+                            alpha = readOverlayAlpha
+                            val s = 0.86f + 0.14f * readOverlayAlpha
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CircleShape)
+                        .background(readGreen.copy(alpha = 0.92f))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.88f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -1433,19 +1487,6 @@ private fun ReadingStripCard(
                     ),
                 )
             }
-            if (item.isRead) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.75f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(10.dp))
-                }
-            }
         }
         Text(
             text = item.displayTitle,
@@ -1456,7 +1497,8 @@ private fun ReadingStripCard(
         )
         val sub = buildList {
             add(item.displaySeries)
-            if (item.displayIssue.isNotBlank()) add("T.${item.displayIssue}")
+            val issueLabel = formatReadingOrderIssueLabel(item.displayIssue)
+            if (issueLabel.isNotBlank()) add(issueLabel)
         }.joinToString(" · ")
         Text(
             text = sub,
@@ -1569,7 +1611,8 @@ private fun ReadingOrderQuickDetailDialog(
                     Text(
                         text = buildList {
                             add(item.displaySeries)
-                            if (item.displayIssue.isNotBlank()) add("T.${item.displayIssue}")
+                            val issueLabel = formatReadingOrderIssueLabel(item.displayIssue)
+                            if (issueLabel.isNotBlank()) add(issueLabel)
                             if (item.entry.releaseDateIso.isNotBlank()) {
                                 add(formatReadingOrderDateShort(item.entry.releaseDateIso))
                             }
@@ -1663,4 +1706,10 @@ private fun ReadingOrderQuickDetailDialog(
             }
         }
     }
+}
+
+private fun formatReadingOrderIssueLabel(issue: String): String {
+    val trimmed = issue.trim()
+    if (trimmed.isEmpty()) return ""
+    return if (trimmed.first().isDigit()) "T.$trimmed" else trimmed
 }
