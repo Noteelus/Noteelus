@@ -826,6 +826,17 @@ private fun ComicLibraryScreenImpl(
         }
     }
     val isFolderBrowseMode = viewMode == ComicLibraryViewMode.SERIES && searchQuery.isBlank()
+    val folderReadingOrders = remember(isFolderBrowseMode, currentFolderPath, readingOrders, items, filter) {
+        if (isFolderBrowseMode && currentFolderPath.isNotEmpty() && filter == ComicLibraryFilter.ALL && readingOrders.isNotEmpty()) {
+            findFolderReadingOrders(
+                orders = readingOrders,
+                folderItems = itemsInsideComicFolder(items, currentFolderPath),
+                allItems = items,
+            )
+        } else {
+            emptyList()
+        }
+    }
     val expandedAlbumItem = remember(expandedAlbumKey, items) {
         expandedAlbumKey?.let { key -> items.firstOrNull { it.uniqueKey == key } }
     }
@@ -853,14 +864,12 @@ private fun ComicLibraryScreenImpl(
         }
     }
     val activeSemanticKey = remember(activeSeriesGroup, derived.allSeriesGroups, expandedAlbumItem) {
-        when {
-            expandedAlbumItem != null -> "album|${expandedAlbumItem.uniqueKey}"
-            activeSeriesGroup != null -> resolveCanonicalSemanticSeriesKey(
-                group = activeSeriesGroup,
+        activeSeriesGroup?.let { group ->
+            resolveCanonicalSemanticSeriesKey(
+                group = group,
                 allSeriesGroups = derived.allSeriesGroups,
-                expandedAlbumItem = null,
+                expandedAlbumItem = expandedAlbumItem,
             )
-            else -> null
         }
     }
     val openAlbumDetail: (ComicLibraryItem, List<ComicLibraryItem>) -> Unit = { album, playlist ->
@@ -1846,6 +1855,17 @@ private fun ComicLibraryScreenImpl(
 
                             if (displayLayout == ComicLibraryDisplayLayout.LIST) {
                                 if (isFolderBrowseMode) {
+                                    items(folderReadingOrders, key = { "folder_ro_list_${it.order.id}" }) { folderOrder ->
+                                        ComicFolderReadingOrderListCard(
+                                            item = folderOrder,
+                                            loadCover = loadCover,
+                                            onClick = {
+                                                selectedReadingOrderId = folderOrder.order.id
+                                                adHocReadingOrderSeries = null
+                                                readingOrderScreenOpen = true
+                                            },
+                                        )
+                                    }
                                     items(browseEntries, key = { "blist_${it.uniqueKey}" }) { entry ->
                                         when (entry) {
                                             is ComicBrowseEntry.Subfolder -> ComicEditorialListCard(
@@ -1919,6 +1939,18 @@ private fun ComicLibraryScreenImpl(
                                 }
                             } else {
                                 if (isFolderBrowseMode) {
+                                    items(folderReadingOrders, key = { "folder_ro_grid_${it.order.id}" }) { folderOrder ->
+                                        ComicFolderReadingOrderTile(
+                                            item = folderOrder,
+                                            compact = isPhoneGrid,
+                                            loadCover = loadCover,
+                                            onClick = {
+                                                selectedReadingOrderId = folderOrder.order.id
+                                                adHocReadingOrderSeries = null
+                                                readingOrderScreenOpen = true
+                                            },
+                                        )
+                                    }
                                     items(browseEntries, key = { "bgrid_${it.uniqueKey}" }) { entry ->
                                         when (entry) {
                                             is ComicBrowseEntry.Subfolder -> ComicSubfolderCollectorTile(

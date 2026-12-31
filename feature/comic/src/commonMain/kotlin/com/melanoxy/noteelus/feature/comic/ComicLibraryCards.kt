@@ -83,6 +83,8 @@ import com.melanoxy.noteelus.core.resources.comic_library_subfolders_count
 import com.melanoxy.noteelus.core.resources.comic_library_volumes_short
 import com.melanoxy.noteelus.core.resources.comic_progress_page
 import com.melanoxy.noteelus.core.resources.comic_read_badge
+import com.melanoxy.noteelus.core.resources.comic_reading_order_short_label
+import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -1067,6 +1069,334 @@ internal fun ComicSeriesStackTile(
                 overflow = TextOverflow.Ellipsis,
                 style = NoteeStyle().copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
             )
+        }
+    }
+}
+
+/**
+ * First-class Reading Order card displayed inside a Collection folder in **Dossiers** grid mode.
+ */
+@Composable
+internal fun ComicFolderReadingOrderTile(
+    item: FolderReadingOrderItem,
+    compact: Boolean,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    onClick: () -> Unit,
+) {
+    val colors = Notee.colors
+    val density = LocalDensity.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val liftY by animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
+    val midOffsetY by animateDpAsState(if (isHovered) (-7.5).dp else (-5.5).dp, animationSpec = tween(160))
+    val backOffsetY by animateDpAsState(if (isHovered) (-14).dp else (-11).dp, animationSpec = tween(180))
+    val hoverFraction by animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
+
+    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
+    val isComplete = item.totalCount > 0 && item.readCount >= item.totalCount
+    val progress = if (item.totalCount > 0) (item.readCount.toFloat() / item.totalCount.toFloat()).coerceIn(0f, 1f) else 0f
+    val lead = item.coverItems.firstOrNull()
+    val mid = item.coverItems.getOrNull(1)
+    val back = item.coverItems.getOrNull(2)
+    val coverShape = RoundedCornerShape(6.dp)
+    val frontBorderColor = if (isHovered) colors.accent else colors.accent.copy(alpha = 0.55f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (compact) 12.dp else 14.dp)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f),
+        ) {
+            if (back != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp)
+                        .graphicsLayer { translationY = with(density) { backOffsetY.toPx() } }
+                        .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.7f),
+                ) {
+                    ComicCoverArtBox(
+                        item = back,
+                        loadCover = loadCover,
+                        widthPx = 220,
+                        showFallbackTitle = false,
+                        cornerRadius = 6.dp,
+                        dimOverlayAlpha = if (colors.isDark) 0.34f else 0.22f,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            if (mid != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp)
+                        .graphicsLayer { translationY = with(density) { midOffsetY.toPx() } }
+                        .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.85f),
+                ) {
+                    ComicCoverArtBox(
+                        item = mid,
+                        loadCover = loadCover,
+                        widthPx = 240,
+                        showFallbackTitle = false,
+                        cornerRadius = 6.dp,
+                        dimOverlayAlpha = if (colors.isDark) 0.16f else 0.10f,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = with(density) { liftY.toPx() } }
+                    .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = hoverFraction)
+                    .clip(coverShape),
+            ) {
+                if (lead != null) {
+                    ComicCoverArtBox(
+                        item = lead,
+                        loadCover = loadCover,
+                        widthPx = 300,
+                        cornerRadius = 6.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(colors.insetBg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ComicReadingOrderIcon,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.32f)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.62f),
+                            ),
+                        ),
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(colors.accent)
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = ComicReadingOrderIcon,
+                        contentDescription = null,
+                        tint = colors.onAccent,
+                        modifier = Modifier.size(11.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.comic_reading_order_title),
+                        color = colors.onAccent,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
+                if (item.totalCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(3.5.dp)
+                            .background(Color.Black.copy(alpha = 0.45f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(progress)
+                                .background(if (isComplete) readGreen else colors.accent),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .border(if (isHovered) 1.5.dp else 1.dp, frontBorderColor, coverShape),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = item.order.title,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            )
+            val subtitle = if (item.frontierItem != null && !isComplete) {
+                "#${item.frontierItem.position} · ${item.readCount}/${item.totalCount}"
+            } else {
+                "${stringResource(Res.string.comic_reading_order_short_label)} · ${item.readCount}/${item.totalCount}"
+            }
+            Text(
+                text = subtitle,
+                color = if (isComplete) readGreen else colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(
+                    fontSize = 11.5.sp,
+                    fontWeight = if (isComplete) FontWeight.Medium else FontWeight.Normal,
+                    fontFeatureSettings = "tnum",
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * First-class Reading Order row displayed inside a Collection folder in **Dossiers** list mode.
+ */
+@Composable
+internal fun ComicFolderReadingOrderListCard(
+    item: FolderReadingOrderItem,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    onClick: () -> Unit,
+) {
+    val colors = Notee.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
+    val isComplete = item.totalCount > 0 && item.readCount >= item.totalCount
+    val progress = if (item.totalCount > 0) (item.readCount.toFloat() / item.totalCount.toFloat()).coerceIn(0f, 1f) else 0f
+    val lead = item.coverItems.firstOrNull()
+    val rowShape = RoundedCornerShape(10.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(rowShape)
+            .background(if (colors.isDark) colors.menuBg else colors.cardBg)
+            .border(1.dp, if (isHovered) colors.accent.copy(alpha = 0.72f) else colors.accent.copy(alpha = 0.35f), rowShape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 48.dp, height = 68.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(colors.insetBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (lead != null) {
+                ComicCoverArtBox(
+                    item = lead,
+                    loadCover = loadCover,
+                    widthPx = 120,
+                    showFallbackTitle = false,
+                    cornerRadius = 6.dp,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = ComicReadingOrderIcon,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = ComicReadingOrderIcon,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.comic_reading_order_title),
+                        color = colors.accent,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+            Text(
+                text = item.order.title,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            )
+            val subtitle = if (item.frontierItem != null && !isComplete) {
+                "#${item.frontierItem.position} · ${item.readCount}/${item.totalCount}"
+            } else {
+                "${stringResource(Res.string.comic_reading_order_short_label)} · ${item.readCount}/${item.totalCount}"
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(progress)
+                            .clip(CircleShape)
+                            .background(if (isComplete) readGreen else colors.accent),
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    color = if (isComplete) readGreen else colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
+                )
+            }
         }
     }
 }

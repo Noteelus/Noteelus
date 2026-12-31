@@ -219,6 +219,8 @@ class ComicReadingOrderTest {
         sourceId: String = "src-1",
         originLabel: String = "Disque BD",
         series: String? = null,
+        issue: String? = null,
+        isRead: Boolean = false,
     ): ComicLibraryItem = ComicLibraryItem(
         storedName = id,
         path = "/fake/$relativePath",
@@ -235,7 +237,12 @@ class ComicReadingOrderTest {
         isExternal = true,
         externalSourceId = sourceId,
         externalRelativePath = relativePath,
-        progress = ComicCardProgress(seriesOverride = series, pageCount = 48),
+        progress = ComicCardProgress(
+            seriesOverride = series,
+            issueNumberOverride = issue,
+            isRead = isRead,
+            pageCount = 48,
+        ),
     )
 
     @Test
@@ -344,6 +351,87 @@ class ComicReadingOrderTest {
         assertEquals(
             "series|A Game of Thrones - Le Trône de fer",
             resolveCanonicalSemanticSeriesKey(folderGroup, listOf(canonicalAlt, canonicalMain)),
+        )
+    }
+
+    @Test
+    fun findFolderReadingOrdersMatchesCollectionFolderAndPicksFrontierCover() {
+        val elfes1 = fakeExternalItem(id = "e1", relativePath = "Terre d'Arran/Elfes T01-T35/Elfes T01.cbz", series = "Elfes", issue = "01", isRead = true)
+        val nains1 = fakeExternalItem(id = "n1", relativePath = "Terre d'Arran/Nains T01-T25/Nains T01.cbz", series = "Nains", issue = "01", isRead = false)
+        val other = fakeExternalItem(id = "o1", relativePath = "Autre/Berserk/Berserk T01.cbz", series = "Berserk", issue = "01", isRead = false)
+        val all = listOf(elfes1, nains1, other)
+
+        val arranOrder = ComicReadingOrderDto(
+            id = "ro_arran",
+            title = "Les Terres d'Arran",
+            sortRule = ComicReadingOrderDto.SORT_RULE_MANUAL,
+            entries = listOf(
+                ComicReadingOrderEntryDto(uid = "1", comicKey = elfes1.storedName, seriesName = "Elfes", tomeNumber = "01", title = "Elfes T01", manualOrder = 0),
+                ComicReadingOrderEntryDto(uid = "2", comicKey = nains1.storedName, seriesName = "Nains", tomeNumber = "01", title = "Nains T01", manualOrder = 1),
+            ),
+        )
+
+        val inArran = findFolderReadingOrders(listOf(arranOrder), itemsInsideComicFolder(all, listOf("Terre d'Arran")), all)
+        assertEquals(1, inArran.size)
+        assertEquals("ro_arran", inArran.single().order.id)
+        assertEquals(1, inArran.single().readCount)
+        assertEquals(2, inArran.single().totalCount)
+        assertEquals(nains1.uniqueKey, inArran.single().coverItems.first().uniqueKey)
+
+        assertTrue(findFolderReadingOrders(listOf(arranOrder), itemsInsideComicFolder(all, emptyList()), all).isEmpty())
+        assertTrue(findFolderReadingOrders(listOf(arranOrder), itemsInsideComicFolder(all, listOf("Autre")), all).isEmpty())
+    }
+
+    @Test
+    fun resolveCanonicalSemanticSeriesKeyDistinguishesNonStandaloneSingleAlbumFromStandaloneBucket() {
+        val cellulePoison = fakeExternalItem(
+            id = "cp1",
+            relativePath = "Cellule Poison Integrale 2023.cbz",
+            series = "Cellule Poison Integrale",
+        )
+        val standaloneAlbum = fakeExternalItem(
+            id = "sa1",
+            relativePath = "Divers/One Shot.cbz",
+            series = null,
+        )
+        val cpGroup = ComicSeriesGroup(
+            seriesName = "Cellule Poison Integrale",
+            isStandaloneBucket = false,
+            items = listOf(cellulePoison),
+        )
+        val standaloneBucket = ComicSeriesGroup(
+            seriesName = "Albums indépendants",
+            isStandaloneBucket = true,
+            items = listOf(standaloneAlbum),
+        )
+        val allGroups = listOf(cpGroup, standaloneBucket)
+
+        assertEquals(
+            "series|Cellule Poison Integrale",
+            resolveCanonicalSemanticSeriesKey(cpGroup, allGroups),
+        )
+        assertEquals(
+            "series|Cellule Poison Integrale",
+            resolveCanonicalSemanticSeriesKey(
+                ComicSeriesGroup("Cellule Poison Integrale 2023", isStandaloneBucket = false, items = listOf(cellulePoison)),
+                allGroups,
+                expandedAlbumItem = cellulePoison,
+            ),
+        )
+        assertEquals(
+            "album|${standaloneAlbum.uniqueKey}",
+            resolveCanonicalSemanticSeriesKey(
+                ComicSeriesGroup("One Shot", isStandaloneBucket = false, items = listOf(standaloneAlbum)),
+                allGroups,
+                expandedAlbumItem = standaloneAlbum,
+            ),
+        )
+        assertEquals(
+            "album|${standaloneAlbum.uniqueKey}",
+            resolveCanonicalSemanticSeriesKey(
+                ComicSeriesGroup("One Shot", isStandaloneBucket = false, items = listOf(standaloneAlbum)),
+                allGroups,
+            ),
         )
     }
 }

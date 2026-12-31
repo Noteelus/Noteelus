@@ -1539,6 +1539,24 @@ private fun externalItemFolderSegments(
 }
 
 /**
+ * Returns every external comic item located inside [folderPath] (including nested subfolders).
+ */
+fun itemsInsideComicFolder(
+    items: List<ComicLibraryItem>,
+    folderPath: List<String>,
+): List<ComicLibraryItem> {
+    if (folderPath.isEmpty()) return emptyList()
+    val multiSource = hasMultipleExternalSources(items)
+    return items.filter { item ->
+        if (!item.isExternal) return@filter false
+        val segments = externalItemFolderSegments(item, multiSource)
+        segments.size >= folderPath.size && folderPath.indices.all { idx ->
+            segments[idx].equals(folderPath[idx], ignoreCase = true)
+        }
+    }
+}
+
+/**
  * Resolves the ancestor collection folder path to display as a breadcrumb in Series Detail.
  * Returns the parent collection segments (e.g. `["Terre d'Arran"]` for `Terre d'Arran/Elfes T01-T35/Elfes T01.cbz`
  * or for a standalone album sitting directly inside `Terre d'Arran/` alongside other entries),
@@ -1743,6 +1761,11 @@ fun buildComicFolderView(
 
 /**
  * Resolves the canonical key under which a comic series or album is indexed in `semantic_vector`.
+ * Mirrors [buildComicSemanticSeriesInputs]: every non-standalone [ComicSeriesGroup] is indexed
+ * under its `series|...` `uniqueKey` even when it contains a single album (such as an intégrale
+ * or one-shot grouped under its own series name). Only items sitting inside an
+ * `isStandaloneBucket` group are indexed under `album|<item.uniqueKey>`.
+ *
  * Series opened from **Dossiers** mode carry a folder-derived `uniqueKey` (e.g.
  * `series|Le Trône de fer (Albums T01-T06)`) that does not exist in `semantic_vector`; this maps
  * it back to the best-matching canonical entry from [allSeriesGroups].
@@ -1752,19 +1775,20 @@ fun resolveCanonicalSemanticSeriesKey(
     allSeriesGroups: List<ComicSeriesGroup>,
     expandedAlbumItem: ComicLibraryItem? = null,
 ): String {
-    if (expandedAlbumItem != null) return "album|${expandedAlbumItem.uniqueKey}"
-    if (group.items.size == 1) return "album|${group.leadItem.uniqueKey}"
-    if (allSeriesGroups.any { !it.isStandaloneBucket && it.uniqueKey == group.uniqueKey }) {
+    if (expandedAlbumItem == null &&
+        allSeriesGroups.any { !it.isStandaloneBucket && it.uniqueKey == group.uniqueKey }
+    ) {
         return group.uniqueKey
     }
-    val groupItemKeys = group.items.mapTo(HashSet(group.items.size)) { it.uniqueKey }
-    val leadKey = group.leadItem.uniqueKey
+    val targetItemKeys = expandedAlbumItem?.let { setOf(it.uniqueKey) }
+        ?: group.items.mapTo(HashSet(group.items.size)) { it.uniqueKey }
+    val leadKey = (expandedAlbumItem ?: group.leadItem).uniqueKey
     var bestGroup: ComicSeriesGroup? = null
     var bestOverlap = 0
     var bestContainsLead = false
     for (candidate in allSeriesGroups) {
         if (candidate.isStandaloneBucket) continue
-        val overlap = candidate.items.count { it.uniqueKey in groupItemKeys }
+        val overlap = candidate.items.count { it.uniqueKey in targetItemKeys }
         if (overlap == 0) continue
         val containsLead = candidate.items.any { it.uniqueKey == leadKey }
         val isBetter = when {
@@ -1781,10 +1805,10 @@ fun resolveCanonicalSemanticSeriesKey(
         }
     }
     if (bestGroup != null) {
-        return if (bestGroup.items.size == 1) "album|${bestGroup.leadItem.uniqueKey}" else bestGroup.uniqueKey
+        return bestGroup.uniqueKey
     }
     val inStandalone = allSeriesGroups.any { sg ->
         sg.isStandaloneBucket && sg.items.any { it.uniqueKey == leadKey }
     }
-    return if (inStandalone) "album|$leadKey" else group.uniqueKey
+    return if (inStandalone || expandedAlbumItem != null) "album|$leadKey" else group.uniqueKey
 }

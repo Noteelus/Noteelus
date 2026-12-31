@@ -373,3 +373,89 @@ fun buildAdHocSeriesReadingOrder(group: ComicSeriesGroup): ComicReadingOrderDto 
         sortRule = ComicReadingOrderDto.SORT_RULE_SERIES,
         includeMissing = true,
     )
+
+data class FolderReadingOrderItem(
+    val order: ComicReadingOrderDto,
+    val resolvedItems: List<ResolvedReadingOrderItem>,
+    val frontierItem: ResolvedReadingOrderItem?,
+    val readCount: Int,
+    val totalCount: Int,
+    val coverItems: List<ComicLibraryItem>,
+)
+
+/**
+ * Finds saved reading orders that meaningfully cover the comics inside a Collection folder
+ * (at least 2 owned entries inside the folder, or the single entry if it is a 1-issue order).
+ */
+fun findFolderReadingOrders(
+    orders: List<ComicReadingOrderDto>,
+    folderItems: List<ComicLibraryItem>,
+    allItems: List<ComicLibraryItem>,
+): List<FolderReadingOrderItem> {
+    if (orders.isEmpty() || folderItems.isEmpty()) return emptyList()
+    val folderUniqueKeys = folderItems.mapTo(HashSet(folderItems.size)) { it.uniqueKey }
+    val folderStoredNames = folderItems.mapTo(HashSet(folderItems.size)) { it.storedName }
+    val matches = mutableListOf<Pair<Int, FolderReadingOrderItem>>()
+
+    for (order in orders) {
+        if (order.deletedAt != null) continue
+        val resolved = resolveReadingOrderEntries(order, allItems)
+        if (resolved.isEmpty()) continue
+        var ownedInFolder = 0
+        var ownedTotal = 0
+        for (item in resolved) {
+            val lib = item.libraryItem ?: continue
+            ownedTotal++
+            if (lib.uniqueKey in folderUniqueKeys || lib.storedName in folderStoredNames) {
+                ownedInFolder++
+            }
+        }
+        val qualifies = ownedInFolder >= 2 || (ownedInFolder == 1 && ownedTotal == 1)
+        if (!qualifies) continue
+
+        val readCount = resolved.count { it.isRead }
+        val frontierIdx = resolved.indexOfFirst { !it.isRead }.let { if (it >= 0) it else resolved.lastIndex.coerceAtLeast(0) }
+        val frontierItem = resolved.getOrNull(frontierIdx)
+
+        val picked = mutableListOf<ComicLibraryItem>()
+        val pickedKeys = mutableSetOf<String>()
+        val pickedSeries = mutableSetOf<String>()
+
+        frontierItem?.libraryItem?.let { lib ->
+            picked += lib
+            pickedKeys += lib.uniqueKey
+            pickedSeries += frontierItem.seriesKey
+        }
+        val ownedResolved = resolved.filter { it.libraryItem != null }
+        val orderedCandidates = ownedResolved.filter { it.libraryItem?.coverPosterPath != null } +
+            ownedResolved.filter { it.libraryItem?.coverPosterPath == null }
+        for (cand in orderedCandidates) {
+            if (picked.size >= 3) break
+            val lib = cand.libraryItem ?: continue
+            if (lib.uniqueKey in pickedKeys || cand.seriesKey in pickedSeries) continue
+            picked += lib
+            pickedKeys += lib.uniqueKey
+            pickedSeries += cand.seriesKey
+        }
+        for (cand in orderedCandidates) {
+            if (picked.size >= 3) break
+            val lib = cand.libraryItem ?: continue
+            if (lib.uniqueKey in pickedKeys) continue
+            picked += lib
+            pickedKeys += lib.uniqueKey
+        }
+
+        matches += ownedInFolder to FolderReadingOrderItem(
+            order = order,
+            resolvedItems = resolved,
+            frontierItem = frontierItem,
+            readCount = readCount,
+            totalCount = resolved.size,
+            coverItems = picked,
+        )
+    }
+
+    return matches
+        .sortedWith(compareByDescending<Pair<Int, FolderReadingOrderItem>> { it.first }.thenBy { it.second.order.title.lowercase() })
+        .map { it.second }
+}
