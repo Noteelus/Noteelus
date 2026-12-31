@@ -310,6 +310,7 @@
     <string name="composition_attachment_missing">arquivo não está neste dispositivo</string>
     <string name="composition_attachment_coming">Baixando do Google Drive…</string>
     <string name="composition_attachment_importing">Adicionando à nota…</string>
+    <string name="composition_attachment_cancel">Cancelar</string>
     <string name="composition_attachment_failed">Não foi possível obter do Google Drive</string>
     <string name="composition_attachment_coming_lan">Recebendo da rede local…</string>
     <string name="composition_attachment_failed_lan">Não foi possível obter da rede local</string>

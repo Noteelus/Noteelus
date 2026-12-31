@@ -639,4 +639,151 @@ class FilesDroppedTest {
         val galleryWithAttrs = "Avant\n\n![n](${PENDING_IMPORT_PREFIX}1.png){w=50%} ![m](${PENDING_IMPORT_PREFIX}2.jpg) ![a](a.png)\n\nAprès"
         assertEquals("Avant\n\n![a](a.png){w=50%}\n\nAprès", stripPendingImportEmbeds(galleryWithAttrs))
     }
+
+    private fun importingAttachments(): List<CompositionItem.Attachment> =
+        app.renderedItems.filterIsInstance<CompositionItem.Attachment>()
+            .filter { it.uiState.kind == NoteeAttachmentKind.Importing }
+
+    @Test
+    fun cancellingSingleDropMidWriteAbortsWriteRestoresTextAndShowsNoError() = runBlocking {
+        val noteId = openNote("Avant\nAprès")
+        val writeStarted = CompletableDeferred<Unit>()
+        val writeCancelled = CompletableDeferred<Unit>()
+        val releaseWrite = CompletableDeferred<Unit>()
+        app.fileStorageManager.beforeWrite = {
+            writeStarted.complete(Unit)
+            try {
+                releaseWrite.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                writeCancelled.complete(Unit)
+                throw e
+            }
+        }
+
+        drop(fileNamed("big.mkv", "video"), at = 5)
+        app.waitUntil("importing card shown") { importingAttachments().size == 1 }
+        writeStarted.await()
+
+        val card = importingAttachments().single()
+        val file = card.uiState.files.single()
+        app.ui { card.uiState.onCancelImport!!.invoke(file) }
+
+        // Placeholder vanishes immediately and the blocked write is cancelled
+        assertFalse(hasPendingImports(app.editorText))
+        assertEquals("Avant\nAprès", app.editorText)
+        withTimeout(5_000) { writeCancelled.await() }
+
+        app.settle()
+        assertTrue(app.joinedFiles().isEmpty(), "cancelled file must not be stored")
+        assertTrue(app.noteeManager.snackbars.isEmpty(), "cancel must not show an error snackbar: ${app.noteeManager.snackbars}")
+        assertEquals("Avant\nAprès", app.databaseText(noteId))
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("Avant\nAprès", app.databaseText(noteId))
+    }
+
+    @Test
+    fun cancellingActiveFileInMultiDropLetsNextFileComplete() = runBlocking {
+        val noteId = openNote("Avant\nAprès")
+        val firstStarted = CompletableDeferred<Unit>()
+        val firstCancelled = CompletableDeferred<Unit>()
+        val neverFinishFirst = CompletableDeferred<Unit>()
+        val writeIndex = AtomicInteger(0)
+        app.fileStorageManager.beforeWrite = {
+            if (writeIndex.incrementAndGet() == 1) {
+                firstStarted.complete(Unit)
+                try {
+                    neverFinishFirst.await()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    firstCancelled.complete(Unit)
+                    throw e
+                }
+            }
+        }
+
+        drop(fileNamed("first.mkv", "one"), fileNamed("second.pdf", "two"), at = 5)
+        app.waitUntil("both importing cards shown") { importingAttachments().size == 2 }
+        firstStarted.await()
+
+        val firstCard = importingAttachments().first { it.uiState.files.single().alt == "first" }
+        val firstFile = firstCard.uiState.files.single()
+        app.ui { firstCard.uiState.onCancelImport!!.invoke(firstFile) }
+
+        withTimeout(5_000) { firstCancelled.await() }
+        app.waitUntil("second file stored") { app.joinedFiles().size == 1 }
+        val storedSecond = stored("second.pdf")
+        app.waitForEditorText("Avant\n\n![second]($storedSecond)\n\nAprès")
+        assertTrue(app.noteeManager.snackbars.isEmpty(), "cancel must not show an error snackbar: ${app.noteeManager.snackbars}")
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("Avant\n\n![second]($storedSecond)\n\nAprès", app.databaseText(noteId))
+    }
+
+    @Test
+    fun cancellingQueuedFileInMultiDropSkipsItAndFirstCompletes() = runBlocking {
+        val noteId = openNote("Avant\nAprès")
+        val firstStarted = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>()
+        val writeCount = AtomicInteger(0)
+        app.fileStorageManager.beforeWrite = {
+            if (writeCount.incrementAndGet() == 1) {
+                firstStarted.complete(Unit)
+                releaseFirst.await()
+            }
+        }
+
+        drop(fileNamed("first.png", "one"), fileNamed("second.mkv", "two"), at = 5)
+        app.waitUntil("both importing cards shown") { importingAttachments().size == 2 }
+        firstStarted.await()
+
+        val secondCard = importingAttachments().first { it.uiState.files.single().alt == "second" }
+        val secondFile = secondCard.uiState.files.single()
+        app.ui { secondCard.uiState.onCancelImport!!.invoke(secondFile) }
+
+        assertTrue(secondFile.name !in app.editorText, "queued placeholder removed immediately")
+        releaseFirst.complete(Unit)
+        app.waitUntil("first file stored") { app.joinedFiles().size == 1 }
+        val storedFirst = stored("first.png")
+        app.waitForEditorText("Avant\n\n![first]($storedFirst)\n\nAprès")
+        assertEquals(1, writeCount.get(), "cancelled queued file must never start writing")
+        assertTrue(app.noteeManager.snackbars.isEmpty(), "cancel must not show an error snackbar: ${app.noteeManager.snackbars}")
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("Avant\n\n![first]($storedFirst)\n\nAprès", app.databaseText(noteId))
+    }
+
+    @Test
+    fun cancellingAllFilesInMultiDropOneByOneRestoresOriginalTextAndUndo() = runBlocking {
+        val noteId = openNote("Avant\nAprès")
+        val firstStarted = CompletableDeferred<Unit>()
+        val neverFinish = CompletableDeferred<Unit>()
+        app.fileStorageManager.beforeWrite = {
+            firstStarted.complete(Unit)
+            neverFinish.await()
+        }
+
+        drop(fileNamed("one.mkv", "one"), fileNamed("two.mkv", "two"), at = 5)
+        app.waitUntil("both importing cards shown") { importingAttachments().size == 2 }
+        firstStarted.await()
+
+        // Cancel queued #2 first, then active #1
+        val secondCard = importingAttachments().first { it.uiState.files.single().alt == "two" }
+        app.ui { secondCard.uiState.onCancelImport!!.invoke(secondCard.uiState.files.single()) }
+        assertTrue(hasPendingImports(app.editorText))
+
+        // Mid-batch autosave must still persist original text without pending tokens
+        app.noteRepository.noteEditorSession.flush()
+        assertEquals("Avant\nAprès", app.databaseText(noteId))
+
+        app.waitUntil("one importing card remains") { importingAttachments().size == 1 }
+        val firstCard = importingAttachments().single()
+        app.ui { firstCard.uiState.onCancelImport!!.invoke(firstCard.uiState.files.single()) }
+
+        assertEquals("Avant\nAprès", app.editorText)
+        assertEquals(
+            emptyList<TextFieldValue>(),
+            app.noteRepository.noteEditorSession.editorStateFlow.value.undoHistory.undoSteps,
+        )
+        app.settle()
+        assertTrue(app.joinedFiles().isEmpty())
+        assertTrue(app.noteeManager.snackbars.isEmpty())
+        assertEquals("Avant\nAprès", app.databaseText(noteId))
+    }
 }

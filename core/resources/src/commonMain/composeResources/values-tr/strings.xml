@@ -310,6 +310,7 @@
     <string name="composition_attachment_missing">dosya bu cihazda değil</string>
     <string name="composition_attachment_coming">Google Drive'dan geliyor…</string>
     <string name="composition_attachment_importing">Nota ekleniyor…</string>
+    <string name="composition_attachment_cancel">İptal</string>
     <string name="composition_attachment_failed">Google Drive'dan alınamadı</string>
     <string name="composition_attachment_coming_lan">Yerel ağdan geliyor…</string>
     <string name="composition_attachment_failed_lan">Yerel ağdan alınamadı</string>

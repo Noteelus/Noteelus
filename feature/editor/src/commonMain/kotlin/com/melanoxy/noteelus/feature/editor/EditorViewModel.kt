@@ -237,6 +237,12 @@ import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.common.toIntRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import com.melanoxy.noteelus.core.common.IoDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -248,6 +254,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
@@ -829,6 +836,47 @@ class EditorViewModel : ViewModel(), KoinComponent {
             }
         }
 
+    private class PendingImportController {
+        private val cancelledDests = MutableStateFlow<Set<String>>(emptySet())
+        private val activeEntry = MutableStateFlow<Pair<String, Job>?>(null)
+
+        fun isCancelled(dest: String): Boolean = dest in cancelledDests.value
+
+        fun cancel(dest: String) {
+            cancelledDests.update { it + dest }
+            val active = activeEntry.value
+            if (active != null && active.first == dest) {
+                active.second.cancel()
+            }
+        }
+
+        suspend fun <T> runForDest(dest: String, block: suspend () -> T): T? {
+            if (isCancelled(dest)) return null
+            return try {
+                coroutineScope {
+                    val child = async { block() }
+                    activeEntry.value = dest to child
+                    if (isCancelled(dest)) {
+                        child.cancel()
+                    }
+                    try {
+                        child.await()
+                    } finally {
+                        activeEntry.compareAndSet(dest to child, null)
+                    }
+                }
+            } catch (e: CancellationException) {
+                if (isCancelled(dest) && currentCoroutineContext().isActive) null else throw e
+            }
+        }
+    }
+
+    private sealed interface ValidatedDropFile<out T> {
+        data class Ready<T>(val value: T) : ValidatedDropFile<T>
+        data object Cancelled : ValidatedDropFile<Nothing>
+        data object Failed : ValidatedDropFile<Nothing>
+    }
+
     private var pendingImportSeq = 0L
     private fun nextPendingImportId(): Long = ++pendingImportSeq
     private var mediaEditReturnStep: NoteeDialogBoxStateItem? = null
@@ -900,6 +948,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
 
         val beforeValue = state.textFieldValue
         val pendingDests = files.map { pendingImportDest(nextPendingImportId(), it.name) }
+        val controller = PendingImportController()
         val placeholders = files.mapIndexed { index, file ->
             StoredAttachment(storedName = pendingDests[index], originalName = file.name)
         }
@@ -911,6 +960,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 before = beforeValue,
                 afterText = afterState.textFieldValue.text,
                 dests = pendingDests,
+                onCancel = controller::cancel,
             )
         } else {
             null
@@ -924,16 +974,26 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     if (isLocked() || editorStateFlow.value.bufferId != bufferId) break
                     val it = files[index]
                     val dest = pendingDests[index]
+                    if (controller.isCancelled(dest)) {
+                        remaining.remove(dest)
+                        continue
+                    }
                     try {
-                        val size = if (it.supportsStreams()) runCatching { it.getSize() }.getOrNull() else null
-                        val stored = if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
-                            storeAttachmentStream(batch, noteId, place, it.name, it.extension, size, it::getStream)
-                                ?: storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
-                        } else {
-                            storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
+                        val stored = controller.runForDest(dest) {
+                            val size = if (it.supportsStreams()) runCatching { it.getSize() }.getOrNull() else null
+                            if (size != null && size >= STREAM_ATTACHMENT_THRESHOLD_BYTES) {
+                                storeAttachmentStream(batch, noteId, place, it.name, it.extension, size, it::getStream)
+                                    ?: storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
+                            } else {
+                                storeAttachment(batch, noteId, place, it.name, it.extension, it.readBytes())
+                            }
+                        }
+                        if (stored == null) {
+                            remaining.remove(dest)
+                            continue
                         }
                         if (isLocked() || editorStateFlow.value.bufferId != bufferId) break
-                        if (pendingBatch != null) {
+                        if (pendingBatch != null && !controller.isCancelled(dest)) {
                             noteEditorSession.replacePendingImportToken(bufferId, dest, stored.storedName)
                         }
                         remaining.remove(dest)
@@ -958,9 +1018,12 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_join_file_failed))
                 }
             } finally {
-                if (pendingBatch != null && remaining.isNotEmpty()) {
-                    noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
-                    remaining.clear()
+                if (pendingBatch != null) {
+                    if (remaining.isNotEmpty()) {
+                        noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
+                        remaining.clear()
+                    }
+                    noteEditorSession.unregisterPendingImport(pendingBatch)
                 }
                 filesLegendMutableStateFlow.value = ""
             }
@@ -1038,6 +1101,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     private val input = openStream()
                     override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                         if (length <= 0) return 0
+                        currentCoroutineContext().ensureActive()
                         val read = if (offset == 0) {
                             input.readInto(buffer, length)
                         } else {
@@ -1046,6 +1110,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                             if (n > 0) tmp.copyInto(buffer, offset, 0, n)
                             n
                         }
+                        currentCoroutineContext().ensureActive()
                         return if (read <= 0) -1 else read
                     }
 
@@ -1129,8 +1194,10 @@ class EditorViewModel : ViewModel(), KoinComponent {
         val usePlaceholders = files.any { it.platformFile != null }
         val pendingDests: List<String>
         val pendingBatch: NoteEditorSession.PendingImportBatch?
+        val controller: PendingImportController?
         if (usePlaceholders) {
             pendingDests = files.map { pendingImportDest(nextPendingImportId(), it.name) }
+            controller = PendingImportController()
             val placeholders = files.mapIndexed { index, file ->
                 StoredAttachment(storedName = pendingDests[index], originalName = file.name)
             }
@@ -1142,6 +1209,7 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     before = beforeValue,
                     afterText = afterState.textFieldValue.text,
                     dests = pendingDests,
+                    onCancel = controller::cancel,
                 )
             } else {
                 null
@@ -1149,22 +1217,35 @@ class EditorViewModel : ViewModel(), KoinComponent {
         } else {
             pendingDests = emptyList()
             pendingBatch = null
+            controller = null
         }
         val remaining = pendingDests.toMutableSet()
 
         viewModelScope.launch {
             try {
                 val validated = withContext(Dispatchers.Default) {
-                    files.map { file ->
+                    files.mapIndexed { index, file ->
+                        val dest = pendingDests.getOrNull(index)
+                        if (dest != null && controller?.isCancelled(dest) == true) {
+                            return@mapIndexed ValidatedDropFile.Cancelled
+                        }
                         try {
-                            val pf = file.platformFile
-                            if (pf != null && pf.supportsStreams()) {
-                                val streamSize = file.streamSizeIfEligible()
-                                pf.getStream().close()
-                                Triple(file, null as ByteArray?, streamSize)
-                            } else {
-                                Triple(file, file.read(), null as Long?)
+                            val readAction: suspend () -> Triple<FileToJoin, ByteArray?, Long?> = {
+                                val pf = file.platformFile
+                                if (pf != null && pf.supportsStreams()) {
+                                    val streamSize = file.streamSizeIfEligible()
+                                    pf.getStream().close()
+                                    Triple(file, null as ByteArray?, streamSize)
+                                } else {
+                                    Triple(file, file.read(), null as Long?)
+                                }
                             }
+                            val result = if (dest != null && controller != null) {
+                                controller.runForDest(dest, readAction)
+                            } else {
+                                readAction()
+                            }
+                            if (result == null) ValidatedDropFile.Cancelled else ValidatedDropFile.Ready(result)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) {
@@ -1175,11 +1256,11 @@ class EditorViewModel : ViewModel(), KoinComponent {
                                 throwable = e,
                                 reportToTelemetry = true,
                             )
-                            null
+                            ValidatedDropFile.Failed
                         }
                     }
                 }
-                if (validated.any { it == null }) {
+                if (validated.any { it is ValidatedDropFile.Failed }) {
                     if (pendingBatch != null && remaining.isNotEmpty()) {
                         noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
                         remaining.clear()
@@ -1193,19 +1274,43 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 // its file is then refused, as a drop that failed, and nothing is written
                 val storedList = if (pendingBatch == null) mutableListOf<StoredAttachment>() else null
                 try {
-                    validated.filterNotNull().forEachIndexed { index, (file, preReadBytes, streamSize) ->
+                    for (index in validated.indices) {
                         if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
-                        val stored = if (streamSize != null && file.platformFile != null) {
-                            storeAttachmentStream(batch, noteId, draftPlace, file.name, file.extension, streamSize, file.platformFile::getStream)
-                                ?: storeAttachment(batch, noteId, draftPlace, file.name, file.extension, preReadBytes ?: file.read())
+                        val entry = validated[index]
+                        val dest = pendingDests.getOrNull(index)
+                        if (entry !is ValidatedDropFile.Ready) {
+                            if (dest != null) remaining.remove(dest)
+                            continue
+                        }
+                        if (dest != null && controller?.isCancelled(dest) == true) {
+                            remaining.remove(dest)
+                            continue
+                        }
+                        val (file, preReadBytes, streamSize) = entry.value
+                        val storeAction: suspend () -> StoredAttachment = {
+                            if (streamSize != null && file.platformFile != null) {
+                                storeAttachmentStream(batch, noteId, draftPlace, file.name, file.extension, streamSize, file.platformFile::getStream)
+                                    ?: storeAttachment(batch, noteId, draftPlace, file.name, file.extension, preReadBytes ?: file.read())
+                            } else {
+                                storeAttachment(batch, noteId, draftPlace, file.name, file.extension, preReadBytes ?: file.read())
+                            }
+                        }
+                        val stored = if (dest != null && controller != null) {
+                            controller.runForDest(dest, storeAction)
                         } else {
-                            storeAttachment(batch, noteId, draftPlace, file.name, file.extension, preReadBytes ?: file.read())
+                            storeAction()
+                        }
+                        if (stored == null) {
+                            if (dest != null) remaining.remove(dest)
+                            continue
                         }
                         if (isLocked() || editorStateFlow.value.bufferId != bufferId) return@launch
                         if (pendingBatch != null) {
-                            val dest = pendingDests[index]
-                            noteEditorSession.replacePendingImportToken(bufferId, dest, stored.storedName)
-                            remaining.remove(dest)
+                            val token = checkNotNull(dest)
+                            if (controller?.isCancelled(token) != true) {
+                                noteEditorSession.replacePendingImportToken(bufferId, token, stored.storedName)
+                            }
+                            remaining.remove(token)
                         } else {
                             storedList?.add(stored)
                         }
@@ -1223,13 +1328,16 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_drop_failed))
                     return@launch
                 }
-                if (storedList != null && !isLocked() && editorStateFlow.value.bufferId == bufferId) {
+                if (storedList != null && storedList.isNotEmpty() && !isLocked() && editorStateFlow.value.bufferId == bufferId) {
                     insertBatchAttachments(bufferId, storedList, place, pane)
                 }
             } finally {
-                if (pendingBatch != null && remaining.isNotEmpty()) {
-                    noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
-                    remaining.clear()
+                if (pendingBatch != null) {
+                    if (remaining.isNotEmpty()) {
+                        noteEditorSession.removePendingImportTokens(pendingBatch, remaining.toSet())
+                        remaining.clear()
+                    }
+                    noteEditorSession.unregisterPendingImport(pendingBatch)
                 }
             }
         }

@@ -301,6 +301,7 @@
     <string name="composition_attachment_missing">文件不在此设备上</string>
     <string name="composition_attachment_coming">正在从 Google Drive 获取…</string>
     <string name="composition_attachment_importing">正在添加到笔记…</string>
+    <string name="composition_attachment_cancel">取消</string>
     <string name="composition_attachment_failed">无法从 Google Drive 获取</string>
     <string name="composition_attachment_coming_lan">正在从局域网获取…</string>
     <string name="composition_attachment_failed_lan">无法从局域网获取</string>

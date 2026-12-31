@@ -29,6 +29,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import com.melanoxy.noteelus.core.platform.platformFileSystem
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -142,6 +144,7 @@ class NoteFiles(
                     try {
                         val buf = ByteArray(64 * 1024)
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val n = source.read(buf, 0, buf.size)
                             if (n <= 0) break
                             channel.writeFully(buf, 0, n)
@@ -161,6 +164,7 @@ class NoteFiles(
                         }
                     }
                 } catch (t: Throwable) {
+                    channel.close(t)
                     producer.cancel()
                     throw t
                 }
@@ -185,7 +189,10 @@ class NoteFiles(
         return object : SuspendByteSource, AutoCloseable {
             override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                 if (length <= 0) return 0
-                return buffered.read(buffer, offset, length)
+                currentCoroutineContext().ensureActive()
+                val n = buffered.read(buffer, offset, length)
+                currentCoroutineContext().ensureActive()
+                return n
             }
 
             override fun close() {
@@ -197,6 +204,7 @@ class NoteFiles(
     private fun platformInputByteSource(input: PlatformInputStream): SuspendByteSource = object : SuspendByteSource, AutoCloseable {
         override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int {
             if (length <= 0) return 0
+            currentCoroutineContext().ensureActive()
             val read = if (offset == 0) {
                 input.readInto(buffer, length)
             } else {
@@ -205,6 +213,7 @@ class NoteFiles(
                 if (n > 0) tmp.copyInto(buffer, offset, 0, n)
                 n
             }
+            currentCoroutineContext().ensureActive()
             return if (read <= 0) -1 else read
         }
 

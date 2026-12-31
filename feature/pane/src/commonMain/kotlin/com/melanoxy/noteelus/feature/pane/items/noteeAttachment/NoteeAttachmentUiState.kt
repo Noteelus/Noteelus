@@ -102,6 +102,8 @@ data class NoteeAttachmentUiState(
     val onFetch: ((NoteeAttachedFile) -> Unit)? = null,
     // Réessayer of a file that failed to come
     val onRetry: ((NoteeAttachedFile) -> Unit)? = null,
+    // Cancels an in-progress local file import (NoteeAttachmentKind.Importing)
+    val onCancelImport: ((NoteeAttachedFile) -> Unit)? = null,
     // Temporary on-demand transfers for ONLINE_ONLY notes (into temp-media/)
     val tempTransfers: StateFlow<Map<String, AttachmentTransfer>> = noTransfers,
     val onFetchTemp: ((NoteeAttachedFile) -> Unit)? = null,

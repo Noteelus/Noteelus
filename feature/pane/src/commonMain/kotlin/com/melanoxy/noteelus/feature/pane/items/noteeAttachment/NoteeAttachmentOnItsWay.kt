@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -43,6 +44,7 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.designsystem.theme.SmallTextSize
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.composition_attachment_cancel
 import com.melanoxy.noteelus.core.resources.composition_attachment_coming
 import com.melanoxy.noteelus.core.resources.composition_attachment_coming_lan
 import com.melanoxy.noteelus.core.resources.composition_attachment_failed
@@ -50,6 +52,8 @@ import com.melanoxy.noteelus.core.resources.composition_attachment_failed_lan
 import com.melanoxy.noteelus.core.resources.composition_attachment_importing
 import com.melanoxy.noteelus.core.resources.composition_attachment_not_on_drive
 import com.melanoxy.noteelus.core.resources.composition_attachment_retry
+import com.melanoxy.noteelus.feature.pane.LocalPaneSelection
+import com.melanoxy.noteelus.feature.pane.suppressPaneBlockClick
 import org.jetbrains.compose.resources.stringResource
 
 // A file of the note that Drive is bringing, or failed to bring: a quiet panel set into the pane
@@ -113,7 +117,13 @@ internal fun NoteeAttachmentOnItsWay(
                 style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
             )
         }
-        if (failed) NoteeRetryButton(onRetry)
+        if (failed) {
+            NoteeAttachmentPanelButton(
+                text = stringResource(Res.string.composition_attachment_retry),
+                color = Notee.colors.accent,
+                onClick = onRetry,
+            )
+        }
     }
 }
 
@@ -124,6 +134,7 @@ private const val RestingAlpha = 0.35f
 internal fun NoteeImportingAttachment(
     label: String,
     modifier: Modifier = Modifier,
+    onCancel: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth()
@@ -152,18 +163,31 @@ internal fun NoteeImportingAttachment(
                 style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.Normal),
             )
         }
+        if (onCancel != null) {
+            NoteeAttachmentPanelButton(
+                text = stringResource(Res.string.composition_attachment_cancel),
+                color = Notee.colors.textMuted,
+                onClick = onCancel,
+            )
+        }
     }
 }
 
 // A small text button with the icon buttons' look: lit under the pointer, more while pressed
 @Composable
-private fun NoteeRetryButton(onClick: () -> Unit) {
+private fun NoteeAttachmentPanelButton(
+    text: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
     val interactionSource = remember { MutableInteractionSource() }
+    val paneSelection = LocalPaneSelection.current
     Text(
-        text = stringResource(Res.string.composition_attachment_retry),
-        color = Notee.colors.accent,
+        text = text,
+        color = color,
         style = NoteeStyle().copy(fontSize = SmallTextSize, fontWeight = FontWeight.SemiBold),
         modifier = Modifier
+            .suppressPaneBlockClick(paneSelection)
             .clip(RoundedCornerShape(NoteeIconButtonLook.CornerRadius))
             .background(iconButtonBackground(interactionSource))
             .hoverable(interactionSource)

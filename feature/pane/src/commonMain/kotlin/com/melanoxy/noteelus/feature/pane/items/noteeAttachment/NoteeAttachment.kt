@@ -253,7 +253,10 @@ fun NoteeAttachment(
             }
 
             NoteeAttachmentKind.Importing -> uiState.files.forEach { file ->
-                NoteeImportingAttachment(label = attachmentLabelWithExtension(file.alt, file.name))
+                NoteeImportingAttachment(
+                    label = attachmentLabelWithExtension(file.alt, file.name),
+                    onCancel = uiState.onCancelImport?.let { cancel -> { cancel(file) } },
+                )
             }
 
             NoteeAttachmentKind.OnlineOnly -> uiState.files.forEachIndexed { index, file ->

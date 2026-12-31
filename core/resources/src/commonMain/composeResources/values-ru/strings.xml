@@ -328,6 +328,7 @@
     <string name="composition_attachment_missing">файла нет на этом устройстве</string>
     <string name="composition_attachment_coming">Загрузка с Google Drive…</string>
     <string name="composition_attachment_importing">Добавление в заметку…</string>
+    <string name="composition_attachment_cancel">Отмена</string>
     <string name="composition_attachment_failed">Не удалось загрузить с Google Drive</string>
     <string name="composition_attachment_coming_lan">Загрузка из локальной сети…</string>
     <string name="composition_attachment_failed_lan">Не удалось загрузить из локальной сети</string>

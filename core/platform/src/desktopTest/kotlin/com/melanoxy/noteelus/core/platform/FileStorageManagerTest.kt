@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -133,6 +134,25 @@ class FileStorageManagerTest {
         cut.flush()
         cut.cancel(java.io.IOException("the network went"))
         assertTrue(runCatching { fileStorageManager.saveFileNamed(name, cut) }.isFailure)
+        assertEquals(emptyList(), filesUnderHome())
+    }
+
+    @Test
+    fun cancellingStreamedWriteLeavesNoPartOrFinalFile() = runTest {
+        val name = "49920eb6-6357-4d78-baa9-cfd32945879b.mkv"
+        val channel = io.ktor.utils.io.ByteChannel(autoFlush = true)
+        channel.writeFully(ByteArray(128 * 1024) { 2 })
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coroutineScope {
+            val job = launch(Dispatchers.Default) {
+                started.complete(Unit)
+                fileStorageManager.saveFileNamed(name, channel)
+            }
+            started.await()
+            kotlinx.coroutines.delay(50)
+            job.cancel()
+            job.join()
+        }
         assertEquals(emptyList(), filesUnderHome())
     }
 

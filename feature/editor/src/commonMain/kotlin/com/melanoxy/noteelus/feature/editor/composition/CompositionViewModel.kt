@@ -713,9 +713,17 @@ class CompositionViewModel(
         calls: PaneCalls,
         openNoteId: Long?,
         isLanNote: Boolean,
-    ): CompositionItem =
-        if (item !is CompositionItem.Attachment || item.uiState.kind == NoteeAttachmentKind.Importing) item
-        else withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph, calls), calls, openNoteId, isLanNote)
+    ): CompositionItem = when {
+        item !is CompositionItem.Attachment -> item
+        item.uiState.kind == NoteeAttachmentKind.Importing -> item.copy(
+            uiState = item.uiState.copy(
+                onCancelImport = if (paragraph == null) null else calls.of1(item.key, "cancelImport") { file ->
+                    noteEditorSession.cancelPendingImport(bufferId, file.name)
+                },
+            ),
+        )
+        else -> withActions(item, bufferId, paragraph, galleryPlaceOf(item, bufferId, paragraph, calls), calls, openNoteId, isLanNote)
+    }
 
     private fun galleryPlaceOf(item: CompositionItem.Attachment, bufferId: Long, paragraph: NoteePaneBlock?, calls: PaneCalls): NoteeGalleryPlace? {
         if (paragraph == null || item.uiState.kind != NoteeAttachmentKind.Gallery) return null

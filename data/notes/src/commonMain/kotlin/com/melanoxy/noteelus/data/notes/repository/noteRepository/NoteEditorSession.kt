@@ -468,14 +468,29 @@ class NoteEditorSession(
         val afterText: String,
     )
 
+    private class RegisteredPendingImport(
+        val batch: PendingImportBatch,
+        val onCancel: (String) -> Unit,
+    )
+
+    private data class PendingBatchState(
+        val expectedText: String,
+        val removedDests: Set<String> = emptySet(),
+        val hasReplaced: Boolean = false,
+    )
+
     @kotlin.concurrent.Volatile
     private var pendingCleanSnapshot: PendingCleanSnapshot? = null
+
+    private val pendingImportCancellers = MutableStateFlow<Map<String, RegisteredPendingImport>>(emptyMap())
+    private val pendingBatchStates = MutableStateFlow<Map<PendingImportBatch, PendingBatchState>>(emptyMap())
 
     fun registerPendingImport(
         bufferId: Long,
         before: TextFieldValue,
         afterText: String,
         dests: List<String>,
+        onCancel: ((String) -> Unit)? = null,
     ): PendingImportBatch {
         val existing = pendingCleanSnapshot
         val cleanBefore = if (existing != null && existing.bufferId == bufferId && existing.afterText == before.text) {
@@ -484,10 +499,86 @@ class NoteEditorSession(
             stripPendingImportEmbeds(before.text)
         }
         pendingCleanSnapshot = PendingCleanSnapshot(bufferId, cleanBefore, afterText)
-        return PendingImportBatch(bufferId, before.text, before.selection, afterText, dests)
+        val batch = PendingImportBatch(bufferId, before.text, before.selection, afterText, dests)
+        pendingBatchStates.update { it + (batch to PendingBatchState(expectedText = afterText)) }
+        if (onCancel != null) {
+            val entry = RegisteredPendingImport(batch, onCancel)
+            pendingImportCancellers.update { map ->
+                val next = map.toMutableMap()
+                dests.forEach { dest -> next[dest] = entry }
+                next
+            }
+        }
+        return batch
+    }
+
+    fun cancelPendingImport(bufferId: Long, dest: String) {
+        var registered: RegisteredPendingImport? = null
+        pendingImportCancellers.update { map ->
+            registered = map[dest]
+            if (registered == null) map else map - dest
+        }
+        val entry = registered
+        if (entry != null && entry.batch.bufferId == bufferId) {
+            removePendingImportTokens(entry.batch, setOf(dest))
+            entry.onCancel(dest)
+            return
+        }
+        var changed = false
+        editorStateMutableStateFlow.update { current ->
+            if (current.bufferId != bufferId) return@update current
+            val stripped = removePendingImportDests(current.textFieldValue.text, setOf(dest))
+            if (stripped == current.textFieldValue.text) return@update current
+            changed = true
+            val selStart = current.textFieldValue.selection.start.coerceIn(0, stripped.length)
+            val selEnd = current.textFieldValue.selection.end.coerceIn(0, stripped.length)
+            fun cleanSteps(steps: List<TextFieldValue>): List<TextFieldValue> = steps.map { step ->
+                val cleaned = removePendingImportDests(step.text, setOf(dest))
+                if (cleaned == step.text) step
+                else TextFieldValue(
+                    cleaned,
+                    TextRange(
+                        step.selection.start.coerceIn(0, cleaned.length),
+                        step.selection.end.coerceIn(0, cleaned.length),
+                    ),
+                )
+            }
+            var nextUndo = cleanSteps(current.undoHistory.undoSteps)
+            if (nextUndo.lastOrNull()?.text == stripped) {
+                nextUndo = nextUndo.dropLast(1)
+            }
+            val nextRedo = cleanSteps(current.undoHistory.redoSteps)
+            current.copy(
+                textFieldValue = TextFieldValue(highlight(stripped), TextRange(selStart, selEnd)),
+                undoHistory = current.undoHistory.copy(undoSteps = nextUndo, redoSteps = nextRedo),
+                textVersion = current.textVersion + 1L,
+                highlightGeneration = current.highlightGeneration + 1L,
+            )
+        }
+        if (changed) {
+            cancelHighlightJob()
+            clearRecentRemoteBeforeTexts(bufferId)
+        }
+    }
+
+    fun unregisterPendingImport(batch: PendingImportBatch) {
+        pendingImportCancellers.update { map ->
+            if (map.values.none { it.batch == batch }) map
+            else map.filterValues { it.batch != batch }
+        }
+        pendingBatchStates.update { map ->
+            if (batch !in map) map else map - batch
+        }
     }
 
     fun replacePendingImportToken(bufferId: Long, oldDest: String, newDest: String) {
+        pendingImportCancellers.update { map -> if (oldDest !in map) map else map - oldDest }
+        pendingBatchStates.update { map ->
+            if (map.keys.none { oldDest in it.dests }) map
+            else map.mapValues { (batch, state) ->
+                if (oldDest in batch.dests && !state.hasReplaced) state.copy(hasReplaced = true) else state
+            }
+        }
         var changed = false
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId != bufferId) return@update current
@@ -530,12 +621,21 @@ class NoteEditorSession(
 
     fun removePendingImportTokens(batch: PendingImportBatch, destsToRemove: Set<String>) {
         if (destsToRemove.isEmpty()) return
+        pendingImportCancellers.update { map ->
+            if (destsToRemove.none { it in map }) map else map - destsToRemove
+        }
+        val prevState = pendingBatchStates.value[batch] ?: PendingBatchState(expectedText = batch.afterText)
+        val allRemoved = prevState.removedDests + destsToRemove
+        val allBatchRemoved = allRemoved.containsAll(batch.dests)
         var changed = false
         var stillHasPending = false
+        var nextExpectedText: String? = null
+        var markReplaced = false
         editorStateMutableStateFlow.update { current ->
             if (current.bufferId != batch.bufferId) return@update current
-            if (destsToRemove.containsAll(batch.dests) &&
-                current.textFieldValue.text == batch.afterText &&
+            if (!prevState.hasReplaced &&
+                allBatchRemoved &&
+                current.textFieldValue.text == prevState.expectedText &&
                 current.undoHistory.undoSteps.lastOrNull()?.text == batch.beforeText
             ) {
                 changed = current.textFieldValue.text != batch.beforeText
@@ -553,6 +653,13 @@ class NoteEditorSession(
             val stripped = removePendingImportDests(current.textFieldValue.text, destsToRemove)
             stillHasPending = hasPendingImports(stripped)
             changed = stripped != current.textFieldValue.text
+            if (!allBatchRemoved) {
+                if (!prevState.hasReplaced && current.textFieldValue.text == prevState.expectedText) {
+                    nextExpectedText = stripped
+                } else {
+                    markReplaced = true
+                }
+            }
             val nextField = if (changed) {
                 val selStart = current.textFieldValue.selection.start.coerceIn(0, stripped.length)
                 val selEnd = current.textFieldValue.selection.end.coerceIn(0, stripped.length)
@@ -582,6 +689,27 @@ class NoteEditorSession(
                 textVersion = if (changed) current.textVersion + 1L else current.textVersion,
                 highlightGeneration = if (changed) current.highlightGeneration + 1L else current.highlightGeneration,
             )
+        }
+        if (allBatchRemoved) {
+            pendingBatchStates.update { map -> if (batch !in map) map else map - batch }
+        } else {
+            val expected = nextExpectedText
+            pendingBatchStates.update { map ->
+                val currentState = map[batch] ?: return@update map
+                if (expected != null && !currentState.hasReplaced) {
+                    map + (batch to currentState.copy(expectedText = expected, removedDests = allRemoved))
+                } else if (markReplaced && !currentState.hasReplaced) {
+                    map + (batch to currentState.copy(removedDests = allRemoved, hasReplaced = true))
+                } else {
+                    map + (batch to currentState.copy(removedDests = allRemoved))
+                }
+            }
+            if (expected != null) {
+                val snap = pendingCleanSnapshot
+                if (snap != null && snap.bufferId == batch.bufferId && snap.afterText == prevState.expectedText) {
+                    pendingCleanSnapshot = snap.copy(afterText = expected)
+                }
+            }
         }
         if (!stillHasPending && pendingCleanSnapshot?.bufferId == batch.bufferId) {
             pendingCleanSnapshot = null

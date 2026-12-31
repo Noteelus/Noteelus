@@ -5,6 +5,8 @@ import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
@@ -269,6 +271,7 @@ internal fun moveIntoPlace(
 private suspend fun ByteReadChannel.copyWholeTo(out: java.io.OutputStream) {
     val buffer = ByteArray(64 * 1024)
     while (true) {
+        currentCoroutineContext().ensureActive()
         val read = readAvailable(buffer, 0, buffer.size)
         if (read == -1) break
         out.write(buffer, 0, read)
