@@ -8,6 +8,13 @@
   <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.351</id>
+    <title>Noteelus v1.0.351</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.351"/>
+    <summary type="text">- Folder-opened semantic similarity: series opened from the Folders view now map back to their canonical indexed series key so Similar series (Story &amp; Artwork) works everywhere, without recommending split subsets of the same folder. - Reading Order polish: removed the global Orders button from the root Comic Library toolbar (keeping it contextual inside series pages), enlarged centered read check medallions that fade cleanly on hover to reveal full artwork (in both Reading Order and Series Detail), fixed duplicate T.T02 issue labels, added crisp 2.25× hover zoom on Overview miniature covers, a</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.350</id>
     <title>Noteelus v1.0.350</title>
     <updated>2026-12-31T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.306"/>
     <summary type="text">- Free cross-block touch selection: long-pressing directly on text (at rest or inside an active non-empty field) now selects the word immediately without triggering Noteelus&#x27;s block menu or row drag, and sliding extends the selection continuously across headings, paragraphs, lists, dividers, and attachment cards. - Draggable selection handles and auto-scroll: added asymmetric, strictly non-overlapping start and end handles clamped inside screen margins and excluded from Android&#x27;s Back gesture, with smooth edge auto-scroll, natural handle crossover, haptic feedback, and a fix preventing viewpor</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.305</id>
-    <title>Noteelus v1.0.305</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.305"/>
-    <summary type="text">- Unified rich copy, cut, and paste: rebuilt the clipboard pipeline with embedded lossless Notee metadata inside clipboard HTML, a native AndroidClipboard wrapper, pre-collapse priming so Cut preserves formatting everywhere, and separate inline vs block payloads so a copied heading keeps #  on empty lines or in the raw editor while pasting cleanly inline inside existing text. - External HTML paste: pasting formatted content from browsers, email apps, Google Docs, or Slack now converts headings, bold, italic, underline, strikethrough, inline code, code blocks, links, quotes, and lists into Note</summary>
   </entry>
 </feed>

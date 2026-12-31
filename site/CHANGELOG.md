@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.351] - 2026-12-31
+- **Folder-opened semantic similarity**: series opened from the **Folders** view now map back to their canonical indexed series key so **Similar series** (Story & Artwork) works everywhere, without recommending split subsets of the same folder.
+- **Reading Order polish**: removed the global **Orders** button from the root Comic Library toolbar (keeping it contextual inside series pages), enlarged centered read check medallions that fade cleanly on hover to reveal full artwork (in both Reading Order and Series Detail), fixed duplicate `T.T02` issue labels, added crisp `2.25×` hover zoom on Overview miniature covers, and redesigned the viewport scrubber as a 24 dp minimap lens with outside dimming and grip handles.
+- **Pinned search scroll**: typing, clearing, or re-ranking Comic Library search results keeps the grid cleanly pinned to the top without interfering with manual scrolling afterward.
+
 ## [1.0.350] - 2026-12-31
 - **60–120 FPS Comic Browse Mode**: single spring `Animatable` per row, mouse-only hover guard, direct GPU canvas drawing without multi-layer shadows or live blur, and 420 px thumbnails for fluid scrolling and expansion on desktop and iPad.
 - **Drive attachment upload resilience**: plain uploads now run strictly smallest-first so tiny files never stall behind large media, in-flight uploads abort on the next chunk when removed from all notes, and upload errors are recorded in diagnostics.
