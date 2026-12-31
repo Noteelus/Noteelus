@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.352] - 2026-12-31
+- **Collection folder Reading Order cards**: reading orders matching series inside a collection folder (such as *Terre d'Arran*) now appear directly as an item card at the top of the folder in both Grid and List views with cover fan and reading progress.
+- **Single-album semantic similarity fix**: non-standalone single-album comics and intégrales (such as *Cellule Poison Integrale*) now resolve to their indexed `series|...` semantic key instead of `album|...`, restoring **Similar series** (Story & Artwork) recommendations.
+
 ## [1.0.351] - 2026-12-31
 - **Folder-opened semantic similarity**: series opened from the **Folders** view now map back to their canonical indexed series key so **Similar series** (Story & Artwork) works everywhere, without recommending split subsets of the same folder.
 - **Reading Order polish**: removed the global **Orders** button from the root Comic Library toolbar (keeping it contextual inside series pages), enlarged centered read check medallions that fade cleanly on hover to reveal full artwork (in both Reading Order and Series Detail), fixed duplicate `T.T02` issue labels, added crisp `2.25×` hover zoom on Overview miniature covers, and redesigned the viewport scrubber as a 24 dp minimap lens with outside dimming and grip handles.

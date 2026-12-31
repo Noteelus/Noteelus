@@ -8,6 +8,13 @@
   <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.352</id>
+    <title>Noteelus v1.0.352</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.352"/>
+    <summary type="text">- Collection folder Reading Order cards: reading orders matching series inside a collection folder (such as *Terre d&#x27;Arran*) now appear directly as an item card at the top of the folder in both Grid and List views with cover fan and reading progress. - Single-album semantic similarity fix: non-standalone single-album comics and intégrales (such as *Cellule Poison Integrale*) now resolve to their indexed series|... semantic key instead of album|..., restoring Similar series (Story &amp; Artwork) recommendations.</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.351</id>
     <title>Noteelus v1.0.351</title>
     <updated>2026-12-31T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.307"/>
     <summary type="text">- Touch selection on headings: dragging the right selection handle down from tall H1 headings onto blocks below now tracks continuously without dead zones or moving-hitbox drops, and tapping outside a selection dismisses it reliably. - Android native copy, cut, and paste: native toolbar Copy, Cut, and Paste now preserve Noteelus formatting and external HTML via AndroidClipboard.getClipEntry() and pre-collapse priming.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.306</id>
-    <title>Noteelus v1.0.306</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.306"/>
-    <summary type="text">- Free cross-block touch selection: long-pressing directly on text (at rest or inside an active non-empty field) now selects the word immediately without triggering Noteelus&#x27;s block menu or row drag, and sliding extends the selection continuously across headings, paragraphs, lists, dividers, and attachment cards. - Draggable selection handles and auto-scroll: added asymmetric, strictly non-overlapping start and end handles clamped inside screen margins and excluded from Android&#x27;s Back gesture, with smooth edge auto-scroll, natural handle crossover, haptic feedback, and a fix preventing viewpor</summary>
   </entry>
 </feed>
