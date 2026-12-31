@@ -2,6 +2,11 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.355] - 2026-12-31
+- **LAN Comic Library cover distribution fix**: LAN remote comic entries (without a local file path) now fetch, cache, and decode cover thumbnails immediately over LAN with 6-way parallelism, zero-flicker handoff to Coil3, and 400 ms snapshot coalescing for large libraries.
+- **Direct "Continue (#N)" action on folder Reading Order banners**: added an accented primary **Continue (#N)** button next to **Open timeline** on the Hero Fondu folder banner, launching the active frontier issue directly with the full reading order playlist.
+- **Redesigned Reading Order Overview scrubber**: replaced the multi-row mini-dash box and orange grip bars with a sleek single-band 8 dp capsule rail, floating monochrome optical viewport lens, and a single focal coral frontier pin.
+
 ## [1.0.354] - 2026-12-31
 - **Seamless "Hero Fondu" Reading Order banner (P2)**: replaced the dark boxed banner inside collection folders with a frameless cover-derived ambient wash that fades cleanly into the native Light and Dark background, paired with an animated 3-cover fan on the left and clean native-ink editorial controls on the right.
 

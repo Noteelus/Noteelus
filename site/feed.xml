@@ -8,6 +8,13 @@
   <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.355</id>
+    <title>Noteelus v1.0.355</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.355"/>
+    <summary type="text">- LAN Comic Library cover distribution fix: LAN remote comic entries (without a local file path) now fetch, cache, and decode cover thumbnails immediately over LAN with 6-way parallelism, zero-flicker handoff to Coil3, and 400 ms snapshot coalescing for large libraries. - Direct &quot;Continue (#N)&quot; action on folder Reading Order banners: added an accented primary Continue (#N) button next to Open timeline on the Hero Fondu folder banner, launching the active frontier issue directly with the full reading order playlist. - Redesigned Reading Order Overview scrubber: replaced the multi-row mini-dash </summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.354</id>
     <title>Noteelus v1.0.354</title>
     <updated>2026-12-31T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-26T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.310"/>
     <summary type="text">- Modernized mobile Comic Library UI: removed the top hamburger header and permanent search bar in favor of a frosted bottom floating island (☰ • 🔍 • +) matching the rendered view, with liquid-spring expansion into inline search and quick actions (Import, Sources, Sort, Grid/List, Series) and auto-hide on scroll. - Airier library layout and covers: switched phone view to a spacious 2-column grid, replaced tiny metadata pencil icons with a discreet ••• button and long-press on covers, hid empty zero-count filter pills, upgraded Continue Reading into wider hero cards with a play button, and refi</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.309</id>
-    <title>Noteelus v1.0.309</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.309"/>
-    <summary type="text">- Rendered view editing and clipboard fixes: inline pasting inside a single text block no longer splits into separate blocks, Android Gboard Enter and Backspace during IME composition work reliably, typing space at the end of highlight, color, underline, or code spans escapes outside the style, and pasting at style boundaries lands outside the preceding style. - Touch selection, formatting, and links: formatting toolbar actions now apply directly to active touch selections (including multi-block selections), handle dragging across open details sections stays smooth, tapping outside dismisses s</summary>
   </entry>
 </feed>
