@@ -1113,11 +1113,14 @@ private fun OverviewCoverTile(
     val isHovered by interactionSource.collectIsHoveredAsState()
     LaunchedEffect(isHovered) { onHoverChange(isHovered) }
 
+    val hasArtwork = item.libraryItem != null
+    val maxHoverScale = if (hasArtwork) 2.25f else 1.15f
     val hoverScale by animateFloatAsState(
-        targetValue = if (isHovered) 2.25f else 1f,
+        targetValue = if (isHovered) maxHoverScale else 1f,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f),
         label = "overviewCoverHoverScale",
     )
+    val hoverProgress = ((hoverScale - 1f) / (maxHoverScale - 1f).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val readOverlayAlpha by animateFloatAsState(
         targetValue = if (item.isRead && !isHovered) 1f else 0f,
@@ -1135,7 +1138,14 @@ private fun OverviewCoverTile(
 
     Box(
         modifier = modifier
-            .zIndex(if (isHovered) 20f else if (isFrontier || isFocused) 2f else 0f)
+            .zIndex(
+                when {
+                    isHovered -> 20f
+                    hoverScale > 1.02f -> 10f
+                    isFrontier || isFocused -> 2f
+                    else -> 0f
+                },
+            )
             .size(width, height)
             .hoverable(interactionSource)
             .pointerHoverIcon(PointerIcon.Hand)
@@ -1148,11 +1158,11 @@ private fun OverviewCoverTile(
                     scaleX = hoverScale
                     scaleY = hoverScale
                     this.transformOrigin = transformOrigin
-                    shadowElevation = with(density) { (14.dp * ((hoverScale - 1f) / 1.25f).coerceIn(0f, 1f)).toPx() }
+                    shadowElevation = with(density) { ((if (hasArtwork) 14.dp else 6.dp) * hoverProgress).toPx() }
                     this.shape = shape
                     clip = true
                 }
-                .background(if (item.isOwned) colors.insetBg else Color.Transparent)
+                .background(if (item.isOwned) colors.insetBg else colors.cardBg)
                 .border(borderW, borderColor, shape),
         ) {
             val lib = item.libraryItem
