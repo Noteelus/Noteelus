@@ -1516,6 +1516,85 @@ fun leadCoversForStack(items: List<ComicLibraryItem>): List<ComicLibraryItem> {
     }
 }
 
+private fun hasMultipleExternalSources(items: List<ComicLibraryItem>): Boolean =
+    items.asSequence()
+        .filter { it.isExternal }
+        .mapNotNull { it.externalSourceId }
+        .distinct()
+        .take(2)
+        .count() > 1
+
+private fun externalItemFolderSegments(
+    item: ComicLibraryItem,
+    includeOriginPrefix: Boolean,
+): List<String> {
+    val rawRel = item.externalRelativePath.orEmpty()
+    val parts = rawRel.split('/', '\\').filter { it.isNotBlank() }
+    val folderParts = if (parts.size > 1) parts.dropLast(1) else emptyList()
+    return if (includeOriginPrefix && item.originLabel.isNotBlank()) {
+        listOf(item.originLabel) + folderParts
+    } else {
+        folderParts
+    }
+}
+
+/**
+ * Resolves the ancestor collection folder path to display as a breadcrumb in Series Detail.
+ * Returns the parent collection segments (e.g. `["Terre d'Arran"]` for `Terre d'Arran/Elfes T01-T35/Elfes T01.cbz`
+ * or for a standalone album sitting directly inside `Terre d'Arran/` alongside other entries),
+ * or `emptyList()` for top-level series or isolated single-album folders.
+ */
+fun resolveSeriesParentFolderPath(
+    group: ComicSeriesGroup,
+    allItems: List<ComicLibraryItem>,
+): List<String> {
+    val multiSource = hasMultipleExternalSources(allItems)
+    val segmentLists = group.items
+        .filter { it.isExternal }
+        .map { externalItemFolderSegments(it, multiSource) }
+        .filter { it.isNotEmpty() }
+    if (segmentLists.isEmpty()) return emptyList()
+
+    val first = segmentLists.first()
+    var prefixLen = first.size
+    for (i in 1 until segmentLists.size) {
+        val other = segmentLists[i]
+        var match = 0
+        val limit = minOf(prefixLen, other.size)
+        while (match < limit && first[match].equals(other[match], ignoreCase = true)) {
+            match++
+        }
+        prefixLen = match
+        if (prefixLen == 0) return emptyList()
+    }
+    val commonPath = first.take(prefixLen)
+
+    val groupKeys = group.items.mapTo(HashSet()) { it.uniqueKey }
+    fun startsWithCommonPath(segments: List<String>): Boolean {
+        if (segments.size < commonPath.size) return false
+        for (i in commonPath.indices) {
+            if (!segments[i].equals(commonPath[i], ignoreCase = true)) return false
+        }
+        return true
+    }
+
+    return if (group.items.size == 1) {
+        val hasSiblingInCommonPath = allItems.any { item ->
+            item.isExternal &&
+                item.uniqueKey !in groupKeys &&
+                startsWithCommonPath(externalItemFolderSegments(item, multiSource))
+        }
+        if (hasSiblingInCommonPath) commonPath else commonPath.dropLast(1)
+    } else {
+        val hasSiblingSubfolderInCommonPath = allItems.any { item ->
+            if (!item.isExternal || item.uniqueKey in groupKeys) return@any false
+            val segs = externalItemFolderSegments(item, multiSource)
+            segs.size > commonPath.size && startsWithCommonPath(segs)
+        }
+        if (hasSiblingSubfolderInCommonPath) commonPath else commonPath.dropLast(1)
+    }
+}
+
 /**
  * Builds the hierarchical folder view at [currentPath] without flattening nested subfolders:
  * - Folders with at least one nested subfolder become [ComicBrowseEntry.Subfolder] (Collector boxset).
@@ -1529,12 +1608,7 @@ fun buildComicFolderView(
 ): List<ComicBrowseEntry> {
     if (items.isEmpty()) return emptyList()
 
-    val hasMultipleExternalSources = items.asSequence()
-        .filter { it.isExternal }
-        .mapNotNull { it.externalSourceId }
-        .distinct()
-        .take(2)
-        .count() > 1
+    val hasMultipleExternalSources = hasMultipleExternalSources(items)
 
     val internalSeriesCounts = HashMap<String, Pair<String, Int>>()
     for (item in items) {
@@ -1558,14 +1632,7 @@ fun buildComicFolderView(
 
     for (item in items) {
         val segments: List<String> = if (item.isExternal) {
-            val rawRel = item.externalRelativePath.orEmpty()
-            val parts = rawRel.split('/', '\\').filter { it.isNotBlank() }
-            val folderParts = if (parts.size > 1) parts.dropLast(1) else emptyList()
-            if (hasMultipleExternalSources && item.originLabel.isNotBlank()) {
-                listOf(item.originLabel) + folderParts
-            } else {
-                folderParts
-            }
+            externalItemFolderSegments(item, hasMultipleExternalSources)
         } else {
             val series = item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
             val info = series?.let { internalSeriesCounts[it.lowercase()] }

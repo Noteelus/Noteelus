@@ -3,6 +3,7 @@
 All notable releases of Noteelus are documented here.
 
 ## [1.0.349] - 2026-12-31
+- **Series detail parent collection breadcrumb**: when a series or standalone album sits inside a parent collection folder, clickable folder pills appear beside the Back button so you can jump straight up to the parent collection even when opened from Continue Reading, Search, or Similar series.
 - **Browse Mode polish & tablet UX**: removed orange hover border in favor of quiet monochrome framing, replaced per-tile animation with a synchronized zero-recomposition spring `Layout` (`ContentScale.Crop` continuous transition, 680 px thumbnails), and enabled the full 4×6 touch accordion on tablets (1st tap expands complete page, 2nd tap opens Lightbox).
 - **Reading Order icon & Collection folder borders**: redesigned the Reading Order icon as a clean S-curve route, and fixed bottom-corner clipping on Collection folder pocket borders with a continuous inset contour.
 - **Stricter Manga/RTL detection**: prevented Western BD/comics that casually mention "manga" from being tagged RTL during metadata lookup or batch enrichment.

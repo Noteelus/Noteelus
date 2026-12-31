@@ -957,6 +957,9 @@ private fun ComicLibraryScreenImpl(
             } else {
                 activeSeriesGroup.items
             }
+            val detailParentFolderPath = remember(activeSeriesGroup, items) {
+                resolveSeriesParentFolderPath(activeSeriesGroup, items)
+            }
             ComicSeriesDetailView(
                 group = activeSeriesGroup,
                 isCompact = isCompact,
@@ -1009,6 +1012,12 @@ private fun ComicLibraryScreenImpl(
                 openComicSession = openComicSession,
                 onOpenComicAtPage = onOpenComicAtPage?.let { fn ->
                     { comic, pageIdx -> fn(comic, detailPlaylist, pageIdx) }
+                },
+                parentFolderPath = detailParentFolderPath,
+                onNavigateToFolder = { targetPath ->
+                    if (searchQuery.isNotBlank()) onSearchQueryChange("")
+                    if (viewMode != ComicLibraryViewMode.SERIES) setViewModeAndPersist(ComicLibraryViewMode.SERIES)
+                    navigateToFolder(targetPath)
                 },
             )
         } else {

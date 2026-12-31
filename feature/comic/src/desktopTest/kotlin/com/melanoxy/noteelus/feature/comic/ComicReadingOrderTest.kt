@@ -212,4 +212,107 @@ class ComicReadingOrderTest {
             inferIsJapaneseManga("Batman Detective", "Urban Comics", "Super-héros", "Gotham City."),
         )
     }
+
+    private fun fakeExternalItem(
+        id: String,
+        relativePath: String,
+        sourceId: String = "src-1",
+        originLabel: String = "Disque BD",
+        series: String? = null,
+    ): ComicLibraryItem = ComicLibraryItem(
+        storedName = id,
+        path = "/fake/$relativePath",
+        fileName = relativePath.substringAfterLast('/'),
+        displayCaption = null,
+        format = ComicFormat.CBZ,
+        sizeBytes = 1000L,
+        isOnlineOnly = false,
+        isSealed = false,
+        sealedContainerUuid = null,
+        originLabel = originLabel,
+        noteTitleForGrouping = series,
+        coverPosterPath = null,
+        isExternal = true,
+        externalSourceId = sourceId,
+        externalRelativePath = relativePath,
+        progress = ComicCardProgress(seriesOverride = series, pageCount = 48),
+    )
+
+    @Test
+    fun resolveSeriesParentFolderPathResolvesCollectionAncestorsAccurately() {
+        val elfes1 = fakeExternalItem("e1", "Terre d'Arran/Elfes T01-T35/Elfes T01.cbz", series = "Elfes")
+        val elfes2 = fakeExternalItem("e2", "Terre d'Arran/Elfes T01-T35/Elfes T02.cbz", series = "Elfes")
+        val archives = fakeExternalItem("a1", "Terre d'Arran/Archives.cbz")
+        val tr1 = fakeExternalItem("tr1", "Tomb Raider/Tomb Raider USA/Journeys/T01.cbz", series = "Journeys")
+        val tr2 = fakeExternalItem("tr2", "Tomb Raider/Tomb Raider USA/Journeys/T02.cbz", series = "Journeys")
+        val berserk1 = fakeExternalItem("b1", "Berserk/T01.cbz", series = "Berserk")
+        val berserk2 = fakeExternalItem("b2", "Berserk/T02.cbz", series = "Berserk")
+        val oneShot = fakeExternalItem("os1", "OneShot/OneShot.cbz")
+
+        val singleSourceLibrary = listOf(elfes1, elfes2, archives, tr1, tr2, berserk1, berserk2, oneShot)
+
+        // 1. Nested series inside collection -> ["Terre d'Arran"]
+        assertEquals(
+            listOf("Terre d'Arran"),
+            resolveSeriesParentFolderPath(
+                ComicSeriesGroup("Elfes", isStandaloneBucket = false, items = listOf(elfes1, elfes2)),
+                singleSourceLibrary,
+            ),
+        )
+        // 2. Standalone album directly inside collection with siblings -> ["Terre d'Arran"]
+        assertEquals(
+            listOf("Terre d'Arran"),
+            resolveSeriesParentFolderPath(
+                ComicSeriesGroup("Archives", isStandaloneBucket = false, items = listOf(archives)),
+                singleSourceLibrary,
+            ),
+        )
+        // 3. 3-level nesting -> ["Tomb Raider", "Tomb Raider USA"]
+        assertEquals(
+            listOf("Tomb Raider", "Tomb Raider USA"),
+            resolveSeriesParentFolderPath(
+                ComicSeriesGroup("Journeys", isStandaloneBucket = false, items = listOf(tr1, tr2)),
+                singleSourceLibrary,
+            ),
+        )
+        // 4. Top-level series -> []
+        assertEquals(
+            emptyList(),
+            resolveSeriesParentFolderPath(
+                ComicSeriesGroup("Berserk", isStandaloneBucket = false, items = listOf(berserk1, berserk2)),
+                singleSourceLibrary,
+            ),
+        )
+        // 5. Isolated 1-item leaf folder -> []
+        assertEquals(
+            emptyList(),
+            resolveSeriesParentFolderPath(
+                ComicSeriesGroup("OneShot", isStandaloneBucket = false, items = listOf(oneShot)),
+                singleSourceLibrary,
+            ),
+        )
+        // 6. Multi-source library prefixes origin label
+        val otherSourceItem = fakeExternalItem(
+            id = "o1",
+            relativePath = "Autre/T01.cbz",
+            sourceId = "src-2",
+            originLabel = "NAS",
+            series = "Autre",
+        )
+        val multiSourceLibrary = singleSourceLibrary + otherSourceItem
+        assertEquals(
+            listOf("Disque BD", "Terre d'Arran"),
+            resolveSeriesParentFolderPath(
+                ComicSeriesGroup("Elfes", isStandaloneBucket = false, items = listOf(elfes1, elfes2)),
+                multiSourceLibrary,
+            ),
+        )
+        assertEquals(
+            listOf("Disque BD"),
+            resolveSeriesParentFolderPath(
+                ComicSeriesGroup("Berserk", isStandaloneBucket = false, items = listOf(berserk1, berserk2)),
+                multiSourceLibrary,
+            ),
+        )
+    }
 }

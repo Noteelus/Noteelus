@@ -77,7 +77,9 @@ import coil3.compose.AsyncImage
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowLeft
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
@@ -154,6 +156,8 @@ internal fun ComicSeriesDetailView(
     onOpenReadingOrder: ((ComicSeriesGroup) -> Unit)? = null,
     openComicSession: (suspend (ComicLibraryItem, (Float) -> Unit) -> ComicBookSession?)? = null,
     onOpenComicAtPage: ((ComicLibraryItem, Int) -> Unit)? = null,
+    parentFolderPath: List<String> = emptyList(),
+    onNavigateToFolder: ((List<String>) -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
@@ -354,33 +358,83 @@ internal fun ComicSeriesDetailView(
                             .padding(start = padX, end = padX, top = 16.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        // Back button pill
+                        // Back button pill + optional parent collection breadcrumb pills
                         val backShape = RoundedCornerShape(8.dp)
+                        val pillBg = innerCardBg.copy(alpha = if (colors.isDark) 0.84f else 0.88f)
                         Row(
                             modifier = Modifier
-                                .softCardShadow(cornerRadius = 8.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.65f)
-                                .clip(backShape)
-                                .background(innerCardBg.copy(alpha = if (colors.isDark) 0.84f else 0.88f))
-                                .border(1.dp, colors.cardBorder, backShape)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable(role = Role.Button, onClick = onBack)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.ArrowLeft,
-                                contentDescription = null,
-                                tint = colors.text,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = stringResource(Res.string.comic_library_back_to_library),
-                                color = colors.text,
-                                maxLines = 1,
-                                softWrap = false,
-                                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .softCardShadow(cornerRadius = 8.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.65f)
+                                    .clip(backShape)
+                                    .background(pillBg)
+                                    .border(1.dp, colors.cardBorder, backShape)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button, onClick = onBack)
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.ArrowLeft,
+                                    contentDescription = null,
+                                    tint = colors.text,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.comic_library_back_to_library),
+                                    color = colors.text,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                )
+                            }
+                            if (parentFolderPath.isNotEmpty() && onNavigateToFolder != null) {
+                                for (index in parentFolderPath.indices) {
+                                    val isLast = index == parentFolderPath.lastIndex
+                                    val targetPath = parentFolderPath.take(index + 1)
+                                    Icon(
+                                        imageVector = ActionbarIconPack.ChevronRight,
+                                        contentDescription = null,
+                                        tint = colors.textMuted,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .softCardShadow(cornerRadius = 8.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.65f)
+                                            .clip(backShape)
+                                            .background(pillBg)
+                                            .border(1.dp, colors.cardBorder, backShape)
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable(role = Role.Button) { onNavigateToFolder(targetPath) }
+                                            .padding(horizontal = 11.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = ActionbarIconPack.Folder,
+                                            contentDescription = null,
+                                            tint = if (isLast) colors.accent else colors.textMuted,
+                                            modifier = Modifier.size(13.5.dp),
+                                        )
+                                        Text(
+                                            text = parentFolderPath[index],
+                                            color = colors.text,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(
+                                                fontSize = 12.5.sp,
+                                                fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Medium,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         // Cover + metadata + desktop CTA row
