@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.348] - 2026-12-31
+- **Comic Reading Orders**: adaptive single-series and multi-series reading orders (Overview with Covers / 100% View toggle, cover-bleed series banners, vertical active reading frontier, scrubber bar, synchronized visual reading strip), 3-tab Creation Studio (From library, Organize & missing issues, Import Markdown tables from Noteelus notes), and Google Drive sync (`comics-state.json`).
+- **Comic Browse Mode (Mosaic)**: 24-page asymmetric 4×6 editorial mosaic integrated directly under the Series/Album hero banner with calm single-row complete-page accordion hover, Spoiler-safe (35%) toggle, and full-screen Lightbox with direct jump to reader at any page.
+
 ## [1.0.347] - 2026-12-30
 - **Refined Collection folder tiles**: replaced the hollow outer collector frame and side stripe with a clean matte pocket holding organically fanned covers that spread and lift smoothly on hover.
 - **LAN Comic Library UX & persistence**: fixed Light/Dark contrast on access-code inputs and disabled connect buttons, enabled the numeric keypad for 6-digit codes, remembered paired servers when disconnecting (with one-tap reconnect), and added passive background rediscovery while Library is open.
