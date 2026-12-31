@@ -151,6 +151,24 @@ internal class DriveAttachments(
     private var knownRemoteSealedPosters: Map<String, Set<String>>? = null
     @kotlin.concurrent.Volatile
     private var lockedDeferredLargeByContainer: Map<String, Set<String>> = emptyMap()
+    @kotlin.concurrent.Volatile
+    private var liveReferencedPlainNames: Set<String>? = null
+
+    private class UploadNoLongerReferencedException : Exception("attachment no longer referenced")
+
+    private sealed interface PlainUploadResult {
+        data class Uploaded(val file: DriveFile) : PlainUploadResult
+        data object AbortedUnreferenced : PlainUploadResult
+        data object Failed : PlainUploadResult
+    }
+
+    suspend fun refreshReferencedPlainNames() {
+        val used = mutableSetOf<String>()
+        for (note in dao.allNotes()) {
+            used += attachmentNamesOf(note.content)
+        }
+        liveReferencedPlainNames = used
+    }
 
     fun hasLockedDeferredDownloads(containerUuid: String): Boolean =
         lockedDeferredLargeByContainer[containerUuid]?.isNotEmpty() == true
@@ -1358,6 +1376,7 @@ internal class DriveAttachments(
         for (note in notes) {
             used += attachmentNamesOf(note.content)
         }
+        liveReferencedPlainNames = used
         var mutatedDrive = false
         var anyUploadFailed = false
         if (afterTheNotes) {
@@ -1378,21 +1397,22 @@ internal class DriveAttachments(
             val knownPlain = knownRemotePlainNames
             if (knownPlain != null && here.all { it in knownPlain }) return FilesSyncOutcome(mutatedDrive = mutatedDrive, anyUploadFailed = false)
             val live = oldestCopies(getSnapshot().plain)
-            val uploads = here - live.keys
+            val orderedUploads = orderBySizeAscending(here - live.keys)
             val uploadedConfirmed = mutableMapOf<String, DriveFile>()
-            if (uploads.isNotEmpty()) {
+            if (orderedUploads.isNotEmpty()) {
                 val folderId = attachmentsFolder(rootId)
-                val totalUploads = uploads.size
+                val totalUploads = orderedUploads.size
                 var completedUploads = 0
                 syncProgressFlow?.value = DriveSyncProgress(DriveSyncStage.Files, 0, totalUploads)
-                for (name in uploads) {
+                for (name in orderedUploads) {
                     try {
-                        val uploadedFile = upload(name, folderId)
-                        if (uploadedFile != null) {
-                            uploadedConfirmed[name] = uploadedFile
-                            mutatedDrive = true
-                        } else {
-                            anyUploadFailed = true
+                        when (val result = upload(name, folderId)) {
+                            is PlainUploadResult.Uploaded -> {
+                                uploadedConfirmed[name] = result.file
+                                mutatedDrive = true
+                            }
+                            PlainUploadResult.AbortedUnreferenced -> Unit
+                            PlainUploadResult.Failed -> anyUploadFailed = true
                         }
                     } finally {
                         completedUploads++
@@ -1464,6 +1484,7 @@ internal class DriveAttachments(
             }
         }
         val folderId = if (uploads.isEmpty()) null else attachmentsFolder(rootId)
+        val orderedUploads = if (uploads.isEmpty()) emptyList() else orderBySizeAscending(uploads)
         val uploadedConfirmed = mutableMapOf<String, DriveFile>()
         coroutineScope {
             for (name in others) launch {
@@ -1471,19 +1492,17 @@ internal class DriveAttachments(
                     if (download(name, onDrive.getValue(name))) transferLock.withLock { downloadedAny = true }
                 }
             }
-            // One upload at a time: each holds a piece of its file in memory, and a phone's
-            // upload is what its network can carry anyway
-            val oneUpload = Semaphore(1)
+            // One upload at a time, strictly in ascending size order: each holds a piece of its
+            // file in memory, and small files must never wait behind huge ones
             if (folderId != null) {
-                for (name in uploads) launch {
-                    oneUpload.withPermit {
+                launch {
+                    for (name in orderedUploads) {
                         atOnce.withPermit {
                             try {
-                                val uploadedFile = upload(name, folderId)
-                                if (uploadedFile != null) {
-                                    transferLock.withLock { uploadedConfirmed[name] = uploadedFile }
-                                } else {
-                                    transferLock.withLock { anyUploadFailed = true }
+                                when (val result = upload(name, folderId)) {
+                                    is PlainUploadResult.Uploaded -> transferLock.withLock { uploadedConfirmed[name] = result.file }
+                                    PlainUploadResult.AbortedUnreferenced -> Unit
+                                    PlainUploadResult.Failed -> transferLock.withLock { anyUploadFailed = true }
                                 }
                             } finally {
                                 recordPlainUploadStep()
@@ -1663,23 +1682,46 @@ internal class DriveAttachments(
         }
     }
 
-    // A file that cannot be read here, or that Drive refused, waits for the next pass
-    private suspend fun upload(name: String, folderId: String): DriveFile? {
+    private suspend fun orderBySizeAscending(names: Set<String>): List<String> =
+        names.map { name -> name to (storage.fileSize(pathOf(name)) ?: Long.MAX_VALUE) }
+            .sortedBy { it.second }
+            .map { it.first }
+
+    // A file that cannot be read here, or that Drive refused, waits for the next pass; one removed
+    // from every note mid-upload aborts immediately without holding back smaller files.
+    private suspend fun upload(name: String, folderId: String): PlainUploadResult {
+        var size: Long? = null
         return try {
             val path = pathOf(name)
-            val size = storage.fileSize(path) ?: return null
+            if (liveReferencedPlainNames?.let { name !in it } == true || !storage.fileExists(path)) {
+                return PlainUploadResult.AbortedUnreferenced
+            }
+            size = storage.fileSize(path) ?: return PlainUploadResult.Failed
             val uploaded = drive.uploadFile(
                 name, folderId,
                 mapOf(DRIVE_KIND to DRIVE_KIND_ATTACHMENT, DRIVE_STORED_NAME to name),
                 size, mimeTypeOf(name),
-            ) { offset, length -> storage.readPiece(path, offset, length) ?: error("the file went while it went up") }
+            ) { offset, length ->
+                if (liveReferencedPlainNames?.let { name !in it } == true || !storage.fileExists(path)) {
+                    throw UploadNoLongerReferencedException()
+                }
+                storage.readPiece(path, offset, length) ?: throw UploadNoLongerReferencedException()
+            }
             upsertRemoteCached(uploaded)
-            uploaded
+            PlainUploadResult.Uploaded(uploaded)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: UploadNoLongerReferencedException) {
+            PlainUploadResult.AbortedUnreferenced
         } catch (failed: Exception) {
             if (failed is DriveException.Offline || failed is DriveException.Unauthorized) throw failed
-            null
+            AppDiagnostics.recordError(
+                tag = "drive",
+                event = "upload_plain_failed",
+                details = "size=$size",
+                throwable = failed,
+            )
+            PlainUploadResult.Failed
         }
     }
 
@@ -2098,7 +2140,7 @@ internal class DriveAttachments(
                 } else {
                     val rootId = dao.rootFolderId() ?: return false
                     val folderId = attachmentsFolder(rootId)
-                    val uploaded = upload(name, folderId) ?: return false
+                    val uploaded = (upload(name, folderId) as? PlainUploadResult.Uploaded)?.file ?: return false
                     knownRemotePlainNames = knownRemotePlainNames?.let { it + name }
                     updatePlainRemoteAttachments {
                         it + (name to DriveAttachmentInfo(name, uploaded.size, uploaded.thumbnailLink ?: it[name]?.thumbnailLink))

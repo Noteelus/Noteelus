@@ -856,10 +856,11 @@ private fun NoteeLargeContent(
                 horizontalArrangement = Arrangement.spacedBy(if (isTouch) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val activeSystemShare = entry.uiState.onShareSystem
                 val activeEmail = entry.uiState.onEmailAttachment
                 val activeLanSend = entry.uiState.onSendToLanPeer
                 val activeLinkShare = entry.uiState.onShareByLink
-                if (activeEmail != null || activeLanSend != null || activeLinkShare != null) {
+                if (activeSystemShare != null || activeEmail != null || activeLanSend != null || activeLinkShare != null) {
                     var shareMenuOpen by remember(entry.file.name) { mutableStateOf(false) }
                     Box {
                         LargeButton(
@@ -881,6 +882,7 @@ private fun NoteeLargeContent(
                                 onDismissRequest = { shareMenuOpen = false },
                                 entries = attachmentShareMenuEntries(
                                     lanPeers = entry.uiState.lanPeers,
+                                    onSystemShare = activeSystemShare?.let { fn -> { fn(entry.file) } },
                                     onEmail = activeEmail?.let { fn -> { fn(entry.file) } },
                                     onSendLanPeer = activeLanSend?.let { fn -> { peer -> fn(entry.file, peer) } },
                                     onShareByLink = activeLinkShare?.let { fn -> { fn(entry.file) } },
@@ -1698,6 +1700,7 @@ private fun LargePdfBarContent(
         }
         AttachmentShareIconButton(
             lanPeers = entry.uiState.lanPeers,
+            onSystemShare = entry.uiState.onShareSystem?.let { share -> { share(entry.file) } },
             onEmail = entry.uiState.onEmailAttachment?.let { email -> { email(entry.file) } },
             onSendLanPeer = entry.uiState.onSendToLanPeer?.let { send -> { peer -> send(entry.file, peer) } },
             onShareByLink = entry.uiState.onShareByLink?.let { share -> { share(entry.file) } },

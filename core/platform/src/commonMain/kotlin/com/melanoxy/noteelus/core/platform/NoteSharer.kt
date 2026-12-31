@@ -6,5 +6,12 @@ interface NoteSharer {
     // True on the Mac, where nothing opens: the app says « Copié » instead
     val copiesToClipboard: Boolean
 
+    // True when the platform provides a native system share / Open-in sheet for files
+    val supportsFileShare: Boolean get() = false
+
     suspend fun shareText(subject: String, text: String)
+
+    suspend fun shareFile(fileName: String, mimeType: String, bytes: ByteArray) {
+        throw UnsupportedOperationException("File sharing is not supported on this platform")
+    }
 }

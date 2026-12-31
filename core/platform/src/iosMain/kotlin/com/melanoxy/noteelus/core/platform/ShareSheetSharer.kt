@@ -6,11 +6,17 @@ import kotlinx.cinterop.useContents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.CoreGraphics.CGRectMake
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSUUID
+import platform.Foundation.writeToFile
 import platform.UIKit.UIActivityItemSourceProtocol
 import platform.UIKit.UIActivityType
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UISceneActivationStateForegroundActive
+import platform.UIKit.UIViewController
 import platform.UIKit.UIWindowScene
 import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
@@ -21,28 +27,65 @@ import platform.darwin.NSObject
 class ShareSheetSharer : NoteSharer {
 
     override val copiesToClipboard = false
+    override val supportsFileShare = true
 
     @OptIn(ExperimentalForeignApi::class)
     override suspend fun shareText(subject: String, text: String) = withContext(Dispatchers.Main) {
+        presentSheet(listOf(SharedNote(subject, text)))
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    override suspend fun shareFile(fileName: String, mimeType: String, bytes: ByteArray) {
+        val url = withContext(Dispatchers.Default) {
+            val fm = NSFileManager.defaultManager
+            val baseDir = "${NSTemporaryDirectory()}noteelus-share/${NSUUID().UUIDString}"
+            fm.createDirectoryAtPath(
+                path = baseDir,
+                withIntermediateDirectories = true,
+                attributes = null,
+                error = null,
+            )
+            val safeName = sanitizeEmailFileName(fileName)
+            val targetPath = "$baseDir/$safeName"
+            val written = bytes.toNSData().writeToFile(targetPath, atomically = true)
+            check(written) { "Could not stage file for sharing" }
+            NSURL.fileURLWithPath(targetPath)
+        }
+        withContext(Dispatchers.Main) {
+            presentSheet(listOf(url))
+        }
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    private fun presentSheet(items: List<Any>) {
+        val presenter = topViewController()
+            ?: throw IllegalStateException("No window to show the share sheet")
+        val sheet = UIActivityViewController(
+            activityItems = items,
+            applicationActivities = null,
+        )
+        sheet.popoverPresentationController?.let { popover -> // null on a phone
+            popover.sourceView = presenter.view
+            popover.sourceRect = presenter.view.bounds.useContents {
+                CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0)
+            }
+            popover.permittedArrowDirections = 0u
+        }
+        presenter.presentViewController(sheet, animated = true, completion = null)
+    }
+
+    private fun topViewController(): UIViewController? {
         val root = UIApplication.sharedApplication.connectedScenes
             .filterIsInstance<UIWindowScene>()
             .firstOrNull { it.activationState == UISceneActivationStateForegroundActive }
             ?.keyWindow
             ?.rootViewController
-            ?: throw IllegalStateException("No window to show the share sheet")
-
-        val sheet = UIActivityViewController(
-            activityItems = listOf(SharedNote(subject, text)),
-            applicationActivities = null
-        )
-        sheet.popoverPresentationController?.let { popover -> // null on a phone
-            popover.sourceView = root.view
-            popover.sourceRect = root.view.bounds.useContents {
-                CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0)
-            }
-            popover.permittedArrowDirections = 0u
+            ?: return null
+        var current = root
+        while (current.presentedViewController != null) {
+            current = current.presentedViewController!!
         }
-        root.presentViewController(sheet, animated = true, completion = null)
+        return current
     }
 }
 

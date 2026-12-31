@@ -118,6 +118,7 @@ import com.melanoxy.noteelus.core.platform.AppDiagnostics
 import com.melanoxy.noteelus.core.platform.EmailAttachment
 import com.melanoxy.noteelus.core.platform.EmailComposeResult
 import com.melanoxy.noteelus.core.platform.EmailComposer
+import com.melanoxy.noteelus.core.platform.NoteSharer
 import com.melanoxy.noteelus.core.platform.EmailDraft
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.FileSaver
@@ -592,7 +593,9 @@ class CompositionViewModel(
     private val savingCopyNames = mutableSetOf<String>()
     private val imageTextReader: ImageTextReader? = getKoin().getOrNull()
     private val emailingAttachmentNames = mutableSetOf<String>()
+    private val sharingSystemAttachmentNames = mutableSetOf<String>()
     private val emailComposer: EmailComposer? by lazy { getKoin().getOrNull() }
+    private val noteSharer: NoteSharer? by lazy { getKoin().getOrNull() }
     private val soundPlayer: SoundPlayer by inject()
     private val videoPlayer: VideoPlayer by inject()
     private val pdfRenderer: PdfDocumentRenderer = getKoin().getOrNull() ?: UnsupportedPdfDocumentRenderer
@@ -917,6 +920,19 @@ class CompositionViewModel(
                         item.uiState.kind == NoteeAttachmentKind.OnlineOnly
                 }?.let {
                     calls.of1(item.key, "save copy") { file -> saveAttachmentCopy(file, openNoteId) }
+                },
+                onShareSystem = noteSharer?.takeIf {
+                    it.supportsFileShare && (
+                        item.uiState.kind == NoteeAttachmentKind.Gallery ||
+                            item.uiState.kind == NoteeAttachmentKind.Video ||
+                            item.uiState.kind == NoteeAttachmentKind.Audio ||
+                            item.uiState.kind == NoteeAttachmentKind.Pdf ||
+                            item.uiState.kind == NoteeAttachmentKind.Comic ||
+                            item.uiState.kind == NoteeAttachmentKind.File ||
+                            item.uiState.kind == NoteeAttachmentKind.OnlineOnly
+                        )
+                }?.let {
+                    calls.of1(item.key, "share system") { file -> shareAttachmentSystem(file, openNoteId) }
                 },
                 onEmailAttachment = emailComposer?.takeIf {
                     item.uiState.kind == NoteeAttachmentKind.Gallery ||
@@ -5853,6 +5869,48 @@ class CompositionViewModel(
                 }
             } finally {
                 savingCopyNames.remove(file.name)
+            }
+        }
+    }
+
+    private fun shareAttachmentSystem(file: NoteeAttachedFile, noteId: Long?) {
+        val sharer = noteSharer?.takeIf { it.supportsFileShare } ?: return
+        if (!sharingSystemAttachmentNames.add(file.name)) return
+        viewModelScope.launch {
+            try {
+                val place = noteEditorSession.editorStateFlow.value.place
+                if (place != null && noteRepository.isKeychainPlace(place)) {
+                    return@launch
+                }
+                val bytes = withContext(IoDispatcher) { readAttachmentBytesForCopy(file, noteId) }
+                if (bytes == null) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
+                    return@launch
+                }
+                val ext = file.name.substringAfterLast('.', "").ifBlank { "bin" }
+                val base = sanitizedCopyBaseName(file, ext)
+                val displayName = sanitizeEmailFileName("$base.$ext")
+                val notEncrypted = noteId != null && vault?.containerOfNote(noteId) != null
+                sharer.shareFile(
+                    fileName = displayName,
+                    mimeType = mimeTypeForFileName(displayName),
+                    bytes = bytes,
+                )
+                if (notEncrypted) {
+                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.export_not_encrypted))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                AppDiagnostics.recordError(
+                    tag = "attach",
+                    event = "share_system_failed",
+                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)}",
+                    throwable = e,
+                )
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_media_export_failed))
+            } finally {
+                sharingSystemAttachmentNames.remove(file.name)
             }
         }
     }

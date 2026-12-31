@@ -2680,6 +2680,7 @@
     <string name="settings_lan_disk_folder_android_hint">Los archivos guardados en disco van a Descargas/Noteelus.</string>
     <string name="a11y_gallery_file_menu">Opciones del archivo</string>
     <string name="share_by_email">Enviar por correo…</string>
+    <string name="share_attachment_system">Compartir / Abrir en…</string>
     <string name="share_attachment_by_email">Enviar por correo</string>
     <string name="share_attachment_menu">Compartir</string>
     <string name="export_dialog_send_email">Por correo</string>

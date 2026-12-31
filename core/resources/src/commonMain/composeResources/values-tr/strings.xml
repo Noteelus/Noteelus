@@ -2680,6 +2680,7 @@
     <string name="settings_lan_disk_folder_android_hint">Diske kaydedilen dosyalar Downloads/Noteelus klasörüne gider.</string>
     <string name="a11y_gallery_file_menu">Dosya seçenekleri</string>
     <string name="share_by_email">E-posta ile gönder…</string>
+    <string name="share_attachment_system">Paylaş / Şununla aç…</string>
     <string name="share_attachment_by_email">E-posta ile gönder</string>
     <string name="share_attachment_menu">Paylaş</string>
     <string name="export_dialog_send_email">E-posta ile</string>

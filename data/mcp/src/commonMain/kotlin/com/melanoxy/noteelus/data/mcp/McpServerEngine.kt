@@ -981,6 +981,20 @@ class McpServerEngine(
             val existingFolder = foldersPool.firstOrNull {
                 it.folder.uuid.equals(wanted, ignoreCase = true) || it.folder.name.equals(wanted, ignoreCase = true)
             }
+            if (existingFolder == null && targetContainer == null) {
+                if (snap.isKeychainRef(branch.space.id, wanted)) {
+                    return DestinationResult.Error(
+                        McpToolCallResult.error("Targeting a Keychain container is prohibited.", code = "KEYCHAIN_FORBIDDEN")
+                    )
+                }
+                val existingContainer = branch.tree.containers.firstOrNull {
+                    it.container.uuid.equals(wanted, ignoreCase = true) || it.container.name.equals(wanted, ignoreCase = true)
+                }
+                if (existingContainer != null) {
+                    if (existingContainer.isLocked) throw ContainerLockedException()
+                    return DestinationResult.Found(branch, NotePlace.Container(existingContainer.container.id))
+                }
+            }
             val folderId = existingFolder?.folder?.id ?: if (createMissing) {
                 noteRepository.createFolder(
                     FolderEntity(

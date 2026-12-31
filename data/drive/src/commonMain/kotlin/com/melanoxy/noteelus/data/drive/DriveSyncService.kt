@@ -709,6 +709,7 @@ class DriveSyncService(
             readTakenOut()
             // The pass after this sync looks for every file: the pane may ask again
             askedSinceSync.value = emptySet()
+            files?.refreshReferencedPlainNames()
             files?.notesSynced()
             if (!forExit) {
                 // The notes are synced already: their files go after, out of this lock, so

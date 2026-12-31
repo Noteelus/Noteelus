@@ -2649,6 +2649,7 @@
     <string name="settings_lan_disk_folder_android_hint">保存到磁盘的文件将存入 Downloads/Noteelus。</string>
     <string name="a11y_gallery_file_menu">文件选项</string>
     <string name="share_by_email">通过邮件发送…</string>
+    <string name="share_attachment_system">分享 / 用其他应用打开…</string>
     <string name="share_attachment_by_email">通过邮件发送</string>
     <string name="share_attachment_menu">分享</string>
     <string name="export_dialog_send_email">邮件发送</string>

@@ -584,4 +584,54 @@ class AttachmentSyncTest {
         assertEquals("CustomMedia", folder.name)
         assertTrue(drive.attachmentFiles().all { it.parents == listOf(folder.id) })
     }
+
+    @Test
+    fun smallerPlainFilesUploadBeforeLargerOnes() = runBlocking {
+        val bigName = "81e15542-1f2b-4744-bfc3-6e8f11fed631.mkv"
+        val tinyName = "6c655391-9722-41c9-bb02-7db9bb029599.conf"
+        a.file(bigName, ByteArray(piece * 2 + 10) { 7 })
+        a.file(tinyName, ByteArray(235) { 3 })
+        // Put the huge file first in the note to make sure upload order comes from size, not text order
+        a.note(a.folder("Docs"), "Mixed", "![big]($bigName)\n\n![tiny]($tinyName)")
+        a.synced()
+
+        a.sync.syncFilesNow()
+
+        assertEquals(2, drive.attachmentFiles().size)
+        val createdOrder = drive.attachmentFiles()
+            .sortedBy { it.id.substringAfterLast('-').toInt() }
+            .map { it.name }
+        assertEquals(listOf(tinyName, bigName), createdOrder)
+    }
+
+    @Test
+    fun removingAFileFromNotesMidUploadAbortsItAndUploadsTheNextSmallFile() = runBlocking {
+        val phone = SyncDevice(drive, pieceBytes = piece).also { devices += it }
+        val bigName = "d0add25e-1aaf-409a-8489-fa42a15c48f4.mkv"
+        val tinyName = "6c655391-9722-41c9-bb02-7db9bb029599.conf"
+        val folderId = phone.folder("SideStore")
+        phone.file(bigName, ByteArray(piece * 3 + 50) { 9 })
+        val noteId = phone.note(folderId, "Guide", "![movie]($bigName)")
+        phone.synced()
+
+        var puts = 0
+        drive.beforeAnswer = { method, _ ->
+            if (method == "PUT" && ++puts == 1) {
+                // User deletes the huge video and drops SideStore.conf instead
+                phone.edit(noteId, "![SideStore]($tinyName)")
+                phone.file(tinyName, ByteArray(235) { 2 })
+                phone.sync.syncNow()
+            }
+        }
+
+        phone.sync.syncFilesNow()
+
+        assertEquals(1, puts, "chunked upload must stop after the note no longer references it")
+        assertTrue(drive.attachmentFiles().none { it.appProperties[DRIVE_STORED_NAME] == bigName })
+        assertTrue(phone.sync.state.value !is DriveSyncState.Error, "aborting an unreferenced upload must not fail sync")
+
+        drive.beforeAnswer = null
+        phone.sync.syncFilesNow()
+        assertEquals(listOf(tinyName), drive.attachmentFiles().map { it.appProperties[DRIVE_STORED_NAME] })
+    }
 }

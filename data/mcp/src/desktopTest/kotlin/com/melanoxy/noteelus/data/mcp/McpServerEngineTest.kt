@@ -45,6 +45,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -913,5 +914,61 @@ class McpServerEngineTest {
         } finally {
             AppDiagnostics.reset()
         }
+    }
+
+    @Test
+    fun createAndMoveNoteWithFolderNameResolvesExistingContainerWithoutDuplicateRootFolder() = runBlocking<Unit> {
+        val h = createHarness()
+        val perso = h.repo.ensureDefaultSpace("Personnel")
+        val containerId = h.db.containerDao().insertLast(
+            ContainerEntity(name = "RememberMe", color = ContainerColor.Green, spaceId = perso.id)
+        )
+
+        val (createErr, createRes) = h.callTool(
+            "create_note",
+            buildJsonObject {
+                put("title", "SideStore")
+                put("content", "Guide")
+                put("space", "Personnel")
+                put("folder", "RememberMe")
+            },
+        )
+        assertFalse(createErr)
+        val createdId = createRes["note_id"]!!.jsonPrimitive.long
+        val createdUuid = createRes["uuid"]!!.jsonPrimitive.content
+        val createdNote = checkNotNull(h.db.noteDao().getNoteById(createdId).first())
+        assertEquals(containerId, createdNote.containerId)
+        assertEquals(null, createdNote.folderId)
+        val rootFoldersAfterCreate = h.db.driveDao().allFolders()
+            .filter { it.spaceId == perso.id && it.containerId == null && it.name.equals("RememberMe", ignoreCase = true) }
+        assertTrue(rootFoldersAfterCreate.isEmpty(), "Expected no duplicate root folder 'RememberMe', found: $rootFoldersAfterCreate")
+
+        val inboxId = h.repo.createFolder(FolderEntity(name = "Inbox", spaceId = perso.id))
+        val (moveToInboxErr, _) = h.callTool(
+            "move_note",
+            buildJsonObject {
+                put("uuid", createdUuid)
+                put("space", "Personnel")
+                put("folder", "Inbox")
+            },
+        )
+        assertFalse(moveToInboxErr)
+        assertEquals(inboxId, checkNotNull(h.db.noteDao().getNoteById(createdId).first()).folderId)
+
+        val (moveBackErr, _) = h.callTool(
+            "move_note",
+            buildJsonObject {
+                put("uuid", createdUuid)
+                put("space", "Personnel")
+                put("folder", "RememberMe")
+            },
+        )
+        assertFalse(moveBackErr)
+        val movedNote = checkNotNull(h.db.noteDao().getNoteById(createdId).first())
+        assertEquals(containerId, movedNote.containerId)
+        assertEquals(null, movedNote.folderId)
+        val rootFoldersAfterMove = h.db.driveDao().allFolders()
+            .filter { it.spaceId == perso.id && it.containerId == null && it.name.equals("RememberMe", ignoreCase = true) }
+        assertTrue(rootFoldersAfterMove.isEmpty(), "Expected no duplicate root folder after move_note, found: $rootFoldersAfterMove")
     }
 }

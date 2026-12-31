@@ -111,6 +111,8 @@ data class NoteeAttachmentUiState(
     val onDownloadLocal: ((NoteeAttachedFile) -> Unit)? = null,
     // Saves a copy of the attachment to the user's device through the system save dialog; null in exports / when unavailable
     val onSaveCopy: ((NoteeAttachedFile) -> Unit)? = null,
+    // Opens the platform's native Share / Open-in sheet with this attachment (e.g. AirDrop, WireGuard, Files); null when unavailable
+    val onShareSystem: ((NoteeAttachedFile) -> Unit)? = null,
     // Opens the native email client with this attachment attached; null in exports / keychain notes / when unavailable
     val onEmailAttachment: ((NoteeAttachedFile) -> Unit)? = null,
     // Starts/toggles progressive HTTP Range streaming for an ONLINE_ONLY video card

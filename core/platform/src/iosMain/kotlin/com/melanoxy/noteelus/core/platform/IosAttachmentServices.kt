@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.core.platform
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.get
+import kotlinx.cinterop.useContents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.AVFAudio.AVAudioFile
@@ -10,40 +11,68 @@ import platform.AVFAudio.AVAudioPlayer
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.setActive
+import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSURL
+import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDocumentInteractionController
 import platform.UIKit.UIDocumentInteractionControllerDelegateProtocol
 import platform.UIKit.UISceneActivationStateForegroundActive
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindowScene
+import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
-// The Quick Look preview of the file, with its share button to open it in another app. It is shown
-// by the window in front, as the share sheet is
+// The Quick Look preview of the file, with its share button to open it in another app. Falls back
+// to the native Share / Open-in sheet when Quick Look cannot preview the file type (e.g. .conf).
 class QuickLookFileOpener : FileOpener {
 
     // UIKit holds neither the controller nor its delegate: without these, the preview never shows
     private var shown: UIDocumentInteractionController? = null
     private var presenter: Presenter? = null
 
+    @OptIn(ExperimentalForeignApi::class)
     override suspend fun open(path: String) = withContext(Dispatchers.Main) {
+        val top = topViewController()
+            ?: throw IllegalStateException("No window to show the file")
+        val url = NSURL.fileURLWithPath(path)
+        val controller = UIDocumentInteractionController.interactionControllerWithURL(url)
+        val delegate = Presenter(top)
+        controller.delegate = delegate
+        shown = controller
+        presenter = delegate
+        if (!controller.presentPreviewAnimated(true)) {
+            val sheet = UIActivityViewController(
+                activityItems = listOf(url),
+                applicationActivities = null,
+            )
+            sheet.popoverPresentationController?.let { popover ->
+                popover.sourceView = top.view
+                popover.sourceRect = top.view.bounds.useContents {
+                    CGRectMake(size.width / 2, size.height / 2, 0.0, 0.0)
+                }
+                popover.permittedArrowDirections = 0u
+            }
+            top.presentViewController(sheet, animated = true, completion = null)
+        }
+    }
+
+    private fun topViewController(): UIViewController? {
         val root = UIApplication.sharedApplication.connectedScenes
             .filterIsInstance<UIWindowScene>()
             .firstOrNull { it.activationState == UISceneActivationStateForegroundActive }
             ?.keyWindow
             ?.rootViewController
-            ?: throw IllegalStateException("No window to show the file")
-        val controller = UIDocumentInteractionController.interactionControllerWithURL(NSURL.fileURLWithPath(path))
-        val delegate = Presenter(root)
-        controller.delegate = delegate
-        shown = controller
-        presenter = delegate
-        check(controller.presentPreviewAnimated(true)) { "No preview for this file" }
+            ?: return null
+        var current = root
+        while (current.presentedViewController != null) {
+            current = current.presentedViewController!!
+        }
+        return current
     }
 
     private class Presenter(private val root: UIViewController) : NSObject(), UIDocumentInteractionControllerDelegateProtocol {

@@ -2742,6 +2742,7 @@
     <string name="settings_lan_disk_folder_android_hint">Файлы, сохранённые на диск, попадают в Downloads/Noteelus.</string>
     <string name="a11y_gallery_file_menu">Параметры файла</string>
     <string name="share_by_email">Отправить по эл. почте…</string>
+    <string name="share_attachment_system">Поделиться / Открыть в…</string>
     <string name="share_attachment_by_email">Отправить по эл. почте</string>
     <string name="share_attachment_menu">Поделиться</string>
     <string name="export_dialog_send_email">По эл. почте</string>

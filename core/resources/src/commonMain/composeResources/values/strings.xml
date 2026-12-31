@@ -2683,6 +2683,7 @@
     <string name="settings_lan_disk_folder_android_hint">Files saved to disk go to Downloads/Noteelus.</string>
     <string name="a11y_gallery_file_menu">File options</string>
     <string name="share_by_email">Send by email…</string>
+    <string name="share_attachment_system">Share / Open in…</string>
     <string name="share_attachment_by_email">Send by email</string>
     <string name="share_attachment_menu">Share</string>
     <string name="export_dialog_send_email">Send by email</string>

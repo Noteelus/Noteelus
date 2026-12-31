@@ -2678,6 +2678,7 @@
     <string name="settings_lan_disk_folder_android_hint">Les fichiers enregistrés sur le disque vont dans Téléchargements/Noteelus.</string>
     <string name="a11y_gallery_file_menu">Options du fichier</string>
     <string name="share_by_email">Envoyer par e-mail…</string>
+    <string name="share_attachment_system">Partager / Ouvrir dans…</string>
     <string name="share_attachment_by_email">Envoyer par e-mail</string>
     <string name="share_attachment_menu">Partager</string>
     <string name="export_dialog_send_email">Par e-mail</string>

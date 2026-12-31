@@ -1180,6 +1180,7 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
     val shareEntry = listOfNotNull(
         attachmentShareMenuEntry(
             lanPeers = uiState.lanPeers,
+            onSystemShare = uiState.onShareSystem?.let { share -> { share(file) } },
             onEmail = uiState.onEmailAttachment?.let { onEmail -> { onEmail(file) } },
             onSendLanPeer = uiState.onSendToLanPeer?.let { onSend -> { peer -> onSend(file, peer) } },
             onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },

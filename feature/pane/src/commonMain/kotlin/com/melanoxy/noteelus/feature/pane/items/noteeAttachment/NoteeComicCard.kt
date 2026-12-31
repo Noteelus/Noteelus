@@ -353,6 +353,7 @@ internal fun NoteeComicCard(
                 )
                 AttachmentShareIconButton(
                     lanPeers = uiState.lanPeers,
+                    onSystemShare = uiState.onShareSystem?.let { share -> { share(file) } },
                     onEmail = uiState.onEmailAttachment?.let { email -> { email(file) } },
                     onSendLanPeer = uiState.onSendToLanPeer?.let { send -> { peer -> send(file, peer) } },
                     onShareByLink = uiState.onShareByLink?.let { share -> { share(file) } },

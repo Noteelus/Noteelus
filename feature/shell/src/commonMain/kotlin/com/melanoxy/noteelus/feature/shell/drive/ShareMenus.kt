@@ -40,6 +40,7 @@ import com.melanoxy.noteelus.core.resources.lan_send_no_peers
 import com.melanoxy.noteelus.core.resources.lan_web_share_menu
 import com.melanoxy.noteelus.core.resources.share_attachment_by_email
 import com.melanoxy.noteelus.core.resources.share_attachment_menu
+import com.melanoxy.noteelus.core.resources.share_attachment_system
 import com.melanoxy.noteelus.core.resources.share_by_email
 import com.melanoxy.noteelus.core.resources.share_connect_link
 import com.melanoxy.noteelus.core.resources.share_drive_add_collaborator
@@ -265,9 +266,20 @@ fun shareByLinkEntry(onClick: () -> Unit) = NoteeMenuEntry.Action(
     onClick = onClick,
 )
 
-// What gives an attachment to someone else without a device chosen: email, link
+// What gives an attachment to someone else without a device chosen: system share, email, link
 @Composable
-private fun attachmentShareActions(onEmail: (() -> Unit)?, onShareByLink: (() -> Unit)?): List<NoteeMenuEntry> = listOfNotNull(
+private fun attachmentShareActions(
+    onEmail: (() -> Unit)?,
+    onShareByLink: (() -> Unit)?,
+    onSystemShare: (() -> Unit)? = null,
+): List<NoteeMenuEntry> = listOfNotNull(
+    onSystemShare?.let {
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.share_attachment_system),
+            icon = ActionbarIconPack.Share,
+            onClick = it,
+        )
+    },
     onEmail?.let {
         NoteeMenuEntry.Action(
             label = stringResource(Res.string.share_attachment_by_email),
@@ -280,7 +292,7 @@ private fun attachmentShareActions(onEmail: (() -> Unit)?, onShareByLink: (() ->
 
 /**
  * Consolidated "Share" menu entry for attachments and media items.
- * Combines email, the link / QR code and direct LAN peer sending behind a single entry point.
+ * Combines system share / open-in, email, the link / QR code and direct LAN peer sending behind a single entry point.
  */
 @Composable
 fun attachmentShareMenuEntry(
@@ -288,8 +300,9 @@ fun attachmentShareMenuEntry(
     onEmail: (() -> Unit)?,
     onSendLanPeer: ((LanPeer) -> Unit)?,
     onShareByLink: (() -> Unit)? = null,
+    onSystemShare: (() -> Unit)? = null,
 ): NoteeMenuEntry? {
-    val actions = attachmentShareActions(onEmail, onShareByLink)
+    val actions = attachmentShareActions(onEmail, onShareByLink, onSystemShare)
     val lanSub = onSendLanPeer?.let { send -> lanSendToPeerSubMenu(lanPeers, onSelectPeer = send) }
     return when {
         actions.isEmpty() -> lanSub
@@ -304,7 +317,7 @@ fun attachmentShareMenuEntry(
 
 /**
  * Entries displayed when opening the Share choices menu on an attachment or media item.
- * Shows email, link and LAN sharing (with a disabled hint row when no nearby LAN device is detected).
+ * Shows system share / open-in, email, link and LAN sharing (with a disabled hint row when no nearby LAN device is detected).
  */
 @Composable
 fun attachmentShareMenuEntries(
@@ -312,8 +325,9 @@ fun attachmentShareMenuEntries(
     onEmail: (() -> Unit)?,
     onSendLanPeer: ((LanPeer) -> Unit)?,
     onShareByLink: (() -> Unit)? = null,
+    onSystemShare: (() -> Unit)? = null,
 ): List<NoteeMenuEntry> = buildList {
-    addAll(attachmentShareActions(onEmail, onShareByLink))
+    addAll(attachmentShareActions(onEmail, onShareByLink, onSystemShare))
     if (onSendLanPeer != null) {
         if (isNotEmpty()) add(NoteeMenuEntry.Divider)
         if (lanPeers.isNotEmpty()) {
@@ -333,7 +347,7 @@ fun attachmentShareMenuEntries(
 
 /**
  * Compact icon button for attachment/media cards that always opens a Share choices menu
- * (email, link and LAN peer sending).
+ * (system share / open-in, email, link and LAN peer sending).
  */
 @Composable
 fun AttachmentShareIconButton(
@@ -344,8 +358,9 @@ fun AttachmentShareIconButton(
     size: Dp = 26.dp,
     iconSize: Dp = 15.dp,
     onShareByLink: (() -> Unit)? = null,
+    onSystemShare: (() -> Unit)? = null,
 ) {
-    if (onEmail == null && onSendLanPeer == null && onShareByLink == null) return
+    if (onSystemShare == null && onEmail == null && onSendLanPeer == null && onShareByLink == null) return
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         NoteeIconButton(
@@ -365,6 +380,7 @@ fun AttachmentShareIconButton(
                     onEmail = onEmail,
                     onSendLanPeer = onSendLanPeer,
                     onShareByLink = onShareByLink,
+                    onSystemShare = onSystemShare,
                 ),
             )
         }
