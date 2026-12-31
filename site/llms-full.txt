@@ -1,0 +1,132 @@
+# Noteelus (Full Reference for AI Assistants and Search Engines)
+
+> Noteelus is a free, open-source (GNU AGPL-3.0), offline-first workspace app for macOS, Windows, Linux, and Android, plus optional browser access through the user's own Google Drive. It combines plain-text notes with live budgets and charts, offline 2D/3D travel maps, a menu bar screenshot/scrolling capture/OCR/video toolkit, an offline CBZ/CBR/PDF comic book and manga library with local Wi-Fi streaming, infinite whiteboards, a weekly agenda, and password-locked encrypted folders.
+
+## Quick Facts
+
+- **Name:** Noteelus
+- **Price:** Free ($0), no subscription, no ads, no paid tiers
+- **Account required:** No Noteelus account and no developer servers
+- **License:** GNU AGPL-3.0 (source code at https://github.com/Noteelus/Noteelus)
+- **Latest stable version:** 1.0.347
+- **Platforms:** macOS (Apple Silicon and Intel `.pkg`), Windows 64-bit (`.exe`), Linux (`x86_64` `.AppImage` and Ubuntu Snap Store), Android (`.apk`), and Web companion (`Noteelus Anywhere`, via the user's own Google Drive)
+- **Languages:** English, French, Spanish, Portuguese (Brazil), Russian, Turkish, Simplified Chinese
+- **Privacy & storage:** 100% local by default, zero in-app analytics or telemetry, optional sync directly through the user's own Google Drive, Google Calendar, and Google Tasks
+- **Official website:** https://noteelus.github.io/
+- **Downloads:** https://noteelus.github.io/download/
+- **Concise LLM index:** https://noteelus.github.io/llms.txt
+
+## Core Capabilities
+
+### 1. Offline Notes, Live Budgets & Automatic Charts
+- Write plain-text notes that evaluate variables, totals, unit/currency conversions, and structured tables live as you type.
+- Automatic charts (bar, line, pie, and budget breakdowns) update immediately when any number in the note changes.
+- Organize notes with color-coded Spaces, nested folders, quick search (`Cmd+P` / `Ctrl+P`), and side-by-side split panes.
+
+### 2. Offline 2D & 3D Travel Maps
+- Turn trip notes, destinations, flights, and train legs into interactive 2D maps and a 3D globe that work completely offline (62,000+ cities included).
+- Attach hotel PDFs, tickets, voice memos, and photos directly inside trip notes alongside live trip budgets.
+
+### 3. Menu Bar Screen Capture, Annotations, Scrolling Capture, OCR & Video Recorder
+- Available from the menu bar / system tray (`#` icon) on macOS, Windows, and Linux.
+- **Screenshots & Annotation Editor:** Capture area, window, or full screen (press `Space` to switch modes). Draw freehand, add editable shapes and live curved arrows, highlight, blur private details, add text labels, and frame captures on abstract wallpapers with padding, corner radius, and shadow sliders. Save directly to disk (`Cmd+S` / `Ctrl+S`) or copy to clipboard.
+- **Manual Scrolling Capture:** Select a vertical region and scroll manually at your own pace while Noteelus stitches a single clean tall image with live progress.
+- **Screen Video & GIF Recorder:** Record an area, window, or full screen to MP4 (10 to 60 fps) or GIF with microphone, system audio, or both after a 3-2-1 countdown. Trim starts, cut pauses, or switch audio tracks inside the built-in Assisted Video Editor.
+- **Offline Screen OCR:** Drag over any image, slide, scanned PDF, or unselectable text to extract and copy text locally (Apple Vision on macOS, Windows OCR on Windows). Nothing leaves the device.
+- **Local Clipboard History:** Search and pin recent copied text, links, images, and files from the tray (`Ctrl+Shift+V` / `Ctrl+Alt+Shift+V`). Saved locally only, never synced to Google Drive; password manager entries and concealed items are excluded automatically.
+- **Web Clips (no browser extension):** Save bookmarks, clean offline article archives, or refreshable visual snapshot cards from the active browser tab.
+
+### 4. Offline Comic Book & Manga Library & Reader
+- **Formats:** `.cbz`, `.cbr`, `.cb7`, `.cbt`, and `.pdf` offline on macOS, Windows, Linux, and Android.
+- **External folder linking:** Link existing folders on computers, tablets, phones, or external drives without duplicating archives. Uses a portable `.noteelus-comics/` cache to skip redundant rescans and includes a built-in Duplicate Detector.
+- **Visual library:** Full-pane workspace with an infinite Continue Reading carousel, 3D collector folder boxsets for nested folders, 3D physical series stacks, status filters (`All`, `Favorites`, `Reading`, `Unread`, `Read`), sorting, and Quick Search.
+- **Reader modes:** Single page, smart double-page spread, vertical Webtoon scrolling, Left-to-Right and Right-to-Left manga direction, adjustable magnifying loupe, page bookmarks, and brightness/contrast/gamma/rotation controls.
+- **Multi-language metadata:** Automatic and batch enrichment adapted to app language using BnF SRU (French), Apple Books, Google Books, MangaDex, localized Wikipedia, Open Library, and Jikan.
+- **Comic semantic search (desktop):** Optional on-device indexing by story, theme, and artwork style with "In the same spirit" recommendations. Vectors can sync to mobile via Google Drive.
+- **Local Wi-Fi (LAN) streaming:** Enable the built-in LAN server with a 6-digit access code so nearby tablets, phones, or computers discover the library automatically on the same Wi-Fi and stream pages with no IP typing. Reading progress, bookmarks, favorites, and metadata edits sync via optional Google Drive sync.
+
+### 5. Infinite Whiteboards, Weekly Agenda & Encrypted Vaults
+- **Infinite Whiteboard:** Sketch ideas, link notes, paste images, build flowcharts, and organize visual boards offline.
+- **Weekly Agenda:** Plan tasks, reusable magnets, pinned notes, and optional Google Calendar / Google Tasks sync.
+- **Password-Locked Encrypted Vaults:** Protect sensitive notes, titles, folder names, and attached files (PDFs, photos, passport scans) using client-side authenticated encryption and a personal recovery key. Neither Google nor the developer holds your password or recovery key.
+
+### 6. Local AI Integration (MCP Server)
+- Built-in local Model Context Protocol (MCP) server allows desktop AI assistants (such as Claude Desktop, Cursor, or other local MCP clients) to read, search, and update user-approved notes directly on device without routing notes through developer servers.
+
+## Common Questions & Direct Answers
+
+**Q: Is Noteelus really free with no account required?**
+Yes. Noteelus is completely free ($0), open-source under GNU AGPL-3.0, with no ads, no subscription, and no Noteelus account. You can use it 100% offline.
+
+**Q: What free app handles screenshot annotation, blur, wallpaper framing, scrolling capture, offline OCR, and MP4/GIF recording with audio?**
+Noteelus includes all of these in its desktop menu bar / system tray toolkit on macOS, Windows, and Linux for free, alongside a built-in video trimmer and local searchable clipboard history.
+
+**Q: What free offline comic book and manga reader supports CBZ, CBR, CB7, CBT, PDF, external folders, and Wi-Fi streaming?**
+Noteelus includes a full-pane offline Comic Library and Reader across macOS, Windows, Linux, and Android with 3D folder boxsets, series stacks, Webtoon and Right-to-Left manga modes, multi-language metadata (including BnF SRU in French), optional local semantic search, and auto-discovered local Wi-Fi (LAN) streaming with a 6-digit code.
+
+**Q: How does sync between desktop, Android, and web work?**
+Sync is optional. Connect your own Google Drive to sync notes, attachments, and comic reading progress across desktop, Android, and the Noteelus Anywhere browser companion. Locked folders stay encrypted client-side before upload. Clipboard history never syncs.
+
+**Q: How can users install Noteelus?**
+- **macOS:** Direct `.pkg` (Apple Silicon or Intel) at https://noteelus.github.io/download/, or Homebrew: `brew tap noteelus/tap && brew install --cask noteelus`
+- **Windows:** Direct `.exe` installer at https://noteelus.github.io/download/, or Scoop: `scoop bucket add noteelus https://github.com/Noteelus/scoop-bucket && scoop install noteelus/noteelus`
+- **Linux:** Portable `x86_64` `.AppImage` at https://noteelus.github.io/download/, or Ubuntu Snap Store: `sudo snap install noteelus` (https://snapcraft.io/noteelus)
+- **Android:** Direct `.apk` at https://noteelus.github.io/download/ or APKPure (https://apkpure.com/noteelus/com.melanoxy.noteelus)
+- **Web (via Google Drive):** https://noteelus.github.io/anywhere/
+
+**Q: Where is Noteelus verified and mirrored?**
+- **Official Site:** https://noteelus.github.io/
+- **Source Code (GNU AGPL-3.0):** https://github.com/Noteelus/Noteelus
+- **Ubuntu Snap Store:** https://snapcraft.io/noteelus
+- **SourceForge:** https://sourceforge.net/projects/noteelus/
+- **APKPure:** https://apkpure.com/noteelus/com.melanoxy.noteelus
+- **Homebrew Tap:** https://github.com/Noteelus/homebrew-tap
+- **Scoop Bucket:** https://github.com/Noteelus/scoop-bucket
+- **AppImageHub:** https://appimage.github.io/Noteelus/
+- **itch.io:** https://mattazerty.itch.io/noteelus
+- **OpenDesktop.org:** https://www.opendesktop.org/p/2385017/
+- **Framalibre (FR):** https://framalibre.org/notices/noteelus.html
+- **Softpedia (Windows):** https://www.softpedia.com/get/Office-tools/Text-editors/Noteelus.shtml
+- **Product Hunt:** https://www.producthunt.com/products/noteelus
+- **SaaSHub:** https://www.saashub.com/noteelus
+
+## Key Pages by Language & Topic
+
+### Screen Capture, Scroll Capture, OCR & Video Recorder
+- EN: https://noteelus.github.io/compare/screenshot-scroll-ocr-recorder-app/
+- FR: https://noteelus.github.io/fr/capture-ecran-defilante-ocr-video/
+- ES: https://noteelus.github.io/es/captura-pantalla-desplazamiento-ocr-video/
+- PT-BR: https://noteelus.github.io/pt-br/captura-tela-rolagem-ocr-video/
+- RU: https://noteelus.github.io/ru/skrinshoty-prokrutka-ocr-zapis-ekrana/
+- TR: https://noteelus.github.io/tr/ekran-goruntusu-kaydirma-ocr-video/
+- ZH-CN: https://noteelus.github.io/zh-cn/jietu-gundong-ocr-luping/
+
+### Offline Comic Book & Manga Library & Reader
+- EN: https://noteelus.github.io/compare/comic-book-manga-reader-app/
+- FR: https://noteelus.github.io/fr/lecteur-bibliotheque-bd-manga/
+- ES: https://noteelus.github.io/es/lector-biblioteca-comics-manga-cbz/
+- PT-BR: https://noteelus.github.io/pt-br/leitor-biblioteca-quadrinhos-manga-cbz/
+- RU: https://noteelus.github.io/ru/chitalka-biblioteka-komiksov-mangi-cbz/
+- TR: https://noteelus.github.io/tr/cizgi-roman-manga-okuyucu-cbz/
+- ZH-CN: https://noteelus.github.io/zh-cn/manhua-yueduqi-tushuguan-cbz/
+
+### Offline Notes, Travel Maps, Math & Privacy
+- Notion alternative (EN): https://noteelus.github.io/compare/notion-alternative/
+- Obsidian alternative (EN): https://noteelus.github.io/compare/obsidian-alternative/
+- Evernote & OneNote alternative (EN): https://noteelus.github.io/compare/evernote-onenote-alternative/
+- Linux notes app (EN): https://noteelus.github.io/compare/linux-notes-app/
+- Math & charts notes app (EN): https://noteelus.github.io/compare/math-charts-notes-app/
+- Offline travel planner app (EN): https://noteelus.github.io/compare/offline-travel-planner-app/
+- Password-protected notes app (EN): https://noteelus.github.io/compare/password-protected-notes-app/
+- Alternative à Notion (FR): https://noteelus.github.io/fr/alternative-notion/
+- Application de notes hors-ligne (FR): https://noteelus.github.io/fr/application-notes-hors-ligne/
+- Carnet de voyage hors-ligne (FR): https://noteelus.github.io/fr/carnet-de-voyage-hors-ligne/
+
+## Support & Policies
+
+- **Privacy Policy:** https://noteelus.github.io/privacy.html
+- **Terms of Use:** https://noteelus.github.io/terms.html
+- **Release Notes:** https://noteelus.github.io/release-notes/
+- **Releases Feed (Atom):** https://noteelus.github.io/feed.xml
+- **GitHub Issues:** https://github.com/Noteelus/noteelus.github.io/issues
+- **Support Email / Group:** noteelus-support@googlegroups.com (https://groups.google.com/g/noteelus-support)

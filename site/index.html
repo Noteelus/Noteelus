@@ -9,6 +9,7 @@
 <meta name="description" content="Free, minimalist offline notes app for macOS, Windows, Linux, and Android. Live math tables, charts, offline 2D/3D travel maps, weekly agenda, unified media gallery, and password-locked folders. No account required.">
 <link rel="canonical" href="https://noteelus.github.io/">
 <link rel="alternate" type="application/atom+xml" title="Noteelus Releases" href="/feed.xml">
+<link rel="alternate" type="text/plain" title="LLM Context (llms.txt)" href="/llms.txt">
 <link rel="icon" type="image/png" href="/assets/favicon-64.png?v=3">
 <link rel="apple-touch-icon" href="/assets/icon-256.png?v=3">
 <meta name="theme-color" content="#FAF9F5">
@@ -29,10 +30,28 @@
   "name": "Noteelus",
   "applicationCategory": "ProductivityApplication",
   "operatingSystem": "macOS, Windows, Linux, Android, Web",
-  "softwareVersion": "1.0.298",
+  "softwareVersion": "1.0.347",
   "isAccessibleForFree": true,
   "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
-  "description": "Free, minimalist offline notes app for macOS, Windows, Linux, and Android. Live math tables, charts, offline 2D/3D travel maps, weekly agenda, unified media gallery, and password-locked folders. No account required.",
+  "inLanguage": ["en", "fr", "es", "pt-BR", "ru", "tr", "zh-CN"],
+  "codeRepository": "https://github.com/Noteelus/Noteelus",
+  "releaseNotes": "https://noteelus.github.io/release-notes/",
+  "description": "Free, minimalist offline notes app for macOS, Windows, Linux, and Android. Live math tables, charts, offline 2D/3D travel maps, screenshot annotations, scrolling capture, offline OCR, video recorder, CBZ/CBR comic book and manga library, weekly agenda, and password-locked folders. No account required.",
+  "featureList": [
+    "Offline plain-text notes with live budgets, conversions, and automatic charts",
+    "Offline 2D and 3D travel maps with 62,000+ cities",
+    "Menu bar screenshot annotations with curved arrows, blur redaction, and wallpaper framing",
+    "Manual scrolling capture with live stitching",
+    "MP4 and GIF screen recorder with microphone/system audio and built-in video trimmer",
+    "Offline screen OCR (Apple Vision and Windows OCR)",
+    "Local searchable clipboard history (never synced to the cloud)",
+    "Offline CBZ, CBR, CB7, CBT, and PDF comic book and manga library with 3D shelves and local Wi-Fi streaming",
+    "Infinite whiteboards and weekly agenda",
+    "Password-locked client-side encrypted vaults with recovery key",
+    "Optional on-device semantic search",
+    "Optional sync via user's own Google Drive",
+    "Built-in local MCP server for desktop AI assistants"
+  ],
   "url": "https://noteelus.github.io/",
   "downloadUrl": "https://noteelus.github.io/download/",
   "image": "https://noteelus.github.io/assets/icon-512.png?v=3",
@@ -40,6 +59,8 @@
   "author": { "@type": "Organization", "name": "Noteelus", "url": "https://noteelus.github.io/" },
   "sameAs": [
     "https://github.com/Noteelus/Noteelus",
+    "https://sourceforge.net/projects/noteelus/",
+    "https://apkpure.com/noteelus/com.melanoxy.noteelus",
     "https://framalibre.org/notices/noteelus.html",
     "https://appimage.github.io/Noteelus/",
     "https://snapcraft.io/noteelus",
@@ -87,6 +108,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "You can unlock it with the recovery key shown when you create the lock. Nobody else has access to your private folders."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Noteelus include screenshot annotation, scrolling capture, offline OCR, and screen recording?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. From the menu bar or system tray on macOS, Windows, and Linux, you can annotate screenshots with live curved arrows, blur, and wallpaper framing, stitch manual scrolling pages, extract text offline via OCR, record MP4 or GIF videos with audio, trim clips, and search local clipboard history."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Noteelus organize and stream a local comic book and manga library?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. It reads CBZ, CBR, CB7, CBT, and PDF files offline with 3D folder boxsets, series stacks, multi-language metadata, Webtoon and Right-to-Left manga modes, optional on-device semantic search, and auto-discovered local Wi-Fi streaming to tablets and phones using a 6-digit code."
       }
     }
   ]

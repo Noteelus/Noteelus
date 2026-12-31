@@ -2,9 +2,11 @@
 
 > Free, open-source (GNU AGPL-3.0), offline-first notes app for macOS, Windows, Linux, and Android, plus optional browser access via Google Drive. Local storage by default, no Noteelus account, no ads, and no telemetry inside the app.
 
-Noteelus combines plain-text writing with live math tables and charts, offline 2D and 3D travel maps, a weekly agenda, infinite whiteboards, a unified media gallery, Spaces, and password-locked encrypted folders. Optional sync works directly through the user's own Google Drive, Google Calendar, and Google Tasks.
+Noteelus combines plain-text writing with live math tables and charts, offline 2D and 3D travel maps, a menu bar screen capture toolkit (annotated screenshots with blur and wallpaper backgrounds, scrolling capture, offline OCR, MP4/GIF video recording with audio, and local clipboard history), an offline CBZ/CBR/CB7/CBT/PDF comic book and manga library with 3D shelves and local Wi-Fi streaming, a weekly agenda, infinite whiteboards, Spaces, and password-locked encrypted folders. Optional sync works directly through the user's own Google Drive, Google Calendar, and Google Tasks.
 
 ## Key Links
+
+- [Full LLM Reference (llms-full.txt)](https://noteelus.github.io/llms-full.txt): Complete factual reference, feature breakdown, install commands, and Q&A.
 
 - [Home](https://noteelus.github.io/): Overview of features and platforms.
 - [Download](https://noteelus.github.io/download/): Direct installers for macOS (Apple Silicon & Intel `.pkg`), Windows (`.exe`), Linux (`.AppImage`), and Android (`.apk`).
@@ -21,6 +23,8 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 - [Homebrew Tap (macOS)](https://github.com/Noteelus/homebrew-tap): `brew tap noteelus/tap && brew install --cask noteelus`
 - [Scoop Bucket (Windows)](https://github.com/Noteelus/scoop-bucket): `scoop bucket add noteelus https://github.com/Noteelus/scoop-bucket && scoop install noteelus/noteelus`
 - [Snap Store (Linux / Ubuntu)](https://snapcraft.io/noteelus): `sudo snap install noteelus`
+- [SourceForge](https://sourceforge.net/projects/noteelus/)
+- [APKPure (Android)](https://apkpure.com/noteelus/com.melanoxy.noteelus)
 - [AppImageHub (Linux)](https://appimage.github.io/Noteelus/)
 - [itch.io](https://mattazerty.itch.io/noteelus)
 - [OpenDesktop.org](https://www.opendesktop.org/p/2385017/)
@@ -62,6 +66,8 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 - [Writing and formatting](https://noteelus.github.io/guide/writing-and-formatting/)
 - [Formulas and charts](https://noteelus.github.io/guide/formulas-and-charts/)
 - [Travel journal & offline maps](https://noteelus.github.io/guide/travel-journal/)
+- [Menu bar capture, OCR & clipboard](https://noteelus.github.io/guide/quick-capture-and-clipboard/)
+- [Comic book & manga library](https://noteelus.github.io/guide/comic-library/)
 - [Weekly agenda](https://noteelus.github.io/guide/weekly-agenda/)
 - [Whiteboards](https://noteelus.github.io/guide/whiteboards/)
 - [Spaces and organization](https://noteelus.github.io/guide/spaces-and-organization/)
