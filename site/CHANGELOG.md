@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.353] - 2026-12-31
+- **Adaptive Reading Order banner & 1-click folder creation**: collection folders now display a full-width Reading Order banner with an adaptive blurred backdrop composed from up to 3 covers of the order, an inline horizontal mini-timeline centered on the active frontier, a direct Edit button, and a 1-click **+ Reading order** pill when a collection folder has no reading order yet.
+- **Pure filigree Read indicator & Overview hover polish**: replaced opaque green read badges with a refined zero-fill white filigree ring & checkmark that dissolves on hover, and fixed transparent/oversized hover zoom and z-index pop on missing Reading Order covers.
+- **Reliable iPad/LAN Comic Library sync**: live LAN catalogs and strictly newer Drive Cloud catalogs now supersede stale unplugged local USB indexes (eliminating phantom offline tomes and surfacing newly added comics & folder moves), with automatic LAN ETag refresh on app resume (`ON_RESUME`) and `relativePath` included in the LAN ETag.
+- **Notes Map & LAN shutdown fixes**: replaced clipped Material 3 checkboxes in the Notes Map filter popover with crisp custom 18 dp checkboxes and wrapped long labels; silenced spurious `[comic-lan] accept_failed` diagnostic noise on clean app shutdown.
+
 ## [1.0.352] - 2026-12-31
 - **Collection folder Reading Order cards**: reading orders matching series inside a collection folder (such as *Terre d'Arran*) now appear directly as an item card at the top of the folder in both Grid and List views with cover fan and reading progress.
 - **Single-album semantic similarity fix**: non-standalone single-album comics and intégrales (such as *Cellule Poison Integrale*) now resolve to their indexed `series|...` semantic key instead of `album|...`, restoring **Similar series** (Story & Artwork) recommendations.

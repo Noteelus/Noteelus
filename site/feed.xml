@@ -8,6 +8,13 @@
   <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.353</id>
+    <title>Noteelus v1.0.353</title>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.353"/>
+    <summary type="text">- Adaptive Reading Order banner &amp; 1-click folder creation: collection folders now display a full-width Reading Order banner with an adaptive blurred backdrop composed from up to 3 covers of the order, an inline horizontal mini-timeline centered on the active frontier, a direct Edit button, and a 1-click + Reading order pill when a collection folder has no reading order yet. - Pure filigree Read indicator &amp; Overview hover polish: replaced opaque green read badges with a refined zero-fill white filigree ring &amp; checkmark that dissolves on hover, and fixed transparent/oversized hover zoom and z-in</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.352</id>
     <title>Noteelus v1.0.352</title>
     <updated>2026-12-31T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-25T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.308"/>
     <summary type="text">- Editable text next to attachments: text lines directly above or below PDFs and other attachments (separated by a single newline) are now editable directly in the rendered view. Tapping on or after the line places the cursor, typing, formatting, copy/paste, and cross-block touch selection all work, and pressing Enter opens a clean line between the text and the attachment. - Pasting onto empty lines above blocks: pasting formatted or multi-block content onto an empty line directly above an attachment or block now keeps a blank separator line automatically.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.307</id>
-    <title>Noteelus v1.0.307</title>
-    <updated>2026-12-25T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.307"/>
-    <summary type="text">- Touch selection on headings: dragging the right selection handle down from tall H1 headings onto blocks below now tracks continuously without dead zones or moving-hitbox drops, and tapping outside a selection dismisses it reliably. - Android native copy, cut, and paste: native toolbar Copy, Cut, and Paste now preserve Noteelus formatting and external HTML via AndroidClipboard.getClipEntry() and pre-collapse priming.</summary>
   </entry>
 </feed>
