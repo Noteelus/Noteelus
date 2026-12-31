@@ -44,8 +44,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -1362,15 +1360,15 @@ private fun FiltersPopoverCard(
     val pct = (filterState.similarityThreshold * 100f).roundToInt()
     Surface(
         modifier = modifier
-            .widthIn(min = 250.dp, max = 314.dp)
+            .widthIn(min = 276.dp, max = 328.dp)
             .shadow(12.dp, RoundedCornerShape(14.dp), clip = false),
         shape = RoundedCornerShape(14.dp),
         color = Notee.colors.menuBg,
         border = BorderStroke(0.6.dp, glassBorder),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = labels.filterSimilarityLabel(pct),
@@ -1412,29 +1410,60 @@ private fun FilterCheckRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val boxShape = RoundedCornerShape(5.dp)
+    val checkColor = Notee.colors.onAccent
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 2.dp),
+            .clickable(role = Role.Checkbox) { onCheckedChange(!checked) }
+            .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = null,
-            colors = CheckboxDefaults.colors(
-                checkedColor = Notee.colors.accent,
-                uncheckedColor = Notee.colors.textMuted,
-                checkmarkColor = Notee.colors.onAccent,
-            ),
-            modifier = Modifier.size(18.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(boxShape)
+                .background(if (checked) Notee.colors.accent else Color.Transparent)
+                .border(
+                    width = if (checked) 0.dp else 1.5.dp,
+                    color = if (checked) Color.Transparent else Notee.colors.textMuted.copy(alpha = 0.65f),
+                    shape = boxShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Canvas(modifier = Modifier.size(11.dp)) {
+                    val check = Path().apply {
+                        moveTo(size.width * 0.15f, size.height * 0.52f)
+                        lineTo(size.width * 0.42f, size.height * 0.78f)
+                        lineTo(size.width * 0.86f, size.height * 0.24f)
+                    }
+                    drawPath(
+                        path = check,
+                        color = checkColor,
+                        style = Stroke(
+                            width = 1.9.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+            }
+        }
         Text(
             text = label,
-            style = NoteeStyle().copy(fontSize = 12.sp, color = Notee.colors.text),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = true,
+            style = NoteeStyle().copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = Notee.colors.text,
+            ),
+            modifier = Modifier.weight(1f),
         )
     }
 }
