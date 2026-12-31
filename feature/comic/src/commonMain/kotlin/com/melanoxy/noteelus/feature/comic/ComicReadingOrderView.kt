@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -58,8 +59,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -602,7 +605,8 @@ internal fun ComicReadingOrderView(
                                     }
 
                                     // Scrollable cover track
-                                    val totalH = headerBandH + rowH * trackLayout.seriesRows.size
+                                    val extraBottomPad = if (trackLayout.seriesRows.size == 1) 24.dp else 0.dp
+                                    val totalH = headerBandH + rowH * trackLayout.seriesRows.size + extraBottomPad
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -676,12 +680,24 @@ internal fun ComicReadingOrderView(
                                                 val yOffset = headerBandH + rowH * p.seriesRowIndex + 8.dp
                                                 val isFocused = p.itemIndex == clampedFocus
                                                 val isFrontier = p.itemIndex == frontierIdx
+                                                val pivotX = when {
+                                                    p.xDp < 28f -> 0.12f
+                                                    p.xDp + trackLayout.coverWidthDp > trackLayout.totalWidthDp - 28f -> 0.88f
+                                                    else -> 0.5f
+                                                }
+                                                val pivotY = when {
+                                                    trackLayout.seriesRows.size == 1 -> 0.42f
+                                                    p.seriesRowIndex == 0 -> 0.22f
+                                                    p.seriesRowIndex == trackLayout.seriesRows.lastIndex -> 0.88f
+                                                    else -> 0.5f
+                                                }
                                                 OverviewCoverTile(
                                                     item = item,
                                                     width = trackLayout.coverWidthDp.dp,
                                                     height = trackLayout.coverHeightDp.dp,
                                                     isFocused = isFocused,
                                                     isFrontier = isFrontier,
+                                                    transformOrigin = TransformOrigin(pivotX, pivotY),
                                                     loadCover = loadCover,
                                                     onHoverChange = { inside ->
                                                         hoveredIdx = if (inside) p.itemIndex else if (hoveredIdx == p.itemIndex) null else hoveredIdx
@@ -1089,12 +1105,19 @@ private fun OverviewCoverTile(
     onHoverChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    transformOrigin: TransformOrigin = TransformOrigin.Center,
 ) {
     val colors = Notee.colors
+    val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     LaunchedEffect(isHovered) { onHoverChange(isHovered) }
 
+    val hoverScale by animateFloatAsState(
+        targetValue = if (isHovered) 2.25f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f),
+        label = "overviewCoverHoverScale",
+    )
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val readOverlayAlpha by animateFloatAsState(
         targetValue = if (item.isRead && !isHovered) 1f else 0f,
@@ -1112,77 +1135,90 @@ private fun OverviewCoverTile(
 
     Box(
         modifier = modifier
+            .zIndex(if (isHovered) 20f else if (isFrontier || isFocused) 2f else 0f)
             .size(width, height)
             .hoverable(interactionSource)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
-            .clip(shape)
-            .background(if (item.isOwned) colors.insetBg else Color.Transparent)
-            .border(borderW, borderColor, shape),
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick),
     ) {
-        val lib = item.libraryItem
-        if (lib != null) {
-            ComicCoverArtBox(
-                item = lib,
-                loadCover = loadCover,
-                widthPx = 96,
-                showFallbackTitle = false,
-                cornerRadius = 4.dp,
-                showPaperBevel = false,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = item.displayIssue.ifBlank { "?" },
-                    color = colors.textMuted,
-                    style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                )
-            }
-        }
-        if (readOverlayAlpha > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.38f * readOverlayAlpha)),
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(22.dp)
-                    .graphicsLayer {
-                        alpha = readOverlayAlpha
-                        val s = 0.86f + 0.14f * readOverlayAlpha
-                        scaleX = s
-                        scaleY = s
-                    }
-                    .clip(CircleShape)
-                    .background(readGreen.copy(alpha = 0.92f))
-                    .border(1.dp, Color.White.copy(alpha = 0.88f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(13.dp))
-            }
-        }
-        // Compact #pos badge
         Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(2.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(Color.Black.copy(alpha = 0.72f))
-                .padding(horizontal = 3.dp, vertical = 0.5.dp),
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = hoverScale
+                    scaleY = hoverScale
+                    this.transformOrigin = transformOrigin
+                    shadowElevation = with(density) { (14.dp * ((hoverScale - 1f) / 1.25f).coerceIn(0f, 1f)).toPx() }
+                    this.shape = shape
+                    clip = true
+                }
+                .background(if (item.isOwned) colors.insetBg else Color.Transparent)
+                .border(borderW, borderColor, shape),
         ) {
-            Text(
-                text = "${item.position}",
-                color = Color.White,
-                maxLines = 1,
-                softWrap = false,
-                style = NoteeStyle().copy(fontSize = 7.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-            )
+            val lib = item.libraryItem
+            if (lib != null) {
+                ComicCoverArtBox(
+                    item = lib,
+                    loadCover = loadCover,
+                    widthPx = 200,
+                    showFallbackTitle = false,
+                    cornerRadius = 4.dp,
+                    showPaperBevel = false,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(3.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = item.displayIssue.ifBlank { "?" },
+                        color = colors.textMuted,
+                        style = NoteeStyle().copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+            if (readOverlayAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.38f * readOverlayAlpha)),
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(22.dp)
+                        .graphicsLayer {
+                            alpha = readOverlayAlpha
+                            val s = 0.86f + 0.14f * readOverlayAlpha
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CircleShape)
+                        .background(readGreen.copy(alpha = 0.92f))
+                        .border(1.dp, Color.White.copy(alpha = 0.88f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(ComicCheckIcon, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                }
+            }
+            // Compact #pos badge
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(2.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(horizontal = 3.dp, vertical = 0.5.dp),
+            ) {
+                Text(
+                    text = "${item.position}",
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(fontSize = 7.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                )
+            }
         }
     }
 }
@@ -1198,7 +1234,17 @@ private fun ReadingOrderScrubberBar(
     val colors = Notee.colors
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    var isDragging by remember { mutableStateOf(false) }
     var barWidthPx by remember { mutableIntStateOf(1) }
+
+    val activeBoost by animateFloatAsState(
+        targetValue = if (isHovered || isDragging) 1f else 0f,
+        animationSpec = tween(140),
+        label = "scrubberActive",
+    )
+    val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
 
     val totalTrackPx = with(density) { trackLayout.totalWidthDp.dp.toPx() }.coerceAtLeast(1f)
     val maxScrollPx = scrollState.maxValue.toFloat()
@@ -1212,11 +1258,14 @@ private fun ReadingOrderScrubberBar(
         scope.launch { scrollState.scrollTo(targetScroll) }
     }
 
+    val barShape = RoundedCornerShape(8.dp)
     Canvas(
         modifier = modifier
-            .height(10.dp)
-            .clip(RoundedCornerShape(5.dp))
+            .height(24.dp)
+            .clip(barShape)
             .background(colors.insetBg)
+            .border(1.dp, colors.cardBorder.copy(alpha = 0.75f), barShape)
+            .hoverable(interactionSource)
             .onSizeChanged { barWidthPx = it.width.coerceAtLeast(1) }
             .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(totalTrackPx, maxScrollPx) {
@@ -1225,7 +1274,11 @@ private fun ReadingOrderScrubberBar(
                 }
             }
             .pointerInput(totalTrackPx, maxScrollPx) {
-                detectHorizontalDragGestures { change, _ ->
+                detectHorizontalDragGestures(
+                    onDragStart = { isDragging = true },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false },
+                ) { change, _ ->
                     change.consume()
                     jumpToFraction(change.position.x / barWidthPx.toFloat())
                 }
@@ -1234,30 +1287,97 @@ private fun ReadingOrderScrubberBar(
         val w = size.width
         val h = size.height
         val safeTotal = trackLayout.totalWidthDp.coerceAtLeast(1f)
+        val rowCount = trackLayout.seriesRows.size.coerceAtLeast(1)
+
+        // Mini staggered item bars across the full saga
+        val padV = 4.dp.toPx()
+        val usableH = (h - padV * 2f).coerceAtLeast(4f)
+        val laneH = (usableH / rowCount).coerceAtLeast(2.5f)
         for (p in trackLayout.placements) {
-            val isFrontier = p.itemIndex == frontierIdx
+            if (p.itemIndex == frontierIdx) continue
             val isRead = resolvedItems[p.itemIndex].isRead
             val tx = (p.xDp / safeTotal) * w
-            val tickColor = when {
-                isFrontier -> colors.accent
-                isRead -> colors.text.copy(alpha = 0.35f)
-                else -> colors.textMuted.copy(alpha = 0.25f)
-            }
-            drawRect(
-                color = tickColor,
-                topLeft = Offset(tx, if (isFrontier) 0f else 2f),
-                size = Size(if (isFrontier) 3f else 1.5f, if (isFrontier) h else h - 4f),
+            val itemW = ((trackLayout.coverWidthDp / safeTotal) * w).coerceIn(2f, 8f)
+            val barY = if (rowCount == 1) padV + 1.dp.toPx() else padV + p.seriesRowIndex * laneH
+            val barH = if (rowCount == 1) (usableH - 2.dp.toPx()).coerceAtLeast(4f) else (laneH - 1f).coerceAtLeast(2f)
+            drawRoundRect(
+                color = if (isRead) readGreen.copy(alpha = 0.70f) else colors.textMuted.copy(alpha = 0.30f),
+                topLeft = Offset(tx, barY),
+                size = Size(itemW, barH),
+                cornerRadius = CornerRadius(1.5f, 1.5f),
             )
         }
-        val thumbX = thumbStartFraction * w
-        val thumbW = (viewportFraction * w).coerceAtLeast(24f)
+
+        // Reading-window lens [thumbX, thumbX + thumbW]
+        val thumbW = (viewportFraction * w).coerceIn(32f, w)
+        val thumbX = (thumbStartFraction * w).coerceIn(0f, (w - thumbW).coerceAtLeast(0f))
+        val outsideScrim = if (colors.isDark) Color.Black.copy(alpha = 0.42f) else colors.windowBg.copy(alpha = 0.56f)
+        if (thumbX > 0f) {
+            drawRect(
+                color = outsideScrim,
+                topLeft = Offset(0f, 0f),
+                size = Size(thumbX, h),
+            )
+        }
+        val rightStart = thumbX + thumbW
+        if (rightStart < w) {
+            drawRect(
+                color = outsideScrim,
+                topLeft = Offset(rightStart, 0f),
+                size = Size(w - rightStart, h),
+            )
+        }
+
+        // Crisp frontier marker drawn above the outside veil so it stays visible everywhere
+        val frontierPlacement = trackLayout.placements.getOrNull(frontierIdx)
+        if (frontierPlacement != null) {
+            val fw = 2.5.dp.toPx()
+            val fInset = 2.dp.toPx()
+            val fx = ((frontierPlacement.xDp + trackLayout.coverWidthDp * 0.5f) / safeTotal) * w - fw / 2f
+            drawRoundRect(
+                color = colors.accent,
+                topLeft = Offset(fx.coerceIn(0f, (w - fw).coerceAtLeast(0f)), fInset),
+                size = Size(fw, (h - fInset * 2f).coerceAtLeast(2f)),
+                cornerRadius = CornerRadius(fw / 2f, fw / 2f),
+            )
+        }
+
+        // Lens interior tint, border frame, and subtle grip handles
+        val lensInset = 1.dp.toPx()
+        val lensH = (h - lensInset * 2f).coerceAtLeast(2f)
+        val lensCorner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
         drawRoundRect(
-            color = colors.text.copy(alpha = 0.45f),
-            topLeft = Offset(thumbX, 0f),
-            size = Size(thumbW, h),
-            cornerRadius = CornerRadius(h / 2f, h / 2f),
-            style = Stroke(width = 1.5f),
+            color = colors.accent.copy(alpha = 0.07f + 0.05f * activeBoost),
+            topLeft = Offset(thumbX, lensInset),
+            size = Size(thumbW, lensH),
+            cornerRadius = lensCorner,
         )
+        drawRoundRect(
+            color = colors.accent.copy(alpha = 0.68f + 0.27f * activeBoost),
+            topLeft = Offset(thumbX + lensInset * 0.5f, lensInset),
+            size = Size((thumbW - lensInset).coerceAtLeast(2f), lensH),
+            cornerRadius = lensCorner,
+            style = Stroke(width = (1.5f + 0.5f * activeBoost).dp.toPx()),
+        )
+        if (thumbW >= 40f) {
+            val gripW = 2.dp.toPx()
+            val gripH = 10.dp.toPx().coerceAtMost(lensH - 4f)
+            val gripY = (h - gripH) / 2f
+            val gripInset = 5.dp.toPx()
+            val gripColor = colors.accent.copy(alpha = 0.72f + 0.25f * activeBoost)
+            drawRoundRect(
+                color = gripColor,
+                topLeft = Offset(thumbX + gripInset, gripY),
+                size = Size(gripW, gripH),
+                cornerRadius = CornerRadius(gripW / 2f, gripW / 2f),
+            )
+            drawRoundRect(
+                color = gripColor,
+                topLeft = Offset(thumbX + thumbW - gripInset - gripW, gripY),
+                size = Size(gripW, gripH),
+                cornerRadius = CornerRadius(gripW / 2f, gripW / 2f),
+            )
+        }
     }
 }
 
