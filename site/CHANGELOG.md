@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.350] - 2026-12-31
+- **60–120 FPS Comic Browse Mode**: single spring `Animatable` per row, mouse-only hover guard, direct GPU canvas drawing without multi-layer shadows or live blur, and 420 px thumbnails for fluid scrolling and expansion on desktop and iPad.
+- **Drive attachment upload resilience**: plain uploads now run strictly smallest-first so tiny files never stall behind large media, in-flight uploads abort on the next chunk when removed from all notes, and upload errors are recorded in diagnostics.
+- **Effortless mobile file opening & sharing**: tapping non-Quick-Look files on iOS/iPadOS (such as `.conf`) falls back cleanly to the native Share / Open-in sheet, and every attachment Share button now leads with native **Share / Open in…** (iOS & Android) using the file's readable name.
+- **MCP destination resolution**: `create_note` and `move_note` resolve existing Containers before creating a duplicate root folder when passed a Container name in `folder`.
+
 ## [1.0.349] - 2026-12-31
 - **Series detail parent collection breadcrumb**: when a series or standalone album sits inside a parent collection folder, clickable folder pills appear beside the Back button so you can jump straight up to the parent collection even when opened from Continue Reading, Search, or Similar series.
 - **Browse Mode polish & tablet UX**: removed orange hover border in favor of quiet monochrome framing, replaced per-tile animation with a synchronized zero-recomposition spring `Layout` (`ContentScale.Crop` continuous transition, 680 px thumbnails), and enabled the full 4×6 touch accordion on tablets (1st tap expands complete page, 2nd tap opens Lightbox).
