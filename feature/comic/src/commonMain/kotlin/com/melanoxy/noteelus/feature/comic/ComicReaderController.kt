@@ -92,6 +92,13 @@ class ComicReaderController(
         private set
     var fitMode by mutableStateOf(preferences?.loadFitMode() ?: ComicFitMode.FIT_PAGE)
         private set
+    var manualTransform by mutableStateOf(preferences?.loadManualTransform() ?: ComicManualViewTransform())
+        private set
+    var isManualAdjusting by mutableStateOf(false)
+        private set
+    var manualAdjustDraft by mutableStateOf(manualTransform)
+        private set
+    private var fitModeBeforeManualAdjust: ComicFitMode? = null
     var backdrop by mutableStateOf(preferences?.loadBackdrop() ?: ComicBackdropPreset.CHARCOAL)
         private set
     var coverPageAlone by mutableStateOf(preferences?.loadCoverAlone() ?: true)
@@ -130,6 +137,7 @@ class ComicReaderController(
     // Scroll position for tall pages (Fit Width / Original / zoomed)
     var pageScrollY by mutableFloatStateOf(0f)
     var pageMaxScrollY by mutableFloatStateOf(0f)
+    var viewportWidthPx by mutableFloatStateOf(0f)
     var viewportHeightPx by mutableFloatStateOf(0f)
 
     // Signals for Webtoon keyboard scrolling and explicit page jumps
@@ -303,7 +311,8 @@ class ComicReaderController(
             webtoonScrollSeq += 1
             return true
         }
-        if (useSmartScroll && fitMode != ComicFitMode.FIT_PAGE && zoomScale <= 1.02f) {
+        val usesVerticalSmartScroll = fitMode == ComicFitMode.FIT_WIDTH || fitMode == ComicFitMode.ORIGINAL
+        if (useSmartScroll && usesVerticalSmartScroll && zoomScale <= 1.02f) {
             val decision = computeSmartVerticalStep(pageScrollY, pageMaxScrollY, viewportHeightPx, forward = true)
             if (decision.turnPageDelta == 0) {
                 pageScrollY = decision.nextScrollY
@@ -327,7 +336,8 @@ class ComicReaderController(
             webtoonScrollSeq += 1
             return true
         }
-        if (useSmartScroll && fitMode != ComicFitMode.FIT_PAGE && zoomScale <= 1.02f) {
+        val usesVerticalSmartScroll = fitMode == ComicFitMode.FIT_WIDTH || fitMode == ComicFitMode.ORIGINAL
+        if (useSmartScroll && usesVerticalSmartScroll && zoomScale <= 1.02f) {
             val decision = computeSmartVerticalStep(pageScrollY, pageMaxScrollY, viewportHeightPx, forward = false)
             if (decision.turnPageDelta == 0) {
                 pageScrollY = decision.nextScrollY
@@ -336,7 +346,7 @@ class ComicReaderController(
         }
         val prev = currentSpreadIndex - 1
         if (prev >= 0) {
-            goToSpread(prev, scrollToBottom = useSmartScroll && fitMode != ComicFitMode.FIT_PAGE)
+            goToSpread(prev, scrollToBottom = useSmartScroll && usesVerticalSmartScroll)
             return true
         }
         return false
@@ -370,10 +380,135 @@ class ComicReaderController(
     }
 
     fun setFit(mode: ComicFitMode) {
-        fitMode = mode
-        preferences?.saveFitMode(mode)
+        if (mode == ComicFitMode.MANUAL) {
+            if (fitMode == ComicFitMode.MANUAL) {
+                beginManualAdjust(restoreFitOnCancel = null)
+                return
+            }
+            val previousFit = fitMode
+            val canSeedFromZoomedFitPage = previousFit == ComicFitMode.FIT_PAGE &&
+                (zoomScale > 1.02f || panOffset != Offset.Zero) &&
+                viewportWidthPx > 0f &&
+                viewportHeightPx > 0f
+            if (canSeedFromZoomedFitPage) {
+                val seeded = ComicManualViewTransform(
+                    scale = zoomScale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM),
+                    offsetXNorm = (panOffset.x / viewportWidthPx).coerceIn(-4f, 4f),
+                    offsetYNorm = (panOffset.y / viewportHeightPx).coerceIn(-4f, 4f),
+                )
+                fitMode = ComicFitMode.MANUAL
+                preferences?.saveFitMode(ComicFitMode.MANUAL)
+                beginManualAdjust(restoreFitOnCancel = previousFit, initialDraft = seeded)
+            } else if (manualTransform.isIdentity) {
+                fitMode = ComicFitMode.MANUAL
+                preferences?.saveFitMode(ComicFitMode.MANUAL)
+                beginManualAdjust(restoreFitOnCancel = previousFit)
+            } else {
+                fitMode = ComicFitMode.MANUAL
+                preferences?.saveFitMode(ComicFitMode.MANUAL)
+                isManualAdjusting = false
+                fitModeBeforeManualAdjust = null
+                resetViewTransform()
+            }
+        } else {
+            isManualAdjusting = false
+            fitModeBeforeManualAdjust = null
+            fitMode = mode
+            preferences?.saveFitMode(mode)
+            resetViewTransform()
+        }
+    }
+
+    fun beginManualAdjust(
+        restoreFitOnCancel: ComicFitMode? = null,
+        initialDraft: ComicManualViewTransform = manualTransform,
+    ) {
+        isLoupeActive = false
+        isPageGridOpen = false
+        isCropModeActive = false
+        isFilmstripOpen = false
+        activePopover = ComicReaderPopover.NONE
+        if (fitMode != ComicFitMode.MANUAL) {
+            fitModeBeforeManualAdjust = restoreFitOnCancel ?: fitMode
+            fitMode = ComicFitMode.MANUAL
+            preferences?.saveFitMode(ComicFitMode.MANUAL)
+        } else {
+            fitModeBeforeManualAdjust = restoreFitOnCancel
+        }
+        manualAdjustDraft = sanitizeManualTransform(initialDraft)
+        resetViewTransform()
+        isManualAdjusting = true
+    }
+
+    fun updateManualAdjustDraft(transform: ComicManualViewTransform) {
+        manualAdjustDraft = sanitizeManualTransform(transform)
+    }
+
+    fun adjustManualDraftZoom(factor: Float) {
+        if (!factor.isFinite() || factor <= 0f) return
+        val current = sanitizeManualTransform(manualAdjustDraft)
+        val oldScale = current.scale
+        val newScale = (oldScale * factor).coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM)
+        val ratio = newScale / oldScale
+        manualAdjustDraft = ComicManualViewTransform(
+            scale = newScale,
+            offsetXNorm = (current.offsetXNorm * ratio).coerceIn(-4f, 4f),
+            offsetYNorm = (current.offsetYNorm * ratio).coerceIn(-4f, 4f),
+        )
+    }
+
+    fun nudgeManualDraft(dxNorm: Float, dyNorm: Float) {
+        val current = sanitizeManualTransform(manualAdjustDraft)
+        val nextX = if (dxNorm.isFinite()) (current.offsetXNorm + dxNorm).coerceIn(-4f, 4f) else current.offsetXNorm
+        val nextY = if (dyNorm.isFinite()) (current.offsetYNorm + dyNorm).coerceIn(-4f, 4f) else current.offsetYNorm
+        manualAdjustDraft = current.copy(offsetXNorm = nextX, offsetYNorm = nextY)
+    }
+
+    fun resetManualAdjustDraft() {
+        manualAdjustDraft = ComicManualViewTransform()
+    }
+
+    fun confirmManualAdjust() {
+        val committed = sanitizeManualTransform(manualAdjustDraft)
+        manualTransform = committed
+        manualAdjustDraft = committed
+        preferences?.saveManualTransform(committed)
+        preferences?.saveFitMode(ComicFitMode.MANUAL)
+        fitModeBeforeManualAdjust = null
+        isManualAdjusting = false
         resetViewTransform()
     }
+
+    fun cancelManualAdjust() {
+        val revertFit = fitModeBeforeManualAdjust
+        isManualAdjusting = false
+        fitModeBeforeManualAdjust = null
+        if (revertFit != null) {
+            fitMode = revertFit
+            preferences?.saveFitMode(revertFit)
+        }
+        manualAdjustDraft = manualTransform
+        resetViewTransform()
+    }
+
+    fun resetManualTransform() {
+        val identity = ComicManualViewTransform()
+        manualTransform = identity
+        manualAdjustDraft = identity
+        preferences?.saveManualTransform(identity)
+        resetViewTransform()
+    }
+
+    private fun sanitizeManualTransform(transform: ComicManualViewTransform): ComicManualViewTransform =
+        ComicManualViewTransform(
+            scale = if (transform.scale.isFinite()) {
+                transform.scale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM)
+            } else {
+                1f
+            },
+            offsetXNorm = if (transform.offsetXNorm.isFinite()) transform.offsetXNorm.coerceIn(-4f, 4f) else 0f,
+            offsetYNorm = if (transform.offsetYNorm.isFinite()) transform.offsetYNorm.coerceIn(-4f, 4f) else 0f,
+        )
 
     fun toggleReadingDirection() {
         val next = if (readingDirection == ComicReadingDirection.LTR) ComicReadingDirection.RTL else ComicReadingDirection.LTR
@@ -423,6 +558,7 @@ class ComicReaderController(
     }
 
     fun toggleLoupe() {
+        if (isManualAdjusting) cancelManualAdjust()
         isLoupeActive = !isLoupeActive
         if (isLoupeActive) {
             isPageGridOpen = false
@@ -441,6 +577,7 @@ class ComicReaderController(
     }
 
     fun togglePageGrid() {
+        if (isManualAdjusting) cancelManualAdjust()
         isPageGridOpen = !isPageGridOpen
         if (isPageGridOpen) {
             isLoupeActive = false
@@ -450,6 +587,7 @@ class ComicReaderController(
     }
 
     fun openCropMode() {
+        if (isManualAdjusting) cancelManualAdjust()
         isCropModeActive = true
         isLoupeActive = false
         isPageGridOpen = false
@@ -461,6 +599,7 @@ class ComicReaderController(
     }
 
     fun togglePopover(popover: ComicReaderPopover) {
+        if (isManualAdjusting) cancelManualAdjust()
         activePopover = if (activePopover == popover) ComicReaderPopover.NONE else popover
         if (activePopover != ComicReaderPopover.NONE) {
             isLoupeActive = false
@@ -468,6 +607,7 @@ class ComicReaderController(
     }
 
     fun dismissOverlays(): Boolean {
+        if (isManualAdjusting) { cancelManualAdjust(); return true }
         if (isCropModeActive) { isCropModeActive = false; return true }
         if (isPageGridOpen) { isPageGridOpen = false; return true }
         if (isLoupeActive) { isLoupeActive = false; return true }

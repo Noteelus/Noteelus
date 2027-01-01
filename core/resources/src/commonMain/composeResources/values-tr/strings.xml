@@ -2757,6 +2757,13 @@
     <string name="comic_fit_width">Genişliğe sığdır</string>
     <string name="comic_fit_height">Yüksekliğe sığdır</string>
     <string name="comic_fit_original">Orijinal boyut (100 %)</string>
+    <string name="comic_fit_manual">Manuel</string>
+    <string name="comic_fit_manual_adjust">Konum ve yakınlaştırmayı ayarla</string>
+    <string name="comic_fit_manual_hint">Sayfayı konumlandırın ve yakınlaştırın</string>
+    <string name="comic_fit_manual_lock">Sabitle</string>
+    <string name="comic_fit_manual_reset">Konumu sıfırla</string>
+    <string name="comic_fit_manual_zoom_in">Yakınlaştır</string>
+    <string name="comic_fit_manual_zoom_out">Uzaklaştır</string>
     <string name="comic_loupe_toggle">Büyüteç (Z)</string>
     <string name="comic_loupe_hint">Yakınlaştırmak için sayfada gezinin · Kapatmak için Z</string>
     <string name="comic_loupe_zoom">Büyüteç yakınlaştırması</string>

@@ -198,6 +198,45 @@ class ComicReaderKeyboardTest {
         }
     }
 
+    @Test
+    fun keyFiveEntersManualAdjustKeyboardControlsLockAndKeepNavigationWorking() {
+        var currentPage = -1
+        var closeCount = 0
+
+        withReaderScene(
+            useDialog = true,
+            pageCount = 5,
+            onProgress = { currentPage = it },
+            onClose = { closeCount++ },
+        ) { scene ->
+            assertEquals(0, currentPage)
+
+            // Press 5 to enter manual adjustment mode (first time opens adjust automatically)
+            sendKey(scene, Key.Five)
+            // Adjust zoom and position with keyboard; arrows must NOT turn page while adjusting
+            sendKey(scene, Key.Plus)
+            sendKey(scene, Key.Minus)
+            sendKey(scene, Key.DirectionRight)
+            sendKey(scene, Key.DirectionDown)
+            assertEquals(0, currentPage)
+
+            // Enter locks manual framing and exits adjust mode
+            sendKey(scene, Key.Enter)
+            assertEquals(0, closeCount)
+
+            // Subsequent Left/Right navigation works normally with locked manual framing
+            sendKey(scene, Key.DirectionRight)
+            assertEquals(1, currentPage)
+            sendKey(scene, Key.DirectionLeft)
+            assertEquals(0, currentPage)
+            assertEquals(0, closeCount)
+
+            // Escape closes reader normally once unlocked
+            sendKey(scene, Key.Escape)
+            assertEquals(1, closeCount)
+        }
+    }
+
     private class FakeComicSession(
         override val pageCount: Int,
         private val pageImg: ComicPageImage,

@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,11 +29,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.theme.CornerShapeInSize
@@ -85,10 +89,14 @@ internal fun ComicDriveRequisitionDialog(
     val state = item.driveBackingState
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 440.dp)
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 480.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(colors.dialogBg)
@@ -140,7 +148,7 @@ internal fun ComicDriveRequisitionDialog(
                     }.joinToString(" · ")
                     Text(
                         text = sizeLine,
-                        color = colors.textHint,
+                        color = colors.textMuted,
                         maxLines = 1,
                         style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
                     )
@@ -234,12 +242,18 @@ internal fun ComicDriveRequisitionDialog(
 
             HorizontalDivider(color = colors.dividerSoft)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            val hasPrimaryAction = canRequestPortable && (
+                state == ComicDriveBackingState.NONE ||
+                    state == ComicDriveBackingState.REQUESTED ||
+                    state == ComicDriveBackingState.UPLOADING
+                )
+            val fontScale = LocalDensity.current.fontScale
+            val footerTextStyle = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            val primaryTextStyle = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+
+            val manageSourcesButton: @Composable () -> Unit = {
                 TextButton(
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     onClick = {
                         onDismiss()
                         onManageSources()
@@ -250,66 +264,119 @@ internal fun ComicDriveRequisitionDialog(
                         color = colors.textMuted,
                         maxLines = 1,
                         softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = footerTextStyle,
                     )
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            }
+
+            val cancelButton: @Composable () -> Unit = {
+                TextButton(
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    onClick = onDismiss,
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(
-                            text = stringResource(Res.string.comic_crop_cancel),
-                            color = colors.text,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+                    Text(
+                        text = stringResource(Res.string.comic_crop_cancel),
+                        color = colors.text,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        style = footerTextStyle,
+                    )
+                }
+            }
+
+            val primaryButton: @Composable (Modifier) -> Unit = { btnModifier ->
+                if (canRequestPortable) {
+                    when (state) {
+                        ComicDriveBackingState.NONE -> {
+                            Button(
+                                modifier = btnModifier,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+                                onClick = {
+                                    onRequestDriveBacking(true)
+                                    onDismiss()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.accent,
+                                    contentColor = colors.onAccent,
+                                ),
+                                shape = RoundedCornerShape(CornerShapeInSize),
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Cloud,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.comic_drive_request_action),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = primaryTextStyle,
+                                )
+                            }
+                        }
+                        ComicDriveBackingState.REQUESTED, ComicDriveBackingState.UPLOADING -> {
+                            OutlinedButton(
+                                modifier = btnModifier,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+                                onClick = {
+                                    onRequestDriveBacking(false)
+                                    onDismiss()
+                                },
+                                shape = RoundedCornerShape(CornerShapeInSize),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_drive_cancel_request),
+                                    color = colors.error,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = primaryTextStyle,
+                                )
+                            }
+                        }
+                        ComicDriveBackingState.AVAILABLE -> Unit
                     }
-                    if (canRequestPortable) {
-                        when (state) {
-                            ComicDriveBackingState.NONE -> {
-                                Button(
-                                    onClick = {
-                                        onRequestDriveBacking(true)
-                                        onDismiss()
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.accent,
-                                        contentColor = colors.onAccent,
-                                    ),
-                                    shape = RoundedCornerShape(CornerShapeInSize),
-                                ) {
-                                    Icon(
-                                        imageVector = ActionbarIconPack.Cloud,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(Res.string.comic_drive_request_action),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
+                }
+            }
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val useSingleRow = !hasPrimaryAction || maxWidth >= (430f * fontScale).dp
+                if (useSingleRow) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        manageSourcesButton()
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            cancelButton()
+                            if (hasPrimaryAction) {
+                                primaryButton(Modifier)
                             }
-                            ComicDriveBackingState.REQUESTED, ComicDriveBackingState.UPLOADING -> {
-                                OutlinedButton(
-                                    onClick = {
-                                        onRequestDriveBacking(false)
-                                        onDismiss()
-                                    },
-                                    shape = RoundedCornerShape(CornerShapeInSize),
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.comic_drive_cancel_request),
-                                        color = colors.error,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
-                            }
-                            ComicDriveBackingState.AVAILABLE -> Box(Modifier)
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (hasPrimaryAction) {
+                            primaryButton(Modifier.fillMaxWidth())
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            manageSourcesButton()
+                            cancelButton()
                         }
                     }
                 }

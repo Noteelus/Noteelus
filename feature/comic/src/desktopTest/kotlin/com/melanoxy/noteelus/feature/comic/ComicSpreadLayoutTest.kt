@@ -84,5 +84,28 @@ class ComicSpreadLayoutTest {
         assertEquals(3.0f, prefs.loadLoupeConfig().zoom)
         assertEquals(17, prefs.loadLocalExternalPage("/secret/comic.cbz"))
         assertEquals(listOf(5, 17), prefs.loadLocalExternalBookmarks("/secret/comic.cbz"))
+
+        // Manual fit mode and transform persist and clamp out-of-bounds values
+        assertTrue(prefs.loadManualTransform().isIdentity)
+        prefs.saveFitMode(ComicFitMode.MANUAL)
+        prefs.saveManualTransform(ComicManualViewTransform(scale = 1.65f, offsetXNorm = -0.18f, offsetYNorm = 0.24f))
+        assertEquals(ComicFitMode.MANUAL, prefs.loadFitMode())
+        val loadedManual = prefs.loadManualTransform()
+        assertFalse(loadedManual.isIdentity)
+        assertEquals(1.65f, loadedManual.scale, 0.0001f)
+        assertEquals(-0.18f, loadedManual.offsetXNorm, 0.0001f)
+        assertEquals(0.24f, loadedManual.offsetYNorm, 0.0001f)
+
+        prefs.saveManualTransform(ComicManualViewTransform(scale = 99f, offsetXNorm = -12f, offsetYNorm = Float.NaN))
+        val clampedHigh = prefs.loadManualTransform()
+        assertEquals(COMIC_MANUAL_MAX_ZOOM, clampedHigh.scale, 0.0001f)
+        assertEquals(-4f, clampedHigh.offsetXNorm, 0.0001f)
+        assertEquals(0f, clampedHigh.offsetYNorm, 0.0001f)
+
+        prefs.saveManualTransform(ComicManualViewTransform(scale = 0.05f, offsetXNorm = 8f, offsetYNorm = Float.POSITIVE_INFINITY))
+        val clampedLow = prefs.loadManualTransform()
+        assertEquals(COMIC_MANUAL_MIN_ZOOM, clampedLow.scale, 0.0001f)
+        assertEquals(4f, clampedLow.offsetXNorm, 0.0001f)
+        assertEquals(0f, clampedLow.offsetYNorm, 0.0001f)
     }
 }

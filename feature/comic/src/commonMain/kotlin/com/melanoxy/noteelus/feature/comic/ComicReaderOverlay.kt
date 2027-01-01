@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -59,6 +60,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -114,12 +116,20 @@ import com.melanoxy.noteelus.core.resources.a11y_toolbar_more
 import com.melanoxy.noteelus.core.resources.comic_adjust_title
 import com.melanoxy.noteelus.core.resources.comic_bookmark_toggle
 import com.melanoxy.noteelus.core.resources.comic_bookmarks_title
+import com.melanoxy.noteelus.core.resources.comic_crop_cancel
 import com.melanoxy.noteelus.core.resources.comic_direction_ltr
 import com.melanoxy.noteelus.core.resources.comic_direction_rtl
 import com.melanoxy.noteelus.core.resources.comic_downloading
 import com.melanoxy.noteelus.core.resources.comic_end_of_issue
 import com.melanoxy.noteelus.core.resources.comic_filmstrip_toggle
 import com.melanoxy.noteelus.core.resources.comic_fit_height
+import com.melanoxy.noteelus.core.resources.comic_fit_manual
+import com.melanoxy.noteelus.core.resources.comic_fit_manual_adjust
+import com.melanoxy.noteelus.core.resources.comic_fit_manual_hint
+import com.melanoxy.noteelus.core.resources.comic_fit_manual_lock
+import com.melanoxy.noteelus.core.resources.comic_fit_manual_reset
+import com.melanoxy.noteelus.core.resources.comic_fit_manual_zoom_in
+import com.melanoxy.noteelus.core.resources.comic_fit_manual_zoom_out
 import com.melanoxy.noteelus.core.resources.comic_fit_original
 import com.melanoxy.noteelus.core.resources.comic_fit_page
 import com.melanoxy.noteelus.core.resources.comic_fit_width
@@ -217,6 +227,13 @@ fun ComicReaderOverlay(
     var scrubberDraggingIndex by remember { mutableStateOf<Int?>(null) }
     var scrubberPreviewImg by remember { mutableStateOf<ComicPageImage?>(null) }
     var nextBannerDismissed by remember(sessionKey) { mutableStateOf(false) }
+    var isManualDragActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(controller.isManualAdjusting) {
+        if (!controller.isManualAdjusting) {
+            isManualDragActive = false
+        }
+    }
 
     LaunchedEffect(controller.isOnLastSpread) {
         if (!controller.isOnLastSpread) {
@@ -295,6 +312,20 @@ fun ComicReaderOverlay(
                     return@onPreviewKeyEvent false
                 }
                 val hasCmd = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed
+                if (controller.isManualAdjusting) {
+                    return@onPreviewKeyEvent when (event.key) {
+                        Key.Escape -> { controller.cancelManualAdjust(); true }
+                        Key.Enter, Key.NumPadEnter -> { controller.confirmManualAdjust(); true }
+                        Key.Plus, Key.Equals -> if (!hasCmd) { controller.adjustManualDraftZoom(1.1f); true } else false
+                        Key.Minus -> if (!hasCmd) { controller.adjustManualDraftZoom(1f / 1.1f); true } else false
+                        Key.Zero -> if (!hasCmd) { controller.resetManualAdjustDraft(); true } else false
+                        Key.DirectionLeft -> if (!hasCmd) { controller.nudgeManualDraft(-0.015f, 0f); true } else false
+                        Key.DirectionRight -> if (!hasCmd) { controller.nudgeManualDraft(0.015f, 0f); true } else false
+                        Key.DirectionUp -> if (!hasCmd) { controller.nudgeManualDraft(0f, -0.015f); true } else false
+                        Key.DirectionDown -> if (!hasCmd) { controller.nudgeManualDraft(0f, 0.015f); true } else false
+                        else -> false
+                    }
+                }
                 val canSwitchIssue = controller.activePopover == ComicReaderPopover.NONE && !controller.isPageGridOpen
                 when (event.key) {
                     Key.Escape -> {
@@ -370,6 +401,7 @@ fun ComicReaderOverlay(
                     Key.Two -> if (!hasCmd) { controller.setFit(ComicFitMode.FIT_WIDTH); wakeHud(); true } else false
                     Key.Three -> if (!hasCmd) { controller.setFit(ComicFitMode.FIT_HEIGHT); wakeHud(); true } else false
                     Key.Four -> if (!hasCmd) { controller.setFit(ComicFitMode.ORIGINAL); wakeHud(); true } else false
+                    Key.Five -> if (!hasCmd) { controller.setFit(ComicFitMode.MANUAL); wakeHud(); true } else false
                     Key.Plus, Key.Equals -> if (!hasCmd) { controller.zoomIn(); true } else false
                     Key.Minus -> if (!hasCmd) { controller.zoomOut(); true } else false
                     Key.Zero -> if (!hasCmd) { controller.resetViewTransform(); true } else false
@@ -458,13 +490,14 @@ fun ComicReaderOverlay(
                     },
                     onPointerActivity = wakeHud,
                     onRequestFocus = requestReaderFocus,
+                    onManualDragActiveChange = { isManualDragActive = it },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
 
         // Floating Side Navigation Chevrons (desktop / pointer, when HUD visible & not Webtoon)
-        if (!isTouch && controller.session != null && controller.layoutMode != ComicLayoutMode.WEBTOON && !controller.isPageGridOpen && !controller.isCropModeActive) {
+        if (!isTouch && controller.session != null && controller.layoutMode != ComicLayoutMode.WEBTOON && !controller.isPageGridOpen && !controller.isCropModeActive && !controller.isManualAdjusting) {
             AnimatedVisibility(
                 visible = hudVisible,
                 enter = fadeIn(),
@@ -498,7 +531,7 @@ fun ComicReaderOverlay(
         }
         val bannerBottom by animateDpAsState(targetValue = targetBannerBottom)
         AnimatedVisibility(
-            visible = controller.isOnLastSpread && !nextBannerDismissed && onOpenNextIssue != null && nextIssueTitle != null && !controller.isPageGridOpen && !controller.isCropModeActive,
+            visible = controller.isOnLastSpread && !nextBannerDismissed && onOpenNextIssue != null && nextIssueTitle != null && !controller.isPageGridOpen && !controller.isCropModeActive && !controller.isManualAdjusting,
             enter = fadeIn() + slideInVertically { it / 3 },
             exit = fadeOut() + slideOutVertically { it / 3 },
             modifier = Modifier
@@ -523,7 +556,7 @@ fun ComicReaderOverlay(
 
         // TOP FLOATING HUD ISLANDS
         AnimatedVisibility(
-            visible = hudVisible && !controller.isPageGridOpen && !controller.isCropModeActive,
+            visible = hudVisible && !controller.isPageGridOpen && !controller.isCropModeActive && !controller.isManualAdjusting,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter),
@@ -549,8 +582,22 @@ fun ComicReaderOverlay(
             )
         }
 
+        // MANUAL FRAMING ADJUST BAR
+        AnimatedVisibility(
+            visible = controller.isManualAdjusting && controller.session != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            ComicManualAdjustBar(
+                controller = controller,
+                isLightBackdrop = isLightBackdrop,
+                isDragActive = isManualDragActive,
+            )
+        }
+
         // ACTIVE POPOVERS (TopCenter on compact phones, TopEnd on desktop/tablet)
-        if (controller.activePopover != ComicReaderPopover.NONE && !controller.isPageGridOpen && !controller.isCropModeActive) {
+        if (controller.activePopover != ComicReaderPopover.NONE && !controller.isPageGridOpen && !controller.isCropModeActive && !controller.isManualAdjusting) {
             Box(
                 modifier = Modifier
                     .align(if (isCompact) Alignment.TopCenter else Alignment.TopEnd)
@@ -634,7 +681,7 @@ fun ComicReaderOverlay(
 
         // BOTTOM FLOATING HUD ISLANDS + FILMSTRIP DRAWER
         AnimatedVisibility(
-            visible = (hudVisible || controller.isFilmstripOpen) && controller.session != null && !controller.isPageGridOpen && !controller.isCropModeActive,
+            visible = (hudVisible || controller.isFilmstripOpen) && controller.session != null && !controller.isPageGridOpen && !controller.isCropModeActive && !controller.isManualAdjusting,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -800,6 +847,123 @@ private fun comicFitLabelOf(fitMode: ComicFitMode): StringResource = when (fitMo
     ComicFitMode.FIT_WIDTH -> Res.string.comic_fit_width
     ComicFitMode.FIT_HEIGHT -> Res.string.comic_fit_height
     ComicFitMode.ORIGINAL -> Res.string.comic_fit_original
+    ComicFitMode.MANUAL -> Res.string.comic_fit_manual
+}
+
+@Composable
+private fun ComicManualAdjustBar(
+    controller: ComicReaderController,
+    isLightBackdrop: Boolean,
+    isDragActive: Boolean,
+) {
+    val barAlpha by animateFloatAsState(targetValue = if (isDragActive) 0.22f else 1f)
+    val fg = if (isLightBackdrop) Color(0xFF181920) else Color.White
+    val mutedFg = if (isLightBackdrop) Color(0xFF4B5563) else Color.White.copy(alpha = 0.68f)
+    val pillBg = if (isLightBackdrop) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.08f)
+    val zoomPercent = (controller.manualAdjustDraft.scale * 100f).roundToInt()
+
+    Box(
+        modifier = Modifier
+            .safeDrawingPadding()
+            .padding(top = 12.dp, start = 12.dp, end = 12.dp)
+            .graphicsLayer { alpha = barAlpha },
+    ) {
+        ComicFloatingIsland(
+            isLightBackdrop = isLightBackdrop,
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    HudIconButton(
+                        icon = ComicMinusIcon,
+                        label = Res.string.comic_fit_manual_zoom_out,
+                        active = false,
+                        isLightBackdrop = isLightBackdrop,
+                        buttonSize = 32.dp,
+                        onClick = { controller.adjustManualDraftZoom(1f / 1.08f) },
+                    )
+                    Text(
+                        text = "$zoomPercent%",
+                        color = fg,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(pillBg)
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
+                    HudIconButton(
+                        icon = ComicPlusIcon,
+                        label = Res.string.comic_fit_manual_zoom_in,
+                        active = false,
+                        isLightBackdrop = isLightBackdrop,
+                        buttonSize = 32.dp,
+                        onClick = { controller.adjustManualDraftZoom(1.08f) },
+                    )
+                    ComicIslandSeparator(isLightBackdrop)
+                    HudIconButton(
+                        icon = ActionbarIconPack.Refresh,
+                        label = Res.string.comic_fit_manual_reset,
+                        active = false,
+                        isLightBackdrop = isLightBackdrop,
+                        buttonSize = 32.dp,
+                        onClick = { controller.resetManualAdjustDraft() },
+                    )
+                    HudIconButton(
+                        icon = NoteeIconPack.X,
+                        label = Res.string.comic_crop_cancel,
+                        active = false,
+                        isLightBackdrop = isLightBackdrop,
+                        buttonSize = 32.dp,
+                        onClick = { controller.cancelManualAdjust() },
+                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Notee.colors.accent)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(role = Role.Button) { controller.confirmManualAdjust() }
+                            .padding(horizontal = 11.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = ComicCheckIcon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.comic_fit_manual_lock),
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(Res.string.comic_fit_manual_hint),
+                    color = mutedFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(fontSize = 11.sp),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -815,47 +979,118 @@ private fun ComicFitModeMenuButton(
     val fitWidthLabel = stringResource(Res.string.comic_fit_width)
     val fitHeightLabel = stringResource(Res.string.comic_fit_height)
     val fitOriginalLabel = stringResource(Res.string.comic_fit_original)
+    val fitManualLabel = stringResource(Res.string.comic_fit_manual)
+    val manualAdjustLabel = stringResource(Res.string.comic_fit_manual_adjust)
+    val manualResetLabel = stringResource(Res.string.comic_fit_manual_reset)
     val accent = Notee.colors.accent
 
-    Box {
-        HudIconButton(
-            icon = comicFitIconOf(currentFit),
-            label = comicFitLabelOf(currentFit),
-            active = expanded,
-            isLightBackdrop = isLightBackdrop,
-            buttonSize = buttonSize,
-            onClick = { onActivity(); expanded = true },
-        )
-        NoteeMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            entries = listOf(
-                NoteeMenuEntry.Action(
-                    label = fitPageLabel,
-                    icon = ComicFitPageIcon,
-                    dotColor = if (currentFit == ComicFitMode.FIT_PAGE) accent else null,
-                    onClick = { onActivity(); controller.setFit(ComicFitMode.FIT_PAGE) },
-                ),
-                NoteeMenuEntry.Action(
-                    label = fitWidthLabel,
-                    icon = ComicFitWidthIcon,
-                    dotColor = if (currentFit == ComicFitMode.FIT_WIDTH) accent else null,
-                    onClick = { onActivity(); controller.setFit(ComicFitMode.FIT_WIDTH) },
-                ),
-                NoteeMenuEntry.Action(
-                    label = fitHeightLabel,
-                    icon = ComicFitHeightIcon,
-                    dotColor = if (currentFit == ComicFitMode.FIT_HEIGHT) accent else null,
-                    onClick = { onActivity(); controller.setFit(ComicFitMode.FIT_HEIGHT) },
-                ),
-                NoteeMenuEntry.Action(
-                    label = fitOriginalLabel,
-                    icon = ComicFitOriginalIcon,
-                    dotColor = if (currentFit == ComicFitMode.ORIGINAL) accent else null,
-                    onClick = { onActivity(); controller.setFit(ComicFitMode.ORIGINAL) },
-                ),
+    val entries = buildList<NoteeMenuEntry> {
+        add(
+            NoteeMenuEntry.Action(
+                label = fitPageLabel,
+                icon = ComicFitPageIcon,
+                dotColor = if (currentFit == ComicFitMode.FIT_PAGE) accent else null,
+                onClick = { onActivity(); controller.setFit(ComicFitMode.FIT_PAGE) },
             ),
         )
+        add(
+            NoteeMenuEntry.Action(
+                label = fitWidthLabel,
+                icon = ComicFitWidthIcon,
+                dotColor = if (currentFit == ComicFitMode.FIT_WIDTH) accent else null,
+                onClick = { onActivity(); controller.setFit(ComicFitMode.FIT_WIDTH) },
+            ),
+        )
+        add(
+            NoteeMenuEntry.Action(
+                label = fitHeightLabel,
+                icon = ComicFitHeightIcon,
+                dotColor = if (currentFit == ComicFitMode.FIT_HEIGHT) accent else null,
+                onClick = { onActivity(); controller.setFit(ComicFitMode.FIT_HEIGHT) },
+            ),
+        )
+        add(
+            NoteeMenuEntry.Action(
+                label = fitOriginalLabel,
+                icon = ComicFitOriginalIcon,
+                dotColor = if (currentFit == ComicFitMode.ORIGINAL) accent else null,
+                onClick = { onActivity(); controller.setFit(ComicFitMode.ORIGINAL) },
+            ),
+        )
+        add(
+            NoteeMenuEntry.Action(
+                label = fitManualLabel,
+                icon = ComicFitManualIcon,
+                dotColor = if (currentFit == ComicFitMode.MANUAL) accent else null,
+                onClick = { onActivity(); controller.setFit(ComicFitMode.MANUAL) },
+            ),
+        )
+        if (currentFit == ComicFitMode.MANUAL) {
+            add(NoteeMenuEntry.Divider)
+            add(
+                NoteeMenuEntry.Action(
+                    label = manualAdjustLabel,
+                    icon = ComicFitManualIcon,
+                    onClick = { onActivity(); controller.beginManualAdjust() },
+                ),
+            )
+            if (!controller.manualTransform.isIdentity) {
+                add(
+                    NoteeMenuEntry.Action(
+                        label = manualResetLabel,
+                        icon = ActionbarIconPack.Refresh,
+                        onClick = { onActivity(); controller.resetManualTransform() },
+                    ),
+                )
+            }
+        }
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box {
+            HudIconButton(
+                icon = comicFitIconOf(currentFit),
+                label = comicFitLabelOf(currentFit),
+                active = expanded || currentFit == ComicFitMode.MANUAL,
+                isLightBackdrop = isLightBackdrop,
+                buttonSize = buttonSize,
+                onClick = { onActivity(); expanded = true },
+            )
+            NoteeMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                entries = entries,
+            )
+        }
+        if (currentFit == ComicFitMode.MANUAL && !controller.isManualAdjusting) {
+            val pillBg = if (isLightBackdrop) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.08f)
+            val pillFg = if (isLightBackdrop) Color(0xFF181920) else Color.White
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(pillBg)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = manualAdjustLabel }
+                    .clickable(role = Role.Button) { onActivity(); controller.beginManualAdjust() }
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${(controller.manualTransform.scale * 100f).roundToInt()}%",
+                    color = pillFg,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+            }
+        }
     }
 }
 

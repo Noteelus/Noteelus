@@ -2819,6 +2819,13 @@
     <string name="comic_fit_width">По ширине</string>
     <string name="comic_fit_height">По высоте</string>
     <string name="comic_fit_original">Оригинал (100%)</string>
+    <string name="comic_fit_manual">Вручную</string>
+    <string name="comic_fit_manual_adjust">Настроить позицию и масштаб</string>
+    <string name="comic_fit_manual_hint">Переместите и масштабируйте страницу</string>
+    <string name="comic_fit_manual_lock">Закрепить</string>
+    <string name="comic_fit_manual_reset">Сбросить положение</string>
+    <string name="comic_fit_manual_zoom_in">Увеличить</string>
+    <string name="comic_fit_manual_zoom_out">Уменьшить</string>
     <string name="comic_loupe_toggle">Лупа (Z)</string>
     <string name="comic_loupe_hint">Наведите на страницу для увеличения · Z чтобы закрыть</string>
     <string name="comic_loupe_zoom">Увеличение лупы</string>

@@ -396,9 +396,36 @@ val ComicEyeOffIcon: ImageVector by lazy {
     }
 }
 
+val ComicFitManualIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicFitManual") {
+        // Horizontal line + arrowheads
+        moveTo(4f, 12f); lineTo(20f, 12f)
+        moveTo(6.8f, 9.2f); lineTo(4f, 12f); lineTo(6.8f, 14.8f)
+        moveTo(17.2f, 9.2f); lineTo(20f, 12f); lineTo(17.2f, 14.8f)
+        // Vertical line + arrowheads
+        moveTo(12f, 4f); lineTo(12f, 20f)
+        moveTo(9.2f, 6.8f); lineTo(12f, 4f); lineTo(14.8f, 6.8f)
+        moveTo(9.2f, 17.2f); lineTo(12f, 20f); lineTo(14.8f, 17.2f)
+    }
+}
+
+val ComicMinusIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicMinus") {
+        moveTo(6f, 12f); lineTo(18f, 12f)
+    }
+}
+
+val ComicPlusIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicPlus") {
+        moveTo(6f, 12f); lineTo(18f, 12f)
+        moveTo(12f, 6f); lineTo(12f, 18f)
+    }
+}
+
 internal fun comicFitIconOf(fitMode: ComicFitMode): ImageVector = when (fitMode) {
     ComicFitMode.FIT_PAGE -> ComicFitPageIcon
     ComicFitMode.FIT_WIDTH -> ComicFitWidthIcon
     ComicFitMode.FIT_HEIGHT -> ComicFitHeightIcon
     ComicFitMode.ORIGINAL -> ComicFitOriginalIcon
+    ComicFitMode.MANUAL -> ComicFitManualIcon
 }

@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.feature.comic
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.melanoxy.noteelus.core.platform.ComicFormat
+import kotlin.math.abs
 
 enum class ComicLayoutMode {
     SINGLE,
@@ -15,6 +16,20 @@ enum class ComicFitMode {
     FIT_WIDTH,
     FIT_HEIGHT,
     ORIGINAL,
+    MANUAL,
+}
+
+const val COMIC_MANUAL_MIN_ZOOM = 0.5f
+const val COMIC_MANUAL_MAX_ZOOM = 5.0f
+
+@Immutable
+data class ComicManualViewTransform(
+    val scale: Float = 1f,
+    val offsetXNorm: Float = 0f,
+    val offsetYNorm: Float = 0f,
+) {
+    val isIdentity: Boolean
+        get() = abs(scale - 1f) < 0.005f && abs(offsetXNorm) < 0.001f && abs(offsetYNorm) < 0.001f
 }
 
 enum class ComicReadingDirection {

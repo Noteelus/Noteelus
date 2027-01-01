@@ -16,6 +16,9 @@ import kotlin.time.Clock
 
 private const val KEY_LAYOUT_MODE = "comic.reader.layout_mode"
 private const val KEY_FIT_MODE = "comic.reader.fit_mode"
+private const val KEY_MANUAL_ZOOM = "comic.reader.manual_zoom"
+private const val KEY_MANUAL_OFFSET_X = "comic.reader.manual_offset_x"
+private const val KEY_MANUAL_OFFSET_Y = "comic.reader.manual_offset_y"
 private const val KEY_BACKDROP = "comic.reader.backdrop"
 private const val KEY_COVER_SOLO = "comic.reader.cover_solo"
 private const val KEY_LOUPE_ZOOM = "comic.reader.loupe_zoom"
@@ -79,6 +82,32 @@ class ComicReaderPreferences(
         } ?: ComicFitMode.FIT_PAGE
 
     fun saveFitMode(mode: ComicFitMode) = settings.setString(KEY_FIT_MODE, mode.name)
+
+    fun loadManualTransform(): ComicManualViewTransform {
+        val rawScale = settings.float(KEY_MANUAL_ZOOM) ?: 1f
+        val rawX = settings.float(KEY_MANUAL_OFFSET_X) ?: 0f
+        val rawY = settings.float(KEY_MANUAL_OFFSET_Y) ?: 0f
+        return ComicManualViewTransform(
+            scale = if (rawScale.isFinite()) rawScale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM) else 1f,
+            offsetXNorm = if (rawX.isFinite()) rawX.coerceIn(-4f, 4f) else 0f,
+            offsetYNorm = if (rawY.isFinite()) rawY.coerceIn(-4f, 4f) else 0f,
+        )
+    }
+
+    fun saveManualTransform(transform: ComicManualViewTransform) {
+        val scale = if (transform.scale.isFinite()) {
+            transform.scale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM)
+        } else {
+            1f
+        }
+        val offsetX = if (transform.offsetXNorm.isFinite()) transform.offsetXNorm.coerceIn(-4f, 4f) else 0f
+        val offsetY = if (transform.offsetYNorm.isFinite()) transform.offsetYNorm.coerceIn(-4f, 4f) else 0f
+        settings.batch {
+            setFloat(KEY_MANUAL_ZOOM, scale)
+            setFloat(KEY_MANUAL_OFFSET_X, offsetX)
+            setFloat(KEY_MANUAL_OFFSET_Y, offsetY)
+        }
+    }
 
     fun loadBackdrop(): ComicBackdropPreset =
         settings.string(KEY_BACKDROP)?.let { raw ->

@@ -2757,6 +2757,13 @@
     <string name="comic_fit_width">Ajustar al ancho</string>
     <string name="comic_fit_height">Ajustar al alto</string>
     <string name="comic_fit_original">Tamaño original (100 %)</string>
+    <string name="comic_fit_manual">Manual</string>
+    <string name="comic_fit_manual_adjust">Ajustar posición y zoom</string>
+    <string name="comic_fit_manual_hint">Arrastra y haz zoom para encuadrar</string>
+    <string name="comic_fit_manual_lock">Fijar</string>
+    <string name="comic_fit_manual_reset">Restablecer encuadre</string>
+    <string name="comic_fit_manual_zoom_in">Acercar</string>
+    <string name="comic_fit_manual_zoom_out">Alejar</string>
     <string name="comic_loupe_toggle">Lupa (Z)</string>
     <string name="comic_loupe_hint">Mueve sobre la página para ampliar · Z para cerrar</string>
     <string name="comic_loupe_zoom">Zoom de la lupa</string>

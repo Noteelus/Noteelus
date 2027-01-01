@@ -338,6 +338,248 @@ class ComicReaderControllerTest {
         assertEquals(0f, rotPan.y, 0.001f)
     }
 
+    @Test
+    fun clampManualPanOffsetAllowsFreePlacementAndKeepsVisibleMinimum() {
+        val stageW = 1000f
+        val stageH = 1200f
+        val center = Offset(stageW / 2f, stageH / 2f)
+
+        // Even at scale <= 1.0, user can freely position horizontally and vertically
+        val freePan = clampManualPanOffset(
+            pan = Offset(120f, -90f),
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = 600f,
+            contentHeight = 800f,
+            contentCenterInStage = center,
+            scale = 0.8f,
+        )
+        assertEquals(120f, freePan.x, 0.001f)
+        assertEquals(-90f, freePan.y, 0.001f)
+
+        // Extreme pan stops so at least minVis remains inside stage
+        val clampedHigh = clampManualPanOffset(
+            pan = Offset(5000f, -5000f),
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = 800f,
+            contentHeight = 1000f,
+            contentCenterInStage = center,
+            scale = 2.0f,
+        )
+        // effW*scale = 1600 -> half=800, minVisX=min(400,250)=250 => maxX = 1000-250-500+800 = 1050
+        // effH*scale = 2000 -> half=1000, minVisY=min(500,300)=300 => minY = 300-600-1000 = -1300
+        assertEquals(1050f, clampedHigh.x, 0.001f)
+        assertEquals(-1300f, clampedHigh.y, 0.001f)
+
+        // 90° rotation swaps width and height for clamping
+        val rotClamped = clampManualPanOffset(
+            pan = Offset(5000f, 5000f),
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = 400f,
+            contentHeight = 1000f,
+            contentCenterInStage = center,
+            scale = 1.0f,
+            rotationDegrees = 90,
+        )
+        // effW=1000, half=500, minVisX=250 => maxX = 1000-250-500+500 = 750
+        // effH=400, half=200, minVisY=100 => maxY = 1200-100-600+200 = 700
+        assertEquals(750f, rotClamped.x, 0.001f)
+        assertEquals(700f, rotClamped.y, 0.001f)
+    }
+
+    @Test
+    fun applyManualGestureDeltaZoomsAroundCentroidPansAndClampsScale() {
+        val stageW = 1000f
+        val stageH = 1200f
+        val center = Offset(stageW / 2f, stageH / 2f)
+        val centroid = Offset(720f, 420f)
+        val initial = ComicManualViewTransform(scale = 1.2f, offsetXNorm = 0.05f, offsetYNorm = -0.04f)
+        val oldPan = Offset(initial.offsetXNorm * stageW, initial.offsetYNorm * stageH)
+        val localBefore = center + (centroid - center - oldPan) / initial.scale
+
+        val zoomed = applyManualGestureDelta(
+            current = initial,
+            zoomChange = 1.5f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = centroid,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+        )
+        val newPan = Offset(zoomed.offsetXNorm * stageW, zoomed.offsetYNorm * stageH)
+        val localAfter = center + (centroid - center - newPan) / zoomed.scale
+        assertEquals(1.8f, zoomed.scale, 0.001f)
+        assertEquals(localBefore.x, localAfter.x, 0.01f)
+        assertEquals(localBefore.y, localAfter.y, 0.01f)
+
+        // Pan delta accuracy
+        val panned = applyManualGestureDelta(
+            current = ComicManualViewTransform(scale = 1.0f, offsetXNorm = 0f, offsetYNorm = 0f),
+            zoomChange = 1f,
+            panDeltaPx = Offset(100f, -60f),
+            centroidInStage = center,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+        )
+        assertEquals(0.1f, panned.offsetXNorm, 0.0001f)
+        assertEquals(-0.05f, panned.offsetYNorm, 0.0001f)
+
+        // Bounds clamping
+        val tooSmall = applyManualGestureDelta(
+            current = ComicManualViewTransform(scale = 0.6f),
+            zoomChange = 0.1f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = center,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+        )
+        assertEquals(COMIC_MANUAL_MIN_ZOOM, tooSmall.scale, 0.0001f)
+
+        val tooLarge = applyManualGestureDelta(
+            current = ComicManualViewTransform(scale = 4.0f),
+            zoomChange = 3.0f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = center,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+        )
+        assertEquals(COMIC_MANUAL_MAX_ZOOM, tooLarge.scale, 0.0001f)
+    }
+
+    @Test
+    fun computeManualDoubleTapZoomPanCentersPointAndClampsEdges() {
+        val stageW = 1000f
+        val stageH = 1200f
+        val center = Offset(stageW / 2f, stageH / 2f)
+        val baseScale = 1.5f
+        val basePan = Offset(-80f, 60f)
+        val tap = Offset(620f, 520f)
+        val targetTotal = 3.0f
+
+        val extraPan = computeManualDoubleTapZoomPan(
+            tapInStage = tap,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            baseScale = baseScale,
+            basePan = basePan,
+            targetTotalScale = targetTotal,
+        )
+        val localTapped = center + (tap - center - basePan) / baseScale
+        val mappedAfter = center + (localTapped - center) * targetTotal + (basePan + extraPan)
+        assertEquals(center.x, mappedAfter.x, 0.01f)
+        assertEquals(center.y, mappedAfter.y, 0.01f)
+
+        // Far outside top-left clamps flush to viewport origin
+        val cornerExtra = computeManualDoubleTapZoomPan(
+            tapInStage = Offset(-500f, -500f),
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            baseScale = baseScale,
+            basePan = basePan,
+            targetTotalScale = targetTotal,
+        )
+        val totalCorner = basePan + cornerExtra
+        // halfScaledW = 1500 -> maxX = 1500 - 500 = 1000; halfScaledH = 1800 -> maxY = 1800 - 600 = 1200
+        assertEquals(1000f, totalCorner.x, 0.01f)
+        assertEquals(1200f, totalCorner.y, 0.01f)
+    }
+
+    @Test
+    fun controllerManualWorkflowLocksPersistsAndHoldsAcrossPages() = runTest {
+        val prefs = ComicReaderPreferences(InMemoryDeviceSettings())
+        val controller = ComicReaderController(
+            scope = this,
+            preferences = prefs,
+        )
+        controller.viewportWidthPx = 1000f
+        controller.viewportHeightPx = 1200f
+        controller.pageScrollY = 0f
+        controller.pageMaxScrollY = 1800f
+        controller.attachSession(FakeComicSession(pageCount = 5, manga = ComicMangaMode.NO))
+        testScheduler.advanceUntilIdle()
+
+        // First-time switch to MANUAL opens adjustment mode; cancelling reverts fit mode
+        controller.setFit(ComicFitMode.MANUAL)
+        assertEquals(ComicFitMode.MANUAL, controller.fitMode)
+        assertTrue(controller.isManualAdjusting)
+        controller.cancelManualAdjust()
+        assertFalse(controller.isManualAdjusting)
+        assertEquals(ComicFitMode.FIT_PAGE, controller.fitMode)
+
+        // Switching from zoomed FIT_PAGE seeds draft from current zoom & pan
+        controller.zoomScale = 1.8f
+        controller.panOffset = Offset(120f, -60f)
+        controller.setFit(ComicFitMode.MANUAL)
+        assertTrue(controller.isManualAdjusting)
+        assertEquals(1.8f, controller.manualAdjustDraft.scale, 0.001f)
+        assertEquals(0.12f, controller.manualAdjustDraft.offsetXNorm, 0.001f)
+        assertEquals(-0.05f, controller.manualAdjustDraft.offsetYNorm, 0.001f)
+
+        // Confirm persists & locks; turning pages keeps transform intact and bypasses smart-scroll
+        controller.nudgeManualDraft(dxNorm = 0.03f, dyNorm = 0.02f)
+        controller.confirmManualAdjust()
+        assertFalse(controller.isManualAdjusting)
+        val saved = controller.manualTransform
+        assertEquals(1.8f, saved.scale, 0.001f)
+        assertEquals(0.15f, saved.offsetXNorm, 0.001f)
+        assertEquals(-0.03f, saved.offsetYNorm, 0.001f)
+        assertEquals(saved, prefs.loadManualTransform())
+        assertEquals(ComicFitMode.MANUAL, prefs.loadFitMode())
+
+        assertTrue(controller.stepForward(useSmartScroll = true))
+        assertEquals(1, controller.currentPageIndex)
+        assertEquals(saved, controller.manualTransform)
+        assertEquals(0f, controller.pageScrollY)
+
+        assertTrue(controller.stepBackward(useSmartScroll = true))
+        assertEquals(0, controller.currentPageIndex)
+        assertEquals(saved, controller.manualTransform)
+        assertEquals(0f, controller.pageScrollY)
+
+        controller.goToPage(3)
+        assertEquals(3, controller.currentPageIndex)
+        assertEquals(saved, controller.manualTransform)
+
+        // Re-adjusting and cancelling keeps locked transform
+        controller.beginManualAdjust()
+        assertTrue(controller.isManualAdjusting)
+        controller.adjustManualDraftZoom(1.5f)
+        assertTrue(controller.dismissOverlays())
+        assertFalse(controller.isManualAdjusting)
+        assertEquals(saved, controller.manualTransform)
+
+        // Switching MANUAL -> FIT_PAGE -> MANUAL restores saved locked framing without re-entering adjust
+        controller.setFit(ComicFitMode.FIT_PAGE)
+        assertEquals(ComicFitMode.FIT_PAGE, controller.fitMode)
+        assertFalse(controller.isManualAdjusting)
+        controller.setFit(ComicFitMode.MANUAL)
+        assertEquals(ComicFitMode.MANUAL, controller.fitMode)
+        assertFalse(controller.isManualAdjusting)
+        assertEquals(saved, controller.manualTransform)
+
+        controller.close()
+        testScheduler.advanceUntilIdle()
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun loadVisiblePagesPrepopulatesAdjacentSpreadsForInstantSwipe(): Unit = runBlocking {
