@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -40,6 +41,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -142,10 +144,8 @@ import com.melanoxy.noteelus.core.resources.comic_sources_item_count
 import com.melanoxy.noteelus.feature.shell.actionBar.ComicLibraryEntrySign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import androidx.compose.runtime.rememberCoroutineScope
 import org.jetbrains.compose.resources.stringResource
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -160,9 +160,49 @@ private enum class LibraryBodyPhase {
     CONTENT,
 }
 
+internal fun isFolderPathAncestorOrSame(target: List<String>, current: List<String>): Boolean =
+    target.size <= current.size && current.subList(0, target.size) == target
+
+internal class ComicFolderGridStateStore(
+    private val createState: () -> LazyGridState = { LazyGridState() },
+) {
+    private val states = LinkedHashMap<List<String>, LazyGridState>()
+
+    fun stateFor(path: List<String>): LazyGridState = states.getOrPut(path) { createState() }
+
+    fun onNavigate(
+        fromPath: List<String>,
+        toPath: List<String>,
+        currentlyDisplayedPath: List<String>,
+    ) {
+        if (!isFolderPathAncestorOrSame(toPath, fromPath)) {
+            val iter = states.entries.iterator()
+            while (iter.hasNext()) {
+                val key = iter.next().key
+                if (isFolderPathAncestorOrSame(toPath, key) && key != currentlyDisplayedPath) {
+                    iter.remove()
+                }
+            }
+        }
+    }
+
+    fun onDisplayedPathSettled(settledPath: List<String>) {
+        val iter = states.entries.iterator()
+        while (iter.hasNext()) {
+            val key = iter.next().key
+            if (!isFolderPathAncestorOrSame(key, settledPath)) {
+                iter.remove()
+            }
+        }
+    }
+
+    internal fun trackedPaths(): Set<List<String>> = states.keys.toSet()
+}
+
 internal data class DerivedLibraryState(
     val query: String = "",
     val viewMode: ComicLibraryViewMode = ComicLibraryViewMode.SERIES,
+    val folderPath: List<String> = emptyList(),
     val counts: ComicLibraryCounts = ComicLibraryCounts(),
     val continueEntries: List<ComicContinueEntry> = emptyList(),
     val allSeriesGroups: List<ComicSeriesGroup> = emptyList(),
@@ -331,6 +371,7 @@ private fun computeDerivedLibraryState(
     return DerivedLibraryState(
         query = query,
         viewMode = viewMode,
+        folderPath = currentFolderPath,
         counts = counts,
         continueEntries = continueEntries,
         allSeriesGroups = allSeriesGroups,
@@ -564,10 +605,11 @@ private fun ComicLibraryScreenImpl(
     var currentFolderPath by remember { mutableStateOf<List<String>>(emptyList()) }
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
     val islandState = remember { ComicLibraryFloatingIslandState() }
-    val gridState = rememberLazyGridState()
+    val folderGridStateStore = remember { ComicFolderGridStateStore() }
+    val flatGridState = rememberLazyGridState()
+    val searchGridState = rememberLazyGridState()
     val searchFocusRequester = remember { FocusRequester() }
     val latestSearchQuery by rememberUpdatedState(searchQuery)
-    val scope = rememberCoroutineScope()
     val shortcutHint = remember {
         if (!platformIsDesktop()) null
         else if (getPlatform().platformOs == PlatformOs.MAC) "⌘F" else "Ctrl+F"
@@ -575,26 +617,6 @@ private fun ComicLibraryScreenImpl(
 
     LaunchedEffect(expandedSeriesKey, expandedAlbumKey) {
         if (expandedSeriesKey != null || expandedAlbumKey != null) islandState.collapse()
-    }
-
-    val nestedScrollConnection = remember(gridState, islandState) {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                val isAtTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
-                val isAtBottom = !gridState.canScrollForward
-                islandState.onScrollDelta(
-                    deltaY = consumed.y,
-                    isAtTop = isAtTop,
-                    isAtBottom = isAtBottom,
-                    keepVisible = latestSearchQuery.isNotBlank(),
-                )
-                return Offset.Zero
-            }
-        }
     }
 
     val setDisplayLayoutAndPersist: (ComicLibraryDisplayLayout) -> Unit = { next ->
@@ -855,7 +877,7 @@ private fun ComicLibraryScreenImpl(
     LaunchedEffect(searchQuery) {
         if (searchQuery != lastSearchQueryForScroll) {
             lastSearchQueryForScroll = searchQuery
-            gridState.scrollToItem(0)
+            searchGridState.scrollToItem(0)
         }
     }
     var lastSearchDerivedSig by remember {
@@ -866,7 +888,7 @@ private fun ComicLibraryScreenImpl(
         if (sig != lastSearchDerivedSig) {
             lastSearchDerivedSig = sig
             if (searchQuery.isNotBlank() || likeMatchLabel != null) {
-                gridState.scrollToItem(0)
+                searchGridState.scrollToItem(0)
             }
         }
     }
@@ -946,7 +968,39 @@ private fun ComicLibraryScreenImpl(
     }
     val effectiveViewMode = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.viewMode else viewMode
     val effectiveQuery = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.query else searchQuery
+    val effectiveFolderPath = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.folderPath else currentFolderPath
     val isFolderBrowseMode = effectiveViewMode == ComicLibraryViewMode.SERIES && effectiveQuery.isBlank()
+    val activeGridState = when {
+        effectiveQuery.isNotBlank() -> searchGridState
+        isFolderBrowseMode -> folderGridStateStore.stateFor(effectiveFolderPath)
+        else -> flatGridState
+    }
+    val latestActiveGridState by rememberUpdatedState(activeGridState)
+    LaunchedEffect(effectiveFolderPath, currentFolderPath, isFolderBrowseMode) {
+        if (isFolderBrowseMode && effectiveFolderPath == currentFolderPath) {
+            folderGridStateStore.onDisplayedPathSettled(effectiveFolderPath)
+        }
+    }
+    val nestedScrollConnection = remember(islandState) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val currentGridState = latestActiveGridState
+                val isAtTop = currentGridState.firstVisibleItemIndex == 0 && currentGridState.firstVisibleItemScrollOffset == 0
+                val isAtBottom = !currentGridState.canScrollForward
+                islandState.onScrollDelta(
+                    deltaY = consumed.y,
+                    isAtTop = isAtTop,
+                    isAtBottom = isAtBottom,
+                    keepVisible = latestSearchQuery.isNotBlank(),
+                )
+                return Offset.Zero
+            }
+        }
+    }
     val folderItems = derived.folderItems
     val folderReadingOrders = derived.folderReadingOrders
     val folderSeriesGroups = remember(folderItems, derived.allSeriesGroups) {
@@ -1003,6 +1057,19 @@ private fun ComicLibraryScreenImpl(
         expandedAlbumPlaylist = playlist.ifEmpty { listOf(album) }
     }
 
+    val navigateToFolder: (List<String>) -> Unit = { nextPath ->
+        folderGridStateStore.onNavigate(
+            fromPath = currentFolderPath,
+            toPath = nextPath,
+            currentlyDisplayedPath = effectiveFolderPath,
+        )
+        currentFolderPath = nextPath
+        expandedFolderSeriesKey = null
+        expandedSeriesKey = null
+        expandedAlbumKey = null
+        expandedAlbumPlaylist = emptyList()
+    }
+
     if (readingOrderScreenOpen) {
         NavigationBackHandler(
             rememberNavigationEventState(NavigationEventInfo.None),
@@ -1015,19 +1082,9 @@ private fun ComicLibraryScreenImpl(
         NavigationBackHandler(
             rememberNavigationEventState(NavigationEventInfo.None),
             onBackCompleted = {
-                currentFolderPath = currentFolderPath.dropLast(1)
-                scope.launch { gridState.scrollToItem(0) }
+                navigateToFolder(currentFolderPath.dropLast(1))
             },
         )
-    }
-
-    val navigateToFolder: (List<String>) -> Unit = { nextPath ->
-        currentFolderPath = nextPath
-        expandedFolderSeriesKey = null
-        expandedSeriesKey = null
-        expandedAlbumKey = null
-        expandedAlbumPlaylist = emptyList()
-        scope.launch { gridState.scrollToItem(0) }
     }
 
     val setViewModeAndPersist: (ComicLibraryViewMode) -> Unit = { next ->
@@ -1945,9 +2002,10 @@ private fun ComicLibraryScreenImpl(
 
                         Column(modifier = Modifier.fillMaxSize()) {
                         filterSubBar()
+                        key(activeGridState) {
                         LazyVerticalGrid(
                             columns = gridCols,
-                            state = gridState,
+                            state = activeGridState,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -1961,7 +2019,7 @@ private fun ComicLibraryScreenImpl(
                             horizontalArrangement = Arrangement.spacedBy(hGap),
                             verticalArrangement = Arrangement.spacedBy(vGap),
                         ) {
-                            if ((continueEntries.isNotEmpty() || lastUndoBanner != null) && filter == ComicLibraryFilter.ALL && effectiveQuery.isBlank() && currentFolderPath.isEmpty()) {
+                            if ((continueEntries.isNotEmpty() || lastUndoBanner != null) && filter == ComicLibraryFilter.ALL && effectiveQuery.isBlank() && effectiveFolderPath.isEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }, key = "continue_reading_shelf") {
                                     ContinueReadingCarousel(
                                         entries = continueEntries,
@@ -2209,6 +2267,7 @@ private fun ComicLibraryScreenImpl(
                                     }
                                 }
                             }
+                        }
                         }
                         }
                     }
