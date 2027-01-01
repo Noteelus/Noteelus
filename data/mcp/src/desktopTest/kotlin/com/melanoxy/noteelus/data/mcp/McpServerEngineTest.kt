@@ -97,7 +97,10 @@ class McpServerEngineTest {
         val engine: McpServerEngine,
     )
 
-    private fun createHarness(semanticSearch: SemanticSearchService? = null): Harness {
+    private fun createHarness(
+        semanticSearch: SemanticSearchService? = null,
+        comicLibraryPort: McpComicLibraryPort = UnavailableMcpComicLibraryPort,
+    ): Harness {
         val tempDir = Files.createTempDirectory("noteelus-mcp-test").toFile()
         val db = inMemoryNoteeDatabase()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -178,6 +181,7 @@ class McpServerEngineTest {
             uiActions = uiActions,
             appVersion = "1.0.182-test",
             semanticSearch = semanticSearch,
+            comicLibraryPort = comicLibraryPort,
         )
         cleanups += {
             scope.cancel()
@@ -970,5 +974,88 @@ class McpServerEngineTest {
         val rootFoldersAfterMove = h.db.driveDao().allFolders()
             .filter { it.spaceId == perso.id && it.containerId == null && it.name.equals("RememberMe", ignoreCase = true) }
         assertTrue(rootFoldersAfterMove.isEmpty(), "Expected no duplicate root folder after move_note, found: $rootFoldersAfterMove")
+    }
+
+    @Test
+    fun comicLibraryToolsRespectAvailabilityAndReadOnlyMode() = runBlocking<Unit> {
+        val disabled = createHarness(comicLibraryPort = UnavailableMcpComicLibraryPort)
+        val disabledTools = McpToolCatalog.toolsFor(writeEnabled = true, clipboardEnabled = false, comicLibraryEnabled = false).map { it.name }.toSet()
+        assertFalse("get_comic_library_status" in disabledTools)
+        assertFalse("sync_comic_library" in disabledTools)
+        val (disabledErr, disabledBody) = disabled.callTool("get_comic_library_status")
+        assertTrue(disabledErr)
+        assertEquals("COMIC_LIBRARY_UNAVAILABLE", disabledBody["code"]?.jsonPrimitive?.content)
+
+        val calls = mutableListOf<String>()
+        val fakeComicPort = object : McpComicLibraryPort {
+            override val isAvailable: Boolean = true
+            override suspend fun getLibraryStatus(): McpToolCallResult {
+                calls += "status"
+                return McpToolCallResult.json(buildJsonObject { put("ok", true) })
+            }
+            override suspend fun listCollections(folderPath: String?, includeItems: Boolean, limit: Int): McpToolCallResult {
+                calls += "collections:${folderPath.orEmpty()}"
+                return McpToolCallResult.json(buildJsonObject { put("folder_path", folderPath.orEmpty()) })
+            }
+            override suspend fun searchComics(query: String, mode: String, filter: String, limit: Int): McpToolCallResult {
+                calls += "search:$query:$mode:$filter"
+                return McpToolCallResult.json(buildJsonObject { put("query", query) })
+            }
+            override suspend fun listReadingOrders(orderId: String?, includeEntries: Boolean): McpToolCallResult {
+                calls += "orders:${orderId.orEmpty()}:$includeEntries"
+                return McpToolCallResult.json(buildJsonObject { put("total_orders", 1) })
+            }
+            override suspend fun syncLibrary(
+                rescanSources: Boolean,
+                sourceId: String?,
+                syncDrive: Boolean,
+                enrichMetadata: Boolean,
+                resetCheckedMetadata: Boolean,
+                indexSemantic: Boolean,
+                includeInteriorPages: Boolean?,
+                wait: Boolean,
+            ): McpToolCallResult {
+                calls += "sync:rescan=$rescanSources,meta=$enrichMetadata,sem=$indexSemantic,drive=$syncDrive,wait=$wait"
+                return McpToolCallResult.json(buildJsonObject { put("status", "completed") })
+            }
+            override suspend fun upsertReadingOrder(args: JsonObject): McpToolCallResult {
+                calls += "upsert:${args.str("id")}"
+                return McpToolCallResult.json(buildJsonObject { put("saved", true) })
+            }
+            override suspend fun deleteReadingOrder(orderId: String): McpToolCallResult {
+                calls += "delete:$orderId"
+                return McpToolCallResult.json(buildJsonObject { put("deleted", true) })
+            }
+            override suspend fun updateComicMetadata(args: JsonObject): McpToolCallResult {
+                calls += "meta:${args.str("comic_key")}"
+                return McpToolCallResult.json(buildJsonObject { put("updated", true) })
+            }
+        }
+        val h = createHarness(comicLibraryPort = fakeComicPort)
+        h.settingsStore.setWriteEnabled(false)
+        val roTools = McpToolCatalog.toolsFor(writeEnabled = false, clipboardEnabled = false, comicLibraryEnabled = true).map { it.name }.toSet()
+        assertTrue("get_comic_library_status" in roTools)
+        assertFalse("sync_comic_library" in roTools)
+        val (statusErr, _) = h.callTool("get_comic_library_status")
+        assertFalse(statusErr)
+        val (roErr, roBody) = h.callTool("sync_comic_library")
+        assertTrue(roErr)
+        assertEquals("READ_ONLY", roBody["code"]?.jsonPrimitive?.content)
+
+        h.settingsStore.setWriteEnabled(true)
+        val rwTools = McpToolCatalog.toolsFor(writeEnabled = true, clipboardEnabled = false, comicLibraryEnabled = true).map { it.name }.toSet()
+        assertTrue("sync_comic_library" in rwTools)
+        val (syncErr, _) = h.callTool(
+            "sync_comic_library",
+            buildJsonObject {
+                put("rescan_sources", true)
+                put("enrich_metadata", true)
+                put("index_semantic", true)
+                put("sync_drive", false)
+                put("wait", true)
+            },
+        )
+        assertFalse(syncErr)
+        assertTrue("sync:rescan=true,meta=true,sem=true,drive=false,wait=true" in calls)
     }
 }

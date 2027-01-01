@@ -186,6 +186,7 @@ internal fun handleStaticMcpMethod(
     appVersion: String,
     writeEnabled: Boolean,
     clipboardEnabled: Boolean,
+    comicLibraryEnabled: Boolean = true,
 ): StaticMcpOutcome {
     val isNotification = id == null
     return when (method) {
@@ -211,7 +212,11 @@ internal fun handleStaticMcpMethod(
         "ping" -> if (isNotification) StaticMcpOutcome.NotificationIgnored
         else StaticMcpOutcome.Replied(jsonRpcSuccess(id, JsonObject(emptyMap())))
         "tools/list" -> {
-            val tools = McpToolCatalog.toolsFor(writeEnabled = writeEnabled, clipboardEnabled = clipboardEnabled)
+            val tools = McpToolCatalog.toolsFor(
+                writeEnabled = writeEnabled,
+                clipboardEnabled = clipboardEnabled,
+                comicLibraryEnabled = comicLibraryEnabled,
+            )
             StaticMcpOutcome.Replied(jsonRpcSuccess(id, buildJsonObject { put("tools", mcpJson.encodeToJsonElement(tools)) }))
         }
         "resources/list" -> StaticMcpOutcome.Replied(

@@ -3,9 +3,18 @@ package com.melanoxy.noteelus.feature.comic
 import androidx.compose.runtime.Immutable
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicEntryNaturalComparator
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @Immutable
-internal data class ComicMetadataBatchProgress(
+data class ComicMetadataBatchProgress(
     val processed: Int = 0,
     val total: Int = 0,
     val enriched: Int = 0,
@@ -13,7 +22,7 @@ internal data class ComicMetadataBatchProgress(
     val isFinished: Boolean = false,
 )
 
-internal data class ComicMetadataEnrichTarget(
+data class ComicMetadataEnrichTarget(
     val seriesName: String,
     val checkedKey: String,
     val query: String,
@@ -161,7 +170,7 @@ private fun ComicBookMetadata?.isMetadataCovered(): Boolean =
     !this?.summary.isNullOrBlank() ||
         (!this?.authorsLine.isNullOrBlank() && !this.publisher.isNullOrBlank())
 
-internal fun comicMetadataCheckedKey(seriesName: String): String =
+fun comicMetadataCheckedKey(seriesName: String): String =
     normalizeComicSearchText(cleanSeriesNameForLookup(seriesName))
 
 /**
@@ -169,7 +178,7 @@ internal fun comicMetadataCheckedKey(seriesName: String): String =
  * author+publisher metadata, and has not already been checked in [alreadyCheckedKeys],
  * prioritizing favorite and recently read series first.
  */
-internal fun selectSeriesNeedingMetadata(
+fun selectSeriesNeedingMetadata(
     items: List<ComicLibraryItem>,
     standaloneLabel: String,
     alreadyCheckedKeys: Set<String> = emptySet(),
@@ -262,7 +271,7 @@ private val WESTERN_MANGA_BLOCK_TOKENS = listOf(
  * Picks the highest-scoring online candidate that genuinely matches [seriesName],
  * rejecting unrelated entries so batch enrichment never attaches bogus metadata.
  */
-internal fun pickBestAutoMetadataCandidate(
+fun pickBestAutoMetadataCandidate(
     seriesName: String,
     candidates: List<ComicMetadataCandidate>,
     preferManga: Boolean = false,
@@ -346,7 +355,7 @@ private fun titleMatchScore(
  * Merges an online metadata candidate into [leadItem] without overwriting any existing
  * non-blank user override or embedded metadata field.
  */
-internal fun mergeEnrichedMetadata(
+fun mergeEnrichedMetadata(
     leadItem: ComicLibraryItem,
     candidate: ComicMetadataCandidate,
 ): ComicMetadataEditPayload {
@@ -375,4 +384,158 @@ internal fun mergeEnrichedMetadata(
             ?: existing?.summary?.takeIf { it.isNotBlank() }
             ?: candidate.summary?.takeIf { it.isNotBlank() },
     )
+}
+
+/**
+ * Runs a 3-worker online metadata enrichment pass over series missing synopsis/author+publisher
+ * metadata, persisting checked keys incrementally and stopping early after consecutive offline errors.
+ */
+suspend fun runComicMetadataBatchEnrichment(
+    items: List<ComicLibraryItem>,
+    standaloneLabel: String,
+    initialChecked: Set<String>,
+    metadataLookup: ComicMetadataLookupService,
+    comicStateRepository: ComicStateRepository,
+    languageIso: String,
+    onCheckedSnapshot: (Set<String>) -> Unit = {},
+    onProgress: (ComicMetadataBatchProgress) -> Unit = {},
+): ComicMetadataBatchProgress {
+    val targets = selectSeriesNeedingMetadata(items, standaloneLabel, initialChecked)
+    if (targets.isEmpty()) {
+        return ComicMetadataBatchProgress(
+            processed = 0,
+            total = 0,
+            enriched = 0,
+            isRunning = false,
+            isFinished = true,
+        ).also(onProgress)
+    }
+    val total = targets.size
+    onProgress(ComicMetadataBatchProgress(processed = 0, total = total, enriched = 0, isRunning = true, isFinished = false))
+
+    val stateMutex = Mutex()
+    val workingChecked = LinkedHashSet(initialChecked)
+    var nextIndex = 0
+    var processed = 0
+    var enriched = 0
+    var consecutiveOffline = 0
+    var dirtyChecked = false
+
+    return try {
+        coroutineScope {
+            val workerCount = minOf(3, total)
+            repeat(workerCount) {
+                launch {
+                    while (true) {
+                        val target = stateMutex.withLock {
+                            if (nextIndex >= total || consecutiveOffline >= 3) null else targets[nextIndex++]
+                        } ?: break
+                        val lookupResult = try {
+                            metadataLookup.searchWithStatus(
+                                rawQuery = target.query,
+                                seriesHint = target.seriesName,
+                                issueHint = null,
+                                languageIso = languageIso,
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            ComicMetadataLookupResult(emptyList(), hadAnyOnlineResponse = false)
+                        }
+                        val lookupSucceeded = lookupResult.hadAnyOnlineResponse
+                        val candidates = lookupResult.candidates
+                        val best = if (lookupSucceeded) {
+                            pickBestAutoMetadataCandidate(
+                                seriesName = target.seriesName,
+                                candidates = candidates,
+                                preferManga = target.leadItem.effectiveManga,
+                            )
+                        } else null
+                        var updated = false
+                        if (best != null) {
+                            val payload = mergeEnrichedMetadata(target.leadItem, best)
+                            comicStateRepository.updateMetadataOverrides(
+                                storedName = target.leadItem.storedName,
+                                titleOverride = payload.title,
+                                seriesOverride = payload.series,
+                                issueNumberOverride = payload.issueNumber,
+                                readingDirectionOverride = if (payload.isManga) "RTL" else "LTR",
+                                sealedContainerUuid = target.leadItem.sealedContainerUuid,
+                                isFavorite = payload.isFavorite,
+                                summaryOverride = payload.summary,
+                                writerOverride = payload.writer,
+                                pencillerOverride = payload.penciller,
+                                publisherOverride = payload.publisher,
+                                yearOverride = payload.year,
+                                genreOverride = payload.genre,
+                                updateExtendedMetadata = true,
+                            )
+                            updated = true
+                        }
+                        val (progressSnapshot, persistSnapshot) = stateMutex.withLock {
+                            processed++
+                            if (updated) enriched++
+                            if (lookupSucceeded) {
+                                consecutiveOffline = 0
+                                if (target.checkedKey.isNotEmpty()) {
+                                    workingChecked += target.checkedKey
+                                    dirtyChecked = true
+                                }
+                            } else {
+                                consecutiveOffline++
+                            }
+                            val prog = ComicMetadataBatchProgress(
+                                processed = processed,
+                                total = total,
+                                enriched = enriched,
+                                isRunning = true,
+                                isFinished = false,
+                            )
+                            val checkedSnap = if (dirtyChecked && processed % 5 == 0) {
+                                dirtyChecked = false
+                                workingChecked.toSet()
+                            } else null
+                            prog to checkedSnap
+                        }
+                        onProgress(progressSnapshot)
+                        if (persistSnapshot != null) {
+                            onCheckedSnapshot(persistSnapshot)
+                        }
+                        delay(150L)
+                    }
+                }
+            }
+        }
+        ComicMetadataBatchProgress(
+            processed = processed,
+            total = total,
+            enriched = enriched,
+            isRunning = false,
+            isFinished = true,
+        ).also(onProgress)
+    } catch (cancelled: CancellationException) {
+        val stopped = stateMutex.withLock {
+            ComicMetadataBatchProgress(
+                processed = processed,
+                total = total,
+                enriched = enriched,
+                isRunning = false,
+                isFinished = false,
+            )
+        }
+        onProgress(stopped)
+        throw cancelled
+    } finally {
+        withContext(NonCancellable) {
+            val finalSnapshot = stateMutex.withLock {
+                if (dirtyChecked) {
+                    dirtyChecked = false
+                    workingChecked.toSet()
+                } else null
+            }
+            if (finalSnapshot != null) {
+                onCheckedSnapshot(finalSnapshot)
+            }
+        }
+    }
 }

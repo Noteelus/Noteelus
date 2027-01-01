@@ -24,11 +24,26 @@ object McpToolCatalog {
         "attach_file",
         "create_whiteboard",
         "update_whiteboard",
+        "sync_comic_library",
+        "upsert_comic_reading_order",
+        "delete_comic_reading_order",
+        "update_comic_metadata",
     )
 
     val CLIPBOARD_TOOL_NAMES: Set<String> = setOf(
         "search_clipboard",
         "read_clipboard_image",
+    )
+
+    val COMIC_TOOL_NAMES: Set<String> = setOf(
+        "get_comic_library_status",
+        "list_comic_collections",
+        "search_comics",
+        "list_comic_reading_orders",
+        "sync_comic_library",
+        "upsert_comic_reading_order",
+        "delete_comic_reading_order",
+        "update_comic_metadata",
     )
 
     private val allTools: List<McpToolDefinition> = listOf(
@@ -444,6 +459,99 @@ object McpToolCatalog {
             },
             annotations = McpToolAnnotations(title = "Update Whiteboard", readOnlyHint = false, destructiveHint = false),
         ),
+
+        // ---- COMIC / BD LIBRARY ----
+        McpToolDefinition(
+            name = "get_comic_library_status",
+            description = "Return Comic Library status: external sources, total/read/reading/favorite counts, reading orders count, active scan/metadata/semantic jobs, Drive sync state, and last MCP sync summary.",
+            inputSchema = schemaObject {},
+            annotations = McpToolAnnotations(title = "Get Comic Library Status", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "list_comic_collections",
+            description = "Browse the hierarchical Comic Library folder/collection view (subfolders, series stacks, standalone albums, and matching reading orders).",
+            inputSchema = schemaObject {
+                put("folder_path", propString("Collection path separated by '/', e.g. 'Carmen & Travis' or 'Terre d'Arran' (empty/omitted for root)."))
+                put("include_items", propBool("Include individual album entries inside each series (default false)."))
+                put("limit", propInt("Maximum entries returned (default 100, max 500)."))
+            },
+            annotations = McpToolAnnotations(title = "List Comic Collections", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "search_comics",
+            description = "Search the Comic Library by title, series, author, path, or natural language using lexical and/or local EmbeddingGemma 2 semantic search.",
+            inputSchema = schemaObject(required = listOf("query")) {
+                put("query", propString("Search query text or natural-language theme description."))
+                put("mode", propString("Search mode: 'hybrid' (default), 'lexical', or 'semantic'.", enum = listOf("hybrid", "lexical", "semantic")))
+                put("filter", propString("Optional read-status filter: 'all' (default), 'favorites', 'reading', 'unread', or 'read'.", enum = listOf("all", "favorites", "reading", "unread", "read")))
+                put("limit", propInt("Maximum results returned (default 30, max 100)."))
+            },
+            annotations = McpToolAnnotations(title = "Search Comics", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "list_comic_reading_orders",
+            description = "List saved Comic reading orders with resolved owned/missing/read counts and frontier item, or inspect full entries for one reading order.",
+            inputSchema = schemaObject {
+                put("order_id", propString("Optional reading order ID to inspect in detail."))
+                put("include_entries", propBool("Include full resolved entries list (default false unless order_id is provided)."))
+            },
+            annotations = McpToolAnnotations(title = "List Comic Reading Orders", readOnlyHint = true, idempotentHint = true),
+        ),
+        McpToolDefinition(
+            name = "sync_comic_library",
+            description = "Trigger a sequential Comic Library resync pipeline: rescan external folders, enrich missing metadata online, re-index multimodal semantic vectors, and sync with Google Drive.",
+            inputSchema = schemaObject {
+                put("rescan_sources", propBool("Rescan external comic folder sources (default true)."))
+                put("source_id", propString("Optional single external source ID to rescan instead of all sources."))
+                put("sync_drive", propBool("Sync comic catalog, states, reading orders, and semantic vectors with Google Drive (default true)."))
+                put("enrich_metadata", propBool("Run batch online metadata enrichment for uncovered series (default false)."))
+                put("reset_checked_metadata", propBool("Clear previously checked metadata series before enriching so all uncovered series are retried (default false)."))
+                put("index_semantic", propBool("Rebuild/update comic series semantic vectors with EmbeddingGemma 2 (default false)."))
+                put("include_interior_pages", propBool("Optional override for sampling interior pages during semantic indexing."))
+                put("wait", propBool("Wait for the pipeline to complete before returning (default false; runs in background)."))
+            },
+            annotations = McpToolAnnotations(title = "Sync Comic Library", readOnlyHint = false, destructiveHint = false),
+        ),
+        McpToolDefinition(
+            name = "upsert_comic_reading_order",
+            description = "Create or replace a saved Comic reading order. Missing comic_key values are auto-matched against the indexed library.",
+            inputSchema = schemaObject(required = listOf("id", "title", "entries")) {
+                put("id", propString("Stable reading order identifier (e.g. 'carmen-mc-callum-travis')."))
+                put("title", propString("Display title of the reading order."))
+                put("sort_rule", propString("Sort mode: 'DATE' (default), 'MANUAL', or 'SERIES'.", enum = listOf("DATE", "MANUAL", "SERIES")))
+                put("include_missing", propBool("Include missing/unowned entries in the timeline (default true)."))
+                put("entries", propObjectArray("Ordered list of entries ({series_name, tome_number, title, comic_key?, uid?, sub_series?, release_date_iso?, marked_read?, manual_order?})."))
+            },
+            annotations = McpToolAnnotations(title = "Upsert Comic Reading Order", readOnlyHint = false, destructiveHint = false),
+        ),
+        McpToolDefinition(
+            name = "delete_comic_reading_order",
+            description = "Soft-delete a saved Comic reading order by ID.",
+            inputSchema = schemaObject(required = listOf("order_id")) {
+                put("order_id", propString("Reading order ID to delete."))
+            },
+            annotations = McpToolAnnotations(title = "Delete Comic Reading Order", readOnlyHint = false, destructiveHint = true),
+        ),
+        McpToolDefinition(
+            name = "update_comic_metadata",
+            description = "Update metadata overrides, favorite flag, or read status on a comic by comic_key while preserving any unspecified fields.",
+            inputSchema = schemaObject(required = listOf("comic_key")) {
+                put("comic_key", propString("Portable comic fingerprint key (storedName, e.g. 'fp_...')."))
+                put("title", propString("Title override."))
+                put("series", propString("Series override."))
+                put("issue_number", propString("Issue/tome number override."))
+                put("summary", propString("Synopsis/summary override."))
+                put("writer", propString("Writer override."))
+                put("penciller", propString("Penciller/artist override."))
+                put("publisher", propString("Publisher override."))
+                put("year", propInt("Publication year override."))
+                put("genre", propString("Genre override."))
+                put("is_manga", propBool("True for RTL manga reading direction, false for LTR."))
+                put("is_favorite", propBool("Favorite flag."))
+                put("is_read", propBool("Read completion flag."))
+            },
+            annotations = McpToolAnnotations(title = "Update Comic Metadata", readOnlyHint = false, idempotentHint = true),
+        ),
     )
 
     val RESOURCES: List<McpResourceDefinition> = listOf(
@@ -498,12 +606,18 @@ object McpToolCatalog {
         ),
     )
 
-    fun toolsFor(writeEnabled: Boolean, clipboardEnabled: Boolean): List<McpToolDefinition> =
+    fun toolsFor(
+        writeEnabled: Boolean,
+        clipboardEnabled: Boolean,
+        comicLibraryEnabled: Boolean = true,
+    ): List<McpToolDefinition> =
         allTools.filter { tool ->
             (writeEnabled || tool.name !in WRITE_TOOL_NAMES) &&
-                (clipboardEnabled || tool.name !in CLIPBOARD_TOOL_NAMES)
+                (clipboardEnabled || tool.name !in CLIPBOARD_TOOL_NAMES) &&
+                (comicLibraryEnabled || tool.name !in COMIC_TOOL_NAMES)
         }
 
     fun isWriteTool(toolName: String): Boolean = toolName in WRITE_TOOL_NAMES
     fun isClipboardTool(toolName: String): Boolean = toolName in CLIPBOARD_TOOL_NAMES
+    fun isComicTool(toolName: String): Boolean = toolName in COMIC_TOOL_NAMES
 }

@@ -81,7 +81,7 @@ private data class ActiveComicLaunch(
     val startPageOverride: Int? = null,
 )
 
-internal data class LibraryWorkspaceSnapshot(
+data class LibraryWorkspaceSnapshot(
     val items: List<ComicLibraryItem> = emptyList(),
     val externalEntryByUniqueKey: Map<String, ComicExternalIndexEntry> = emptyMap(),
 )
@@ -161,7 +161,7 @@ internal fun patchSnapshotCoverPaths(
     }
 }
 
-internal fun buildLibraryWorkspaceSnapshot(
+fun buildLibraryWorkspaceSnapshot(
     libraryFiles: List<GalleryFile>,
     externalEntries: List<ComicExternalIndexEntry>,
     externalSourceById: Map<String, ComicExternalSource>,
@@ -1040,138 +1040,29 @@ fun ComicLibraryWorkspace(
         {
             metadataBatchJob?.cancel()
             val initialChecked = checkedMetadataSeries
-            val targets = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, initialChecked)
-            if (targets.isEmpty()) {
-                metadataBatchProgress = ComicMetadataBatchProgress(processed = 0, total = 0, enriched = 0, isRunning = false, isFinished = true)
-            } else {
-                val total = targets.size
-                metadataBatchProgress = ComicMetadataBatchProgress(processed = 0, total = total, enriched = 0, isRunning = true, isFinished = false)
-                metadataBatchJob = scope.launch(IoDispatcher) {
-                    val stateMutex = Mutex()
-                    val workingChecked = LinkedHashSet(initialChecked)
-                    var nextIndex = 0
-                    var processed = 0
-                    var enriched = 0
-                    var consecutiveOffline = 0
-                    var dirtyChecked = false
-                    try {
-                        coroutineScope {
-                            val workerCount = minOf(3, total)
-                            repeat(workerCount) {
-                                launch {
-                                    while (true) {
-                                        val target = stateMutex.withLock {
-                                            if (nextIndex >= total || consecutiveOffline >= 3) null else targets[nextIndex++]
-                                        } ?: break
-                                        val lookupResult = try {
-                                            metadataLookup.searchWithStatus(
-                                                rawQuery = target.query,
-                                                seriesHint = target.seriesName,
-                                                issueHint = null,
-                                                languageIso = metadataLookupLang,
-                                            )
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (_: Exception) {
-                                            ComicMetadataLookupResult(emptyList(), hadAnyOnlineResponse = false)
-                                        }
-                                        val lookupSucceeded = lookupResult.hadAnyOnlineResponse
-                                        val candidates = lookupResult.candidates
-                                        val best = if (lookupSucceeded) {
-                                            pickBestAutoMetadataCandidate(
-                                                seriesName = target.seriesName,
-                                                candidates = candidates,
-                                                preferManga = target.leadItem.effectiveManga,
-                                            )
-                                        } else null
-                                        var updated = false
-                                        if (best != null) {
-                                            val payload = mergeEnrichedMetadata(target.leadItem, best)
-                                            comicStateRepository.updateMetadataOverrides(
-                                                storedName = target.leadItem.storedName,
-                                                titleOverride = payload.title,
-                                                seriesOverride = payload.series,
-                                                issueNumberOverride = payload.issueNumber,
-                                                readingDirectionOverride = if (payload.isManga) "RTL" else "LTR",
-                                                sealedContainerUuid = target.leadItem.sealedContainerUuid,
-                                                isFavorite = payload.isFavorite,
-                                                summaryOverride = payload.summary,
-                                                writerOverride = payload.writer,
-                                                pencillerOverride = payload.penciller,
-                                                publisherOverride = payload.publisher,
-                                                yearOverride = payload.year,
-                                                genreOverride = payload.genre,
-                                                updateExtendedMetadata = true,
-                                            )
-                                            updated = true
-                                        }
-                                        val persistSnapshot = stateMutex.withLock {
-                                            processed++
-                                            if (updated) enriched++
-                                            if (lookupSucceeded) {
-                                                consecutiveOffline = 0
-                                                if (target.checkedKey.isNotEmpty()) {
-                                                    workingChecked += target.checkedKey
-                                                    dirtyChecked = true
-                                                }
-                                            } else {
-                                                consecutiveOffline++
-                                            }
-                                            metadataBatchProgress = ComicMetadataBatchProgress(
-                                                processed = processed,
-                                                total = total,
-                                                enriched = enriched,
-                                                isRunning = true,
-                                                isFinished = false,
-                                            )
-                                            if (dirtyChecked && processed % 5 == 0) {
-                                                dirtyChecked = false
-                                                workingChecked.toSet()
-                                            } else null
-                                        }
-                                        if (persistSnapshot != null) {
-                                            checkedMetadataSeries = persistSnapshot
-                                            preferences?.saveMetadataCheckedSeries(persistSnapshot)
-                                        }
-                                        delay(150L)
-                                    }
-                                }
-                            }
-                        }
-                        metadataBatchProgress = ComicMetadataBatchProgress(
-                            processed = processed,
-                            total = total,
-                            enriched = enriched,
-                            isRunning = false,
-                            isFinished = true,
-                        )
-                        if (enriched > 0 && autoSemanticIndex && SemanticSearchBridge.settingsFlow.value.isTextReady) {
-                            launchComicSemanticIndex(true)
-                        }
-                    } catch (_: CancellationException) {
-                        metadataBatchProgress = stateMutex.withLock {
-                            ComicMetadataBatchProgress(
-                                processed = processed,
-                                total = total,
-                                enriched = enriched,
-                                isRunning = false,
-                                isFinished = false,
-                            )
-                        }
-                    } finally {
-                        withContext(NonCancellable) {
-                            val finalSnapshot = stateMutex.withLock {
-                                if (dirtyChecked) {
-                                    dirtyChecked = false
-                                    workingChecked.toSet()
-                                } else null
-                            }
-                            if (finalSnapshot != null) {
-                                checkedMetadataSeries = finalSnapshot
-                                preferences?.saveMetadataCheckedSeries(finalSnapshot)
-                            }
-                        }
+            val itemsSnapshot = comicLibraryItems
+            metadataBatchJob = scope.launch(IoDispatcher) {
+                try {
+                    val result = runComicMetadataBatchEnrichment(
+                        items = itemsSnapshot,
+                        standaloneLabel = standaloneOriginLabel,
+                        initialChecked = initialChecked,
+                        metadataLookup = metadataLookup,
+                        comicStateRepository = comicStateRepository,
+                        languageIso = metadataLookupLang,
+                        onCheckedSnapshot = { persistSnapshot ->
+                            checkedMetadataSeries = persistSnapshot
+                            preferences?.saveMetadataCheckedSeries(persistSnapshot)
+                        },
+                        onProgress = { prog ->
+                            metadataBatchProgress = prog
+                        },
+                    )
+                    if (result.enriched > 0 && autoSemanticIndex && SemanticSearchBridge.settingsFlow.value.isTextReady) {
+                        launchComicSemanticIndex(true)
                     }
+                } catch (_: CancellationException) {
+                    // Progress already updated inside runComicMetadataBatchEnrichment.
                 }
             }
         }

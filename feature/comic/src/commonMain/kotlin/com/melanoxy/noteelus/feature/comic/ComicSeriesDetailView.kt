@@ -156,6 +156,7 @@ internal fun ComicSeriesDetailView(
     onSearchTag: ((String) -> Unit)? = null,
     onOpenSeries: ((ComicSeriesGroup) -> Unit)? = null,
     onOpenReadingOrder: ((ComicSeriesGroup) -> Unit)? = null,
+    hasSavedReadingOrder: Boolean = false,
     openComicSession: (suspend (ComicLibraryItem, (Float) -> Unit) -> ComicBookSession?)? = null,
     onOpenComicAtPage: ((ComicLibraryItem, Int) -> Unit)? = null,
     parentFolderPath: List<String> = emptyList(),
@@ -710,7 +711,7 @@ internal fun ComicSeriesDetailView(
                                                 style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                                             )
                                         }
-                                        if (onOpenReadingOrder != null && !isSingleAlbum) {
+                                        if (onOpenReadingOrder != null && (!isSingleAlbum || hasSavedReadingOrder)) {
                                             Row(
                                                 modifier = Modifier
                                                     .height(40.dp)
@@ -818,7 +819,7 @@ internal fun ComicSeriesDetailView(
                                     )
                                 }
                                 val infoShape = RoundedCornerShape(10.dp)
-                                if (onOpenReadingOrder != null && !isSingleAlbum) {
+                                if (onOpenReadingOrder != null && (!isSingleAlbum || hasSavedReadingOrder)) {
                                     val roDesc = stringResource(Res.string.comic_reading_order_title)
                                     Box(
                                         modifier = Modifier

@@ -156,6 +156,7 @@ class DesktopMcpCoordinator(
         uiActions = uiActionsPort,
         appVersion = getAppVersion(),
         whiteboardStorage = whiteboardStorage,
+        comicLibraryPort = DesktopMcpComicLibraryPort(koin = koin, scope = scope),
         onLocalMutation = {
             scope.launch(Dispatchers.IO) { runCatching { driveSync?.flush() } }
         },

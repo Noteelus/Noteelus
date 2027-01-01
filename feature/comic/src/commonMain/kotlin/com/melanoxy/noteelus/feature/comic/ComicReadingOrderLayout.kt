@@ -159,7 +159,7 @@ private class LibraryMatchIndex(items: List<ComicLibraryItem>) {
     }
 }
 
-internal fun findLibraryItemForReadingOrderEntry(
+fun findLibraryItemForReadingOrderEntry(
     seriesName: String,
     tomeNumber: String,
     title: String,

@@ -356,7 +356,6 @@ private fun computeDerivedLibraryState(
     val folderReadingOrders = if (
         isFolderBrowse &&
         currentFolderPath.isNotEmpty() &&
-        filter == ComicLibraryFilter.ALL &&
         readingOrders.isNotEmpty() &&
         folderItems.isNotEmpty()
     ) {
@@ -1177,6 +1176,12 @@ private fun ComicLibraryScreenImpl(
             val detailParentFolderPath = remember(activeSeriesGroup, items) {
                 resolveSeriesParentFolderPath(activeSeriesGroup, items)
             }
+            val detailHasSavedReadingOrder = remember(activeSeriesGroup, readingOrders) {
+                val targetKeys = activeSeriesGroup.items.mapTo(HashSet(activeSeriesGroup.items.size)) { it.storedName }
+                readingOrders.any { ord ->
+                    ord.deletedAt == null && ord.entries.any { it.comicKey != null && it.comicKey in targetKeys }
+                }
+            }
             ComicSeriesDetailView(
                 group = activeSeriesGroup,
                 isCompact = isCompact,
@@ -1233,6 +1238,7 @@ private fun ComicLibraryScreenImpl(
                     { comic, pageIdx -> fn(comic, detailPlaylist, pageIdx) }
                 },
                 parentFolderPath = detailParentFolderPath,
+                hasSavedReadingOrder = detailHasSavedReadingOrder,
                 onNavigateToFolder = { targetPath ->
                     if (searchQuery.isNotBlank()) onSearchQueryChange("")
                     if (viewMode != ComicLibraryViewMode.SERIES) setViewModeAndPersist(ComicLibraryViewMode.SERIES)

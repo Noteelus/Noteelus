@@ -90,6 +90,7 @@ class McpServerEngine(
     private val onLocalMutation: () -> Unit = {},
     private val semanticSearch: SemanticSearchService? = null,
     private val whiteboardStorage: WhiteboardStorageService? = null,
+    private val comicLibraryPort: McpComicLibraryPort = UnavailableMcpComicLibraryPort,
 ) {
 
     suspend fun handleRawJson(rawBody: String): String? = dispatchRawJson(rawBody).responseJson
@@ -156,6 +157,7 @@ class McpServerEngine(
                 appVersion = appVersion,
                 writeEnabled = cfg.writeEnabled,
                 clipboardEnabled = cfg.clipboardEnabled && clipboardPort.isAvailable,
+                comicLibraryEnabled = comicLibraryPort.isAvailable,
             )
         ) {
             StaticMcpOutcome.NotificationIgnored -> return null
@@ -238,6 +240,13 @@ class McpServerEngine(
                 code = "CLIPBOARD_DISABLED",
             )
         }
+        if (McpToolCatalog.isComicTool(toolName) && !comicLibraryPort.isAvailable) {
+            recordActivity(toolName, "Refused (comic library unavailable)", isWrite = isWrite, success = false, error = "Comic library unavailable")
+            return McpToolCallResult.error(
+                "Comic library is not available on this platform.",
+                code = "COMIC_LIBRARY_UNAVAILABLE",
+            )
+        }
 
         var activityNoteId: Long? = null
         var activityNoteTitle: String? = null
@@ -289,6 +298,58 @@ class McpServerEngine(
                 "read_whiteboard" -> toolReadWhiteboard(args, trackNote("Read whiteboard"))
                 "create_whiteboard" -> toolCreateWhiteboard(args, trackNote("Created whiteboard"))
                 "update_whiteboard" -> toolUpdateWhiteboard(args, trackNote("Updated whiteboard"))
+                "get_comic_library_status" -> comicLibraryPort.getLibraryStatus()
+                    .also { activitySummary = "Checked comic library status" }
+                "list_comic_collections" -> comicLibraryPort.listCollections(
+                    folderPath = args.str("folder_path"),
+                    includeItems = args.bool("include_items") ?: false,
+                    limit = (args.int("limit") ?: 100).coerceIn(1, 500),
+                ).also {
+                    val path = args.str("folder_path").orEmpty().ifBlank { "/" }
+                    activitySummary = "Listed comic collections « $path »"
+                }
+                "search_comics" -> {
+                    val q = args.str("query")?.trim().orEmpty()
+                    if (q.isEmpty()) {
+                        McpToolCallResult.error("Missing required 'query' parameter.", code = "INVALID_PARAMS")
+                    } else {
+                        comicLibraryPort.searchComics(
+                            query = q,
+                            mode = args.str("mode")?.lowercase() ?: "hybrid",
+                            filter = args.str("filter")?.lowercase() ?: "all",
+                            limit = (args.int("limit") ?: 30).coerceIn(1, 100),
+                        )
+                    }.also { activitySummary = "Searched comics « $q »" }
+                }
+                "list_comic_reading_orders" -> comicLibraryPort.listReadingOrders(
+                    orderId = args.str("order_id"),
+                    includeEntries = args.bool("include_entries") ?: (args.str("order_id") != null),
+                ).also {
+                    val id = args.str("order_id")
+                    activitySummary = if (id != null) "Read comic reading order « $id »" else "Listed comic reading orders"
+                }
+                "sync_comic_library" -> comicLibraryPort.syncLibrary(
+                    rescanSources = args.bool("rescan_sources") ?: true,
+                    sourceId = args.str("source_id")?.takeIf { it.isNotBlank() },
+                    syncDrive = args.bool("sync_drive") ?: true,
+                    enrichMetadata = args.bool("enrich_metadata") ?: false,
+                    resetCheckedMetadata = args.bool("reset_checked_metadata") ?: false,
+                    indexSemantic = args.bool("index_semantic") ?: false,
+                    includeInteriorPages = args.bool("include_interior_pages"),
+                    wait = args.bool("wait") ?: false,
+                ).also { activitySummary = "Synced comic library" }
+                "upsert_comic_reading_order" -> comicLibraryPort.upsertReadingOrder(args)
+                    .also { activitySummary = "Saved comic reading order « ${args.str("id").orEmpty()} »" }
+                "delete_comic_reading_order" -> {
+                    val orderId = args.str("order_id")?.trim().orEmpty()
+                    if (orderId.isEmpty()) {
+                        McpToolCallResult.error("Missing required 'order_id' parameter.", code = "INVALID_PARAMS")
+                    } else {
+                        comicLibraryPort.deleteReadingOrder(orderId)
+                    }.also { activitySummary = "Deleted comic reading order « $orderId »" }
+                }
+                "update_comic_metadata" -> comicLibraryPort.updateComicMetadata(args)
+                    .also { activitySummary = "Updated comic metadata « ${args.str("comic_key").orEmpty()} »" }
                 else -> McpToolCallResult.error("Unknown tool: $toolName", code = "UNKNOWN_TOOL")
             }
         } catch (e: CancellationException) {

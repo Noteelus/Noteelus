@@ -488,4 +488,26 @@ class ComicReadingOrderTest {
         val localItem = lanItem.copy(isExternal = false, path = "/local/T01.cbz")
         assertTrue(shouldTriggerComicCoverLoad(localItem))
     }
+
+    @Test
+    fun findFolderReadingOrdersMatchesCarmenAndTravisAndSingleSpinoff() {
+        val carmen1 = fakeExternalItem("fp_c1", "Carmen & Travis/Carmen Mc Callum/Carmen Mc Callum - T01 - Jukurpa.cbz", "Carmen Mc Callum")
+        val travis1 = fakeExternalItem("fp_t1", "Carmen & Travis/Travis/T01 - Huracan.pdf", "Travis")
+        val karma1 = fakeExternalItem("fp_k1", "Carmen & Travis/Travis Karmatronics/T01 - Neolibertalia.pdf", "Travis Karmatronics")
+        val all = listOf(carmen1, travis1, karma1)
+        val order = ComicReadingOrderDto(
+            id = "carmen-mc-callum-travis",
+            title = "Carmen Mc Callum & Travis",
+            entries = listOf(
+                ComicReadingOrderEntryDto("e1", "fp_c1", "Carmen Mc Callum", "T01", "Jukurpa", releaseDateIso = "1995-03"),
+                ComicReadingOrderEntryDto("e2", "fp_t1", "Travis", "T01", "Huracan", releaseDateIso = "1997-07"),
+                ComicReadingOrderEntryDto("e3", "fp_k1", "Travis Karmatronics", "T01", "Néolibertalia", releaseDateIso = "2005-05"),
+            ),
+        )
+        val matched = findFolderReadingOrders(listOf(order), all, all)
+        assertEquals(1, matched.size)
+        assertEquals("carmen-mc-callum-travis", matched.single().order.id)
+        assertEquals(3, matched.single().totalCount)
+        assertTrue(order.entries.any { it.comicKey == karma1.storedName })
+    }
 }

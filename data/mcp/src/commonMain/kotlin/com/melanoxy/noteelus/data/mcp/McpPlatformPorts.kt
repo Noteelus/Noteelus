@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.mcp
 
 import com.melanoxy.noteelus.core.database.model.NotePlace
+import kotlinx.serialization.json.JsonObject
 
 data class McpAttachmentMeta(
     val storedName: String,
@@ -123,4 +124,49 @@ interface McpUiActionsPort {
 object NoOpMcpUiActionsPort : McpUiActionsPort {
     override suspend fun openNote(noteId: Long, focusWindow: Boolean): Boolean = false
     override fun onActivity(entry: McpActivityEntry) = Unit
+}
+
+interface McpComicLibraryPort {
+    val isAvailable: Boolean
+    suspend fun getLibraryStatus(): McpToolCallResult
+    suspend fun listCollections(folderPath: String?, includeItems: Boolean, limit: Int): McpToolCallResult
+    suspend fun searchComics(query: String, mode: String, filter: String, limit: Int): McpToolCallResult
+    suspend fun listReadingOrders(orderId: String?, includeEntries: Boolean): McpToolCallResult
+    suspend fun syncLibrary(
+        rescanSources: Boolean,
+        sourceId: String?,
+        syncDrive: Boolean,
+        enrichMetadata: Boolean,
+        resetCheckedMetadata: Boolean,
+        indexSemantic: Boolean,
+        includeInteriorPages: Boolean?,
+        wait: Boolean,
+    ): McpToolCallResult
+    suspend fun upsertReadingOrder(args: JsonObject): McpToolCallResult
+    suspend fun deleteReadingOrder(orderId: String): McpToolCallResult
+    suspend fun updateComicMetadata(args: JsonObject): McpToolCallResult
+}
+
+object UnavailableMcpComicLibraryPort : McpComicLibraryPort {
+    override val isAvailable: Boolean = false
+    private fun unavailable(): McpToolCallResult =
+        McpToolCallResult.error("Comic library is not available on this platform.", code = "COMIC_LIBRARY_UNAVAILABLE")
+
+    override suspend fun getLibraryStatus(): McpToolCallResult = unavailable()
+    override suspend fun listCollections(folderPath: String?, includeItems: Boolean, limit: Int): McpToolCallResult = unavailable()
+    override suspend fun searchComics(query: String, mode: String, filter: String, limit: Int): McpToolCallResult = unavailable()
+    override suspend fun listReadingOrders(orderId: String?, includeEntries: Boolean): McpToolCallResult = unavailable()
+    override suspend fun syncLibrary(
+        rescanSources: Boolean,
+        sourceId: String?,
+        syncDrive: Boolean,
+        enrichMetadata: Boolean,
+        resetCheckedMetadata: Boolean,
+        indexSemantic: Boolean,
+        includeInteriorPages: Boolean?,
+        wait: Boolean,
+    ): McpToolCallResult = unavailable()
+    override suspend fun upsertReadingOrder(args: JsonObject): McpToolCallResult = unavailable()
+    override suspend fun deleteReadingOrder(orderId: String): McpToolCallResult = unavailable()
+    override suspend fun updateComicMetadata(args: JsonObject): McpToolCallResult = unavailable()
 }
