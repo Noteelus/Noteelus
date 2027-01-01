@@ -1107,6 +1107,7 @@ internal fun ComicReaderStage(
                     stageH = stageH,
                     colorFilter = colorFilter,
                     isLightSurface = controller.backdrop.isLightSurface,
+                    showPlaceholderLoader = false,
                     modifier = Modifier.graphicsLayer {
                         scaleX = baseManualScale
                         scaleY = baseManualScale
@@ -1138,6 +1139,7 @@ internal fun ComicReaderStage(
                     stageH = stageH,
                     colorFilter = colorFilter,
                     isLightSurface = controller.backdrop.isLightSurface,
+                    showPlaceholderLoader = false,
                     modifier = Modifier.graphicsLayer {
                         scaleX = baseManualScale
                         scaleY = baseManualScale
@@ -1261,6 +1263,7 @@ private fun ComicSpreadPages(
     colorFilter: ColorFilter?,
     isLightSurface: Boolean,
     modifier: Modifier = Modifier,
+    showPlaceholderLoader: Boolean = true,
     stageRootOrigin: Offset = Offset.Zero,
     onPageBounds: ((Int, Rect, ImageBitmap) -> Unit)? = null,
 ) {
@@ -1330,7 +1333,9 @@ private fun ComicSpreadPages(
                         .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    NoteeHashLoader(size = 34.dp, isDark = true)
+                    if (showPlaceholderLoader) {
+                        NoteeHashLoader(size = 34.dp, isDark = true)
+                    }
                 }
             }
         }

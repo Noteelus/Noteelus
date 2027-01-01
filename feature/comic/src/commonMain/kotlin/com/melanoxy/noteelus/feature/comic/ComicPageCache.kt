@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.core.platform.ComicBookSession
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import kotlinx.coroutines.CancellationException
@@ -110,7 +111,9 @@ class ComicPageCache(
      * dimensions slightly ahead so smart double-page pairing knows wide spreads in advance.
      */
     fun prefetchAround(anchorPage: Int, maxWidthPx: Int = FULL_PAGE_DEFAULT_MAX_WIDTH_PX) {
-        val offsets = intArrayOf(1, 2, -1, 3, -2)
+        val isDesktop = platformIsDesktop()
+        val offsets = if (isDesktop) intArrayOf(1, 2, -1, 3, -2) else intArrayOf(1, -1, 2)
+        val probeRange = if (isDesktop) 4..7 else 3..5
         prefetchJob?.cancel()
         prefetchJob = scope.launch(Dispatchers.Default) {
             for (delta in offsets) {
@@ -120,7 +123,7 @@ class ComicPageCache(
                 }
             }
             // Probe dimensions for a few more upcoming pages so smart double-page spreads settle early
-            for (ahead in 4..7) {
+            for (ahead in probeRange) {
                 val target = anchorPage + ahead
                 if (target in 0 until session.pageCount) {
                     val dims = runCatching { session.probePageDimensions(target) }.getOrNull()

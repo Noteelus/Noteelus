@@ -343,4 +343,54 @@ class ComicMetadataBatchEnricherTest {
             computeComicLibraryContentSignature(listOf(ext1), emptyList(), 1, mapOf("fp_av1" to baseState), true),
         )
     }
+
+    @Test
+    fun selectsRootOneShotsAndOneShotFoldersIndividually() {
+        val items = listOf(
+            comic("os-root-1", "Le Circuit Mandelberg.cbz", series = null),
+            comic("os-root-done", "Already Done.cbz", series = null, summary = "Existing synopsis"),
+            comic("os-folder-1", "Blast.cbz", series = "One-Shots"),
+            comic("os-folder-dup", "Le Circuit Mandelberg.cbz", series = "OneShot"),
+            comic("os-folder-2", "Shangri-La.cbz", series = "OneShot", isFavorite = true),
+        )
+
+        val targets = selectSeriesNeedingMetadata(items, "Standalone")
+        assertEquals(
+            listOf("Shangri-La", "Blast", "Le Circuit Mandelberg"),
+            targets.map { it.seriesName },
+        )
+        assertEquals(
+            listOf("shangri la", "blast", "le circuit mandelberg"),
+            targets.map { it.checkedKey },
+        )
+        assertEquals(
+            listOf("Shangri-La", "Blast", "Le Circuit Mandelberg"),
+            targets.map { it.query },
+        )
+
+        val resumed = selectSeriesNeedingMetadata(
+            items,
+            "Standalone",
+            alreadyCheckedKeys = setOf("blast"),
+        )
+        assertEquals(
+            listOf("Shangri-La", "Le Circuit Mandelberg"),
+            resumed.map { it.seriesName },
+        )
+
+        val bnfAppleCandidate = ComicMetadataCandidate(
+            provider = ComicLookupProvider.BNF,
+            title = "Le Circuit Mandelberg",
+            series = null,
+            writer = "Denis Robert",
+            penciller = "Franck Biancarelli",
+            publisher = "Dargaud",
+            year = 2015,
+            summary = "Comment un homme très vieux peut-il devenir immortel ?",
+        )
+        val best = pickBestAutoMetadataCandidate("Le Circuit Mandelberg", listOf(bnfAppleCandidate))
+        assertNotNull(best)
+        assertEquals("Le Circuit Mandelberg", best.title)
+        assertEquals("Dargaud", best.publisher)
+    }
 }

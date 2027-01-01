@@ -340,7 +340,6 @@ fun ComicLibraryWorkspace(
     val lanServerState by (comicLanManager?.serverState ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState()) }).collectAsState()
     val lanClientState by (comicLanManager?.clientState ?: remember { MutableStateFlow(ComicLanClientState.Disconnected) }).collectAsState()
     val lanSavedEndpoint by (comicLanManager?.savedEndpoint ?: remember { MutableStateFlow(null) }).collectAsState()
-    val discoveredLanServers by (comicLanManager?.discoveredServers ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
 
     LaunchedEffect(comicLanManager) {
         comicLanManager?.autoConnectIfSaved()
@@ -608,7 +607,7 @@ fun ComicLibraryWorkspace(
                 cache.snapshotDriveTransferStates == driveTransferStates &&
                 cache.snapshotExternalCoverPaths !== externalCoverPaths
             if (onlyCoversChanged) {
-                delay(400L)
+                delay(2_000L)
             } else if (indexingProgress != null && hasBuiltAsyncSnapshot) {
                 delay(INDEXING_SNAPSHOT_COALESCE_MS)
             }
@@ -697,8 +696,8 @@ fun ComicLibraryWorkspace(
 
     val readingStateKeys = remember(comicStates) { comicStates.keys }
     var duplicateSummary by remember { mutableStateOf(ComicDuplicateScanSummary()) }
-    LaunchedEffect(externalEntries, readingStateKeys, isExternalLoaded) {
-        if (!isExternalLoaded) return@LaunchedEffect
+    LaunchedEffect(isReaderOpen, externalEntries, readingStateKeys, isExternalLoaded) {
+        if (isReaderOpen || !isExternalLoaded) return@LaunchedEffect
         if (externalEntries.size <= ASYNC_ITEMS_THRESHOLD) {
             duplicateSummary = detectComicDuplicates(externalEntries, readingStateKeys)
         } else {
@@ -968,8 +967,12 @@ fun ComicLibraryWorkspace(
     }
 
     val effectiveExternalCoverCount = if (semanticSettings.isVisionReady) externalCoverPaths.size else 0
+    val needsContentSignature = (autoSemanticIndex && semanticSettings.isDesktopEngineSupported && semanticSettings.isTextReady) ||
+        autoMetadataEnrich
     var libraryContentSignature by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(
+        isReaderOpen,
+        needsContentSignature,
         workspaceIsLoading,
         externalEntries,
         libraryFiles,
@@ -977,7 +980,7 @@ fun ComicLibraryWorkspace(
         comicStates,
         semanticIncludeInteriorPages,
     ) {
-        if (workspaceIsLoading) return@LaunchedEffect
+        if (isReaderOpen || workspaceIsLoading || !needsContentSignature) return@LaunchedEffect
         val nextSig = withContext(Dispatchers.Default) {
             computeComicLibraryContentSignature(
                 externalEntries = externalEntries,
@@ -1212,6 +1215,7 @@ fun ComicLibraryWorkspace(
     }
 
     if (sourcesDialogOpen) {
+        val discoveredLanServers by (comicLanManager?.discoveredServers ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
         ComicSourcesDialog(
             sources = externalSources,
             isSupported = externalStore?.isSupported == true,

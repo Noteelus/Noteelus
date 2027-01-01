@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.runtime.Immutable
+import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicEntryNaturalComparator
 
 @Immutable
@@ -143,16 +144,22 @@ internal fun cleanSeriesNameForLookup(raw: String): String {
     return finalCleaned.ifBlank { cleanComicDisplayTitle(raw) }
 }
 
+private val ONE_SHOT_CONTAINER_KEYS = setOf("one shot", "oneshot", "one shots", "oneshots")
+
 private val GENERIC_NON_SERIES_KEYS = setOf(
     "bonus", "hors serie", "hs", "artbook", "artbooks", "goodies", "compil",
     "compilation", "bd compilation adulte", "mags", "pub", "scantrad",
-    "autres editions", "divers", "inclassables", "one shot", "oneshot", "collection",
+    "autres editions", "divers", "inclassables", "one shot", "oneshot", "one shots", "oneshots", "collection",
     "simple edition", "format a l italienne", "histoire courte",
     "cycle 1", "cycle 2", "cycle 3", "pack",
     "saison 1", "saison 2", "saison 3", "doc", "docs", "perfect edition",
     "best of", "sketchbook", "ech", "s", "inedits", "parodies", "pastiches",
     "serie rouge", "bd climax", "2099",
 )
+
+private fun ComicBookMetadata?.isMetadataCovered(): Boolean =
+    !this?.summary.isNullOrBlank() ||
+        (!this?.authorsLine.isNullOrBlank() && !this.publisher.isNullOrBlank())
 
 internal fun comicMetadataCheckedKey(seriesName: String): String =
     normalizeComicSearchText(cleanSeriesNameForLookup(seriesName))
@@ -177,23 +184,46 @@ internal fun selectSeriesNeedingMetadata(
 
     val coveredCleanedKeys = HashSet<String>()
     for (group in groups) {
-        val merged = group.mergedMetadata
-        val isAlreadyCovered = !merged?.summary.isNullOrBlank() ||
-            (!merged?.authorsLine.isNullOrBlank() && !merged.publisher.isNullOrBlank())
-        if (isAlreadyCovered) {
-            val key = comicMetadataCheckedKey(group.seriesName)
-            if (key.isNotEmpty()) coveredCleanedKeys += key
+        val groupKey = comicMetadataCheckedKey(group.seriesName)
+        if (group.isStandaloneBucket || groupKey in ONE_SHOT_CONTAINER_KEYS) {
+            for (item in group.items) {
+                if (item.effectiveMetadata.isMetadataCovered()) {
+                    val itemKey = comicMetadataCheckedKey(item.effectiveTitle)
+                    if (itemKey.isNotEmpty()) coveredCleanedKeys += itemKey
+                }
+            }
+        } else if (group.mergedMetadata.isMetadataCovered()) {
+            if (groupKey.isNotEmpty()) coveredCleanedKeys += groupKey
         }
     }
 
     val targets = ArrayList<RankedTarget>()
     val seenTargetKeys = HashSet<String>()
     for (group in groups) {
-        val merged = group.mergedMetadata
-        val isAlreadyCovered = !merged?.summary.isNullOrBlank() ||
-            (!merged?.authorsLine.isNullOrBlank() && !merged.publisher.isNullOrBlank())
-        if (isAlreadyCovered) continue
         val checkedKey = comicMetadataCheckedKey(group.seriesName)
+        if (group.isStandaloneBucket || checkedKey in ONE_SHOT_CONTAINER_KEYS) {
+            for (item in group.items) {
+                if (item.effectiveMetadata.isMetadataCovered()) continue
+                val titleQuery = cleanSeriesNameForLookup(item.effectiveTitle)
+                val itemKey = comicMetadataCheckedKey(titleQuery)
+                if (itemKey.length < 2 || itemKey in GENERIC_NON_SERIES_KEYS) continue
+                if (itemKey in coveredCleanedKeys) continue
+                if (itemKey in alreadyCheckedKeys) continue
+                if (!seenTargetKeys.add(itemKey)) continue
+                targets += RankedTarget(
+                    isFavorite = item.isFavorite,
+                    lastReadAt = item.lastReadAt,
+                    target = ComicMetadataEnrichTarget(
+                        seriesName = titleQuery,
+                        checkedKey = itemKey,
+                        query = titleQuery,
+                        leadItem = item,
+                    ),
+                )
+            }
+            continue
+        }
+        if (group.mergedMetadata.isMetadataCovered()) continue
         if (checkedKey.length < 2 || checkedKey in GENERIC_NON_SERIES_KEYS) continue
         if (checkedKey in coveredCleanedKeys) continue
         if (checkedKey in alreadyCheckedKeys) continue
