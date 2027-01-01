@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -158,20 +159,20 @@ class ComicReaderController(
 
     val pageCount: Int get() = session?.pageCount ?: 0
 
-    val spreads: List<ComicSpread>
-        get() {
-            val s = session ?: return emptyList()
-            return computeComicSpreads(
-                pages = s.pages,
-                layoutMode = layoutMode,
-                coverPageAlone = coverPageAlone,
-                spreadOffset = spreadOffset,
-                dimensionsByPage = pageDimensions,
-            )
-        }
+    val spreads: List<ComicSpread> by derivedStateOf {
+        val s = session ?: return@derivedStateOf emptyList()
+        computeComicSpreads(
+            pages = s.pages,
+            layoutMode = layoutMode,
+            coverPageAlone = coverPageAlone,
+            spreadOffset = spreadOffset,
+            dimensionsByPage = pageDimensions,
+        )
+    }
 
-    val currentSpreadIndex: Int
-        get() = findSpreadIndexForPage(spreads, currentPageIndex)
+    val currentSpreadIndex: Int by derivedStateOf {
+        findSpreadIndexForPage(spreads, currentPageIndex)
+    }
 
     val currentSpread: ComicSpread?
         get() = spreads.getOrNull(currentSpreadIndex)

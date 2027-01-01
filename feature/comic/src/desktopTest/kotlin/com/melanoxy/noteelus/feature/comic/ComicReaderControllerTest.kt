@@ -580,6 +580,43 @@ class ComicReaderControllerTest {
         testScheduler.advanceUntilIdle()
     }
 
+    @Test
+    fun spreadsAreCachedAcrossReadsAndInvalidateOnLayoutOrDimensionChange() = runTest {
+        val controller = ComicReaderController(
+            scope = this,
+            preferences = ComicReaderPreferences(InMemoryDeviceSettings()),
+        )
+        controller.attachSession(FakeComicSession(pageCount = 6, manga = ComicMangaMode.NO))
+        testScheduler.advanceUntilIdle()
+
+        val singleFirst = controller.spreads
+        val singleSecond = controller.spreads
+        assertTrue(singleFirst === singleSecond, "Repeated reads must return cached spreads list")
+        assertEquals(6, singleFirst.size)
+
+        // Switching layout mode invalidates spreads cache
+        controller.setLayout(ComicLayoutMode.DOUBLE_SMART)
+        val doubleFirst = controller.spreads
+        val doubleSecond = controller.spreads
+        assertTrue(doubleFirst === doubleSecond)
+        // cover [0], [1,2], [3,4], [5] -> 4 spreads
+        assertEquals(4, doubleFirst.size)
+
+        // Changing coverPageAlone invalidates spreads cache
+        controller.setCoverAlone(false)
+        val noSoloFirst = controller.spreads
+        assertEquals(3, noSoloFirst.size) // [0,1], [2,3], [4,5]
+
+        // Marking a page as landscape invalidates spreads cache and isolates it
+        controller.pageDimensions[2] = 2400 to 1600
+        val withLandscape = controller.spreads
+        assertTrue(withLandscape !== noSoloFirst)
+        assertEquals(listOf(listOf(0, 1), listOf(2), listOf(3, 4), listOf(5)), withLandscape.map { it.pageIndices })
+
+        controller.close()
+        testScheduler.advanceUntilIdle()
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun loadVisiblePagesPrepopulatesAdjacentSpreadsForInstantSwipe(): Unit = runBlocking {

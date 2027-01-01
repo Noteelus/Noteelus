@@ -451,7 +451,9 @@ internal fun ComicReaderStage(
 
     // Clear stale bounds and ensure resting offset when spread changes externally
     LaunchedEffect(orderedIndices) {
-        pageBoundsInStage.clear()
+        if (pageBoundsInStage.isNotEmpty()) {
+            pageBoundsInStage.clear()
+        }
         zoomAnimJob?.cancel()
         zoomAnimJob = null
         if (!isDraggingSwipe && pendingTurnDirection == 0 && settleJob?.isActive != true) {
@@ -818,6 +820,11 @@ internal fun ComicReaderStage(
 
                     val isScrollableV = controller.fitMode == ComicFitMode.FIT_WIDTH || controller.fitMode == ComicFitMode.ORIGINAL
                     val isScrollableH = controller.fitMode == ComicFitMode.FIT_HEIGHT || controller.fitMode == ComicFitMode.ORIGINAL
+                    val gestureSpreads = controller.spreads
+                    val gestureSpreadIdx = controller.currentSpreadIndex
+                    val gestureRtl = controller.readingDirection == ComicReadingDirection.RTL
+                    val hasRightTarget = if (gestureRtl) gestureSpreadIdx > 0 else gestureSpreadIdx < gestureSpreads.lastIndex
+                    val hasLeftTarget = if (gestureRtl) gestureSpreadIdx < gestureSpreads.lastIndex else gestureSpreadIdx > 0
 
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -957,14 +964,7 @@ internal fun ComicReaderStage(
                                     val curWidth = size.width.toFloat().coerceAtLeast(1f)
                                     val stridePx = curWidth + pageGapPx
                                     val rawOffset = initialDragOffset + dragAccumX
-                                    val spreads = controller.spreads
-                                    val spreadIdx = controller.currentSpreadIndex
-                                    val rtlNow = controller.readingDirection == ComicReadingDirection.RTL
-                                    val hasTarget = if (rawOffset < 0f) {
-                                        if (rtlNow) spreadIdx > 0 else spreadIdx < spreads.lastIndex
-                                    } else {
-                                        if (rtlNow) spreadIdx < spreads.lastIndex else spreadIdx > 0
-                                    }
+                                    val hasTarget = if (rawOffset < 0f) hasRightTarget else hasLeftTarget
                                     val effectiveOffset = if (hasTarget) {
                                         rawOffset.coerceIn(-stridePx, stridePx)
                                     } else {
@@ -982,11 +982,6 @@ internal fun ComicReaderStage(
                         val curWidth = size.width.toFloat().coerceAtLeast(1f)
                         val stridePx = curWidth + pageGapPx
                         val velocityX = velocityTracker.calculateVelocity().x
-                        val spreads = controller.spreads
-                        val spreadIdx = controller.currentSpreadIndex
-                        val rtlNow = controller.readingDirection == ComicReadingDirection.RTL
-                        val hasRightTarget = if (rtlNow) spreadIdx > 0 else spreadIdx < spreads.lastIndex
-                        val hasLeftTarget = if (rtlNow) spreadIdx < spreads.lastIndex else spreadIdx > 0
                         val minFlickVelocity = with(density) { 450.dp.toPx() }
                         val minFlickDrag = with(density) { 18.dp.toPx() }
                         val dir = decideComicPageTurn(
@@ -1059,22 +1054,54 @@ internal fun ComicReaderStage(
             .then(if (isScrollableV) Modifier.verticalScroll(verticalScrollState) else Modifier)
             .then(if (isScrollableH) Modifier.horizontalScroll(horizontalScrollState) else Modifier)
 
-        val currentSwipeX = if (isDraggingSwipe) dragOffsetX else swipeOffsetAnim.value
+        val currentSwipeOffsetPx: () -> Float = { if (isDraggingSwipe) dragOffsetX else swipeOffsetAnim.value }
         val showNeighborSpreads = controller.zoomScale <= 1.05f && stageWidthPx > 0f && !controller.isManualAdjusting
+        val activePages = orderedIndices.map { controller.renderedPages[it] }
+        val leftPages = leftOrderedIndices.map { controller.renderedPages[it] }
+        val rightPages = rightOrderedIndices.map { controller.renderedPages[it] }
+        val prewarmBitmaps = remember(leftPages, rightPages) {
+            buildList {
+                leftPages.forEach { if (it != null) add(it.picture) }
+                rightPages.forEach { if (it != null) add(it.picture) }
+            }
+        }
+        val onPageBoundsCallback: ((Int, Rect, ImageBitmap) -> Unit)? = if (controller.isLoupeActive) {
+            { pageIdx, rect, bitmap ->
+                pageBoundsInStage[pageIdx] = rect to bitmap
+            }
+        } else {
+            null
+        }
 
-        if (showNeighborSpreads && currentSwipeX > 0.5f && leftOrderedIndices.isNotEmpty()) {
+        if (showNeighborSpreads && prewarmBitmaps.isNotEmpty()) {
+            Canvas(modifier = Modifier.align(Alignment.TopStart).size(1.dp)) {
+                for (bmp in prewarmBitmaps) {
+                    drawImage(
+                        image = bmp,
+                        dstOffset = IntOffset.Zero,
+                        dstSize = IntSize(1, 1),
+                        alpha = 0.01f,
+                        filterQuality = FilterQuality.Medium,
+                    )
+                }
+            }
+        }
+
+        if (showNeighborSpreads && leftOrderedIndices.isNotEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationX = currentSwipeX - pageStridePx
-                    }
-                    .then(if (isManual) Modifier.clipToBounds() else Modifier),
+                        val swipeX = currentSwipeOffsetPx()
+                        translationX = swipeX - pageStridePx
+                        alpha = if (swipeX > 0.5f) 1f else 0f
+                        clip = isManual
+                    },
                 contentAlignment = if (isScrollableV) Alignment.TopCenter else Alignment.Center,
             ) {
                 ComicSpreadPages(
                     orderedIndices = leftOrderedIndices,
-                    renderedPages = controller.renderedPages,
+                    renderedPages = leftPages,
                     fitMode = controller.fitMode,
                     stageW = stageW,
                     stageH = stageH,
@@ -1091,19 +1118,21 @@ internal fun ComicReaderStage(
             }
         }
 
-        if (showNeighborSpreads && currentSwipeX < -0.5f && rightOrderedIndices.isNotEmpty()) {
+        if (showNeighborSpreads && rightOrderedIndices.isNotEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationX = currentSwipeX + pageStridePx
-                    }
-                    .then(if (isManual) Modifier.clipToBounds() else Modifier),
+                        val swipeX = currentSwipeOffsetPx()
+                        translationX = swipeX + pageStridePx
+                        alpha = if (swipeX < -0.5f) 1f else 0f
+                        clip = isManual
+                    },
                 contentAlignment = if (isScrollableV) Alignment.TopCenter else Alignment.Center,
             ) {
                 ComicSpreadPages(
                     orderedIndices = rightOrderedIndices,
-                    renderedPages = controller.renderedPages,
+                    renderedPages = rightPages,
                     fitMode = controller.fitMode,
                     stageW = stageW,
                     stageH = stageH,
@@ -1123,9 +1152,10 @@ internal fun ComicReaderStage(
         Box(
             modifier = scrollContainerMod.then(
                 if (isManual) {
-                    Modifier
-                        .graphicsLayer { translationX = currentSwipeX }
-                        .clipToBounds()
+                    Modifier.graphicsLayer {
+                        translationX = currentSwipeOffsetPx()
+                        clip = true
+                    }
                 } else {
                     Modifier
                 },
@@ -1134,17 +1164,28 @@ internal fun ComicReaderStage(
         ) {
             Box(
                 modifier = Modifier.onGloballyPositioned { coords ->
-                    val topLeft = coords.positionInRoot() - stageRootOrigin
-                    activeContentSize = coords.size
-                    activeContentCenterInStage = Offset(
-                        x = topLeft.x + coords.size.width / 2f,
-                        y = topLeft.y + coords.size.height / 2f,
-                    )
+                    val nextCenter = if (!isScrollableV && !isScrollableH) {
+                        coords.boundsInParent().center
+                    } else {
+                        val topLeft = coords.positionInRoot() - stageRootOrigin
+                        Offset(
+                            x = topLeft.x + coords.size.width / 2f,
+                            y = topLeft.y + coords.size.height / 2f,
+                        )
+                    }
+                    if (activeContentSize != coords.size) {
+                        activeContentSize = coords.size
+                    }
+                    if (abs(activeContentCenterInStage.x - nextCenter.x) > 0.5f ||
+                        abs(activeContentCenterInStage.y - nextCenter.y) > 0.5f
+                    ) {
+                        activeContentCenterInStage = nextCenter
+                    }
                 },
             ) {
                 ComicSpreadPages(
                     orderedIndices = orderedIndices,
-                    renderedPages = controller.renderedPages,
+                    renderedPages = activePages,
                     fitMode = controller.fitMode,
                     stageW = stageW,
                     stageH = stageH,
@@ -1159,14 +1200,12 @@ internal fun ComicReaderStage(
                         } else {
                             scaleX = controller.zoomScale
                             scaleY = controller.zoomScale
-                            translationX = controller.panOffset.x + currentSwipeX
+                            translationX = controller.panOffset.x + currentSwipeOffsetPx()
                             translationY = controller.panOffset.y
                         }
                         rotationZ = rotation
                     },
-                    onPageBounds = { pageIdx, rect, bitmap ->
-                        pageBoundsInStage[pageIdx] = rect to bitmap
-                    },
+                    onPageBounds = onPageBoundsCallback,
                     stageRootOrigin = stageRootOrigin,
                 )
             }
@@ -1215,7 +1254,7 @@ internal fun ComicReaderStage(
 @Composable
 private fun ComicSpreadPages(
     orderedIndices: List<Int>,
-    renderedPages: Map<Int, ComicPageImage>,
+    renderedPages: List<ComicPageImage?>,
     fitMode: ComicFitMode,
     stageW: Dp,
     stageH: Dp,
@@ -1232,8 +1271,8 @@ private fun ComicSpreadPages(
         horizontalArrangement = Arrangement.spacedBy(if (orderedIndices.size > 1) 4.dp else 0.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (pageIdx in orderedIndices) {
-            val img = renderedPages[pageIdx]
+        orderedIndices.forEachIndexed { i, pageIdx ->
+            val img = renderedPages.getOrNull(i)
             if (img != null) {
                 val ratio = (img.width.toFloat() / img.height.coerceAtLeast(1).toFloat()).coerceIn(0.25f, 4f)
                 val pageMod = when (fitMode) {
@@ -1264,9 +1303,15 @@ private fun ComicSpreadPages(
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     colorFilter = colorFilter,
-                    filterQuality = FilterQuality.High,
+                    filterQuality = FilterQuality.Medium,
                     modifier = pageMod
-                        .shadow(if (isLightSurface) 4.dp else 8.dp, RoundedCornerShape(2.dp))
+                        .then(
+                            if (fitMode == ComicFitMode.MANUAL) {
+                                Modifier
+                            } else {
+                                Modifier.shadow(if (isLightSurface) 4.dp else 8.dp, RoundedCornerShape(2.dp))
+                            },
+                        )
                         .then(
                             if (onPageBounds != null) {
                                 Modifier.onGloballyPositioned { coords ->
@@ -1529,7 +1574,7 @@ private fun ComicWebtoonStage(
                         contentDescription = null,
                         contentScale = ContentScale.FillWidth,
                         colorFilter = colorFilter,
-                        filterQuality = FilterQuality.High,
+                        filterQuality = FilterQuality.Medium,
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(ratio)

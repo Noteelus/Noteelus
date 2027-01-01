@@ -46,6 +46,7 @@ class ComicPageCache(
                 try {
                     val decoded = session.renderPage(pageIndex, maxWidthPx)
                     if (decoded != null) {
+                        decoded.picture.prepareToDraw()
                         val realDims = session.probePageDimensions(pageIndex) ?: (decoded.width to decoded.height)
                         onDimensionsKnown(pageIndex, realDims)
                         mutex.withLock {

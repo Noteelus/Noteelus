@@ -568,7 +568,9 @@ fun ComicLibraryWorkspace(
     }
     var asyncSnapshot by remember { mutableStateOf(initialCachedSnapshot ?: LibraryWorkspaceSnapshot()) }
     var hasBuiltAsyncSnapshot by remember { mutableStateOf(initialCachedSnapshot != null) }
+    val isReaderOpen = activeComicPlaylist != null
     LaunchedEffect(
+        isReaderOpen,
         isExternalLoaded,
         isInitialLoading,
         isComicStatesLoaded,
@@ -585,6 +587,7 @@ fun ComicLibraryWorkspace(
         driveRequestedKeys,
         driveTransferStates,
     ) {
+        if (isReaderOpen && hasBuiltAsyncSnapshot) return@LaunchedEffect
         if (!isExternalLoaded || isInitialLoading || !isComicStatesLoaded) return@LaunchedEffect
         if (externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
             val cache = uiCache
@@ -1470,7 +1473,7 @@ fun ComicLibraryWorkspace(
                     initialDirectionOverride = currentItem.progress.readingDirectionOverride,
                     initialOffsetOverride = currentItem.progress.doublePageOffsetOverride,
                     onProgressChanged = { page, count, isRead, bookmarks, dirOverride, offsetOverride ->
-                        scope.launch {
+                        scope.launch(IoDispatcher) {
                             comicStateRepository?.updateProgress(
                                 storedName = currentItem.storedName,
                                 currentPage = page,
