@@ -37,10 +37,12 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -245,16 +247,20 @@ class ComicExternalLibraryStore(
     private val onMigrateComicKey: (suspend (oldKey: String, newKey: String) -> Unit)? = null,
     private val onCatalogChanged: (() -> Unit)? = null,
     private val onLocalSourcesChanged: (() -> Unit)? = null,
+    private val enableDiskMonitor: Boolean = false,
+    private val diskMonitorIntervalMillis: Long = 3_000L,
 ) : ComicCatalogSyncBridge, ComicCoverSyncBridge {
     private val mutex = Mutex()
     private val pickFolderMutex = Mutex()
     private val scanControlMutex = Mutex()
+    private val monitorControlMutex = Mutex()
     private val checkpointDiskMutex = Mutex()
     private val portableExportMutex = Mutex()
     private val coverRenderSemaphore = Semaphore(COVER_RENDER_PARALLELISM)
     private var loadedFromDisk = false
     private var activeScanJob: Job? = null
     private var activeScanSourceId: String? = null
+    private var diskMonitorJob: Job? = null
     private val portableExportJobs = mutableMapOf<String, Job>()
     private val removingSourceIds = mutableSetOf<String>()
 
@@ -347,6 +353,86 @@ class ComicExternalLibraryStore(
         publishCombinedStateLocked(notifyLocalChanged = true)
         loadedFromDisk = true
         _isLoaded.value = true
+        syncDiskMonitorState()
+    }
+
+    private fun syncDiskMonitorState() {
+        if (!enableDiskMonitor || !access.isSupported) return
+        val appScope = scope ?: return
+        val hasLocalSources = localSnapshot.sources.any { !it.isCloudSynced && !it.isLanRemote }
+        appScope.launch(IoDispatcher) {
+            monitorControlMutex.withLock {
+                if (!hasLocalSources) {
+                    diskMonitorJob?.cancel()
+                    diskMonitorJob = null
+                    return@withLock
+                }
+                if (diskMonitorJob?.isActive == true) return@withLock
+                diskMonitorJob = appScope.launch(IoDispatcher) {
+                    try {
+                        while (isActive) {
+                            delay(diskMonitorIntervalMillis.coerceAtLeast(1_000L))
+                            if (localSnapshot.sources.none { !it.isCloudSynced && !it.isLanRemote }) {
+                                break
+                            }
+                            runCatching { probeLocalSourcesAccessibility() }
+                        }
+                    } finally {
+                        monitorControlMutex.withLock {
+                            diskMonitorJob = null
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun stopDiskMonitor() {
+        val job = diskMonitorJob
+        diskMonitorJob = null
+        job?.cancel()
+    }
+
+    /**
+     * Quickly probes every local external comic folder outside the main lock and updates
+     * accessibility state immediately if a drive was unplugged or reconnected.
+     * Returns `true` only when at least one source transitioned between accessible and offline.
+     */
+    suspend fun probeLocalSourcesAccessibility(): Boolean = withContext(IoDispatcher) {
+        if (scanControlMutex.withLock { activeScanJob?.isActive == true }) return@withContext false
+        val targets = localSnapshot.sources.filter { !it.isCloudSynced && !it.isLanRemote }
+        if (targets.isEmpty()) return@withContext false
+
+        val probedById = HashMap<String, Boolean>(targets.size)
+        var anyChanged = false
+        for (src in targets) {
+            val probed = runCatching { access.probeAccessible(src) }.getOrNull() ?: continue
+            probedById[src.id] = probed
+            if (probed != src.isAccessible) {
+                anyChanged = true
+            }
+        }
+        if (!anyChanged) return@withContext false
+
+        mutex.withLock {
+            if (!loadedFromDisk) return@withLock false
+            var transitioned = false
+            val nextSources = localSources.map { src ->
+                if (src.isCloudSynced || src.isLanRemote) return@map src
+                val probed = probedById[src.id] ?: return@map src
+                if (probed != src.isAccessible) {
+                    transitioned = true
+                    src.copy(isAccessible = probed)
+                } else {
+                    src
+                }
+            }
+            if (!transitioned) return@withLock false
+            updateLocalStateLocked(sources = nextSources)
+            writeSourcesToDisk(nextSources)
+            publishCombinedStateLocked(notifyLocalChanged = true)
+            true
+        }
     }
 
     private suspend fun publishCombinedStateLocked(notifyLocalChanged: Boolean = true) {
@@ -742,7 +828,10 @@ class ComicExternalLibraryStore(
 
     suspend fun ensureLoadedAndRefresh(autoRefresh: Boolean = true) {
         loadCached()
-        if (!autoRefresh) return
+        if (!autoRefresh) {
+            probeLocalSourcesAccessibility()
+            return
+        }
         val scanAlreadyRunning = scanControlMutex.withLock { activeScanJob?.isActive == true }
         if (scanAlreadyRunning) return
         val appScope = scope
@@ -868,6 +957,7 @@ class ComicExternalLibraryStore(
                 picked
             }
         }
+        syncDiskMonitorState()
         rescanSource(target.id)
         return _sources.value.firstOrNull { it.id == target.id } ?: target
     }
@@ -922,6 +1012,7 @@ class ComicExternalLibraryStore(
         } finally {
             scanControlMutex.withLock { removingSourceIds -= sourceId }
         }
+        syncDiskMonitorState()
         if (catalogChanged) onCatalogChanged?.invoke()
     }
 

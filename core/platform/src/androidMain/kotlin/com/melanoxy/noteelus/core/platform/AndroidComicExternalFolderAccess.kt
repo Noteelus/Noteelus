@@ -69,6 +69,29 @@ class AndroidComicExternalFolderAccess(
         )
     }
 
+    override suspend fun probeAccessible(source: ComicExternalSource): Boolean = withContext(Dispatchers.IO) {
+        val treeUri = runCatching { Uri.parse(source.path) }.getOrNull() ?: return@withContext false
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+            ?: return@withContext false
+        val docUri = runCatching { DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId) }.getOrNull()
+            ?: return@withContext false
+        try {
+            context.contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                cursor.moveToFirst()
+            } == true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     override suspend fun scanFolder(
         source: ComicExternalSource,
     ): ComicExternalScanResult = withContext(Dispatchers.IO) {

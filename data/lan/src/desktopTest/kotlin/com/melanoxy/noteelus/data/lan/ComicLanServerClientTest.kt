@@ -192,6 +192,7 @@ class ComicLanServerClientTest {
                     port = 41980,
                     itemCount = 420,
                     sourceCount = 1,
+                    catalogEtag = "etag_420",
                 )
             }
             var found: List<DiscoveredComicLanServer> = emptyList()
@@ -206,9 +207,31 @@ class ComicLanServerClientTest {
             assertEquals("192.168.1.50", found.single().host)
             assertEquals(41980, found.single().port)
             assertEquals(420, found.single().itemCount)
+            assertEquals("etag_420", found.single().catalogEtag)
         } finally {
             advertiser.stopAdvertising()
             listener.stopListening()
+        }
+    }
+
+    @Test
+    fun refreshHostAddressUpdatesRunningServerHostState() = runBlocking {
+        var ip = "192.168.1.10"
+        val server = ComicLanServer(hostAddress = { ip })
+        try {
+            assertTrue(server.start(preferredPort = 0, accessCode = "123456", provider = FakeProvider()))
+            assertEquals("192.168.1.10", server.state.value.host)
+
+            ip = "192.168.1.77"
+            server.refreshHostAddress()
+            assertEquals("192.168.1.77", server.state.value.host)
+
+            server.stop()
+            ip = "10.0.0.5"
+            server.refreshHostAddress()
+            assertNull(server.state.value.host)
+        } finally {
+            server.stop()
         }
     }
 

@@ -135,6 +135,14 @@ class ComicLanServer(
         }
     }
 
+    override fun refreshHostAddress() {
+        if (!mutableState.value.isRunning) return
+        val liveHost = hostAddress() ?: "127.0.0.1"
+        mutableState.update { st ->
+            if (!st.isRunning || st.host == liveHost) st else st.copy(host = liveHost)
+        }
+    }
+
     override fun stop() {
         stopLocked()
     }

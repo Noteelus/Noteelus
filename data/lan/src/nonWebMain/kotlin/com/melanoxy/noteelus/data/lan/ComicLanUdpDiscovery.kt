@@ -242,6 +242,7 @@ class ComicLanUdpDiscovery(
             itemCount = beacon.itemCount.coerceAtLeast(0),
             sourceCount = beacon.sourceCount.coerceAtLeast(0),
             lastSeenAtMillis = now,
+            catalogEtag = beacon.catalogEtag,
         )
         peersMutex.withLock {
             peersById[entry.serverId] = entry

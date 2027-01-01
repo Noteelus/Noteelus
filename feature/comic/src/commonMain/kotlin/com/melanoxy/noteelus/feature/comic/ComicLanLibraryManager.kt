@@ -35,9 +35,12 @@ import com.melanoxy.noteelus.data.lan.generateComicLanAccessCode
 import com.melanoxy.noteelus.data.lan.parseComicLanHostPort
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -97,6 +100,8 @@ class ComicLanLibraryManager(
     private val exportSemanticVectors: (suspend () -> ComicLanSemanticPayload)? = null,
     private val importSemanticVectors: (suspend (ComicLanSemanticPayload) -> Unit)? = null,
     private val clock: Clock = Clock.System,
+    private val enableClientWatchdog: Boolean = false,
+    private val clientWatchdogIntervalMillis: Long = 12_000L,
 ) : ComicLanServerProvider {
 
     @kotlin.concurrent.Volatile
@@ -115,10 +120,27 @@ class ComicLanLibraryManager(
 
     private var cachedRemoteEtag: String? = null
     private var cachedRemoteSemanticEtag: String? = null
+    private var connectedServerId: String? = null
+    @kotlin.concurrent.Volatile
+    private var manuallyDisconnected: Boolean = false
+    @kotlin.concurrent.Volatile
+    private var connectedPeerSeenInDiscovery: Boolean = false
+    @kotlin.concurrent.Volatile
+    private var lastConnectedBeaconAtMillis: Long = 0L
+    private var lastBeaconTriggeredSyncSig: String = ""
+    private var lastBeaconTriggeredSyncAtMillis: Long = 0L
     private var lastAutoReconnectAtMillis: Long = 0L
     private var lastAutoReconnectKey: String = ""
     @kotlin.concurrent.Volatile
     private var lastResumeRefreshAtMillis: Long = 0L
+    @kotlin.concurrent.Volatile
+    private var lastLocalProbeAtMillis: Long = 0L
+    private val catalogRefreshMutex = Mutex()
+    private val discoveryLock = Mutex()
+    private var explicitDiscoveryHolders: Int = 0
+    @kotlin.concurrent.Volatile
+    private var discoveryListening: Boolean = false
+    private var clientWatchdogJob: Job? = null
     private val coverFetchSemaphore = Semaphore(LAN_COVER_FETCH_PARALLELISM)
     private val sessionsMutex = Mutex()
     private val sessionKeyMutexes = HashMap<String, Mutex>()
@@ -138,12 +160,66 @@ class ComicLanLibraryManager(
             scope.launch(IoDispatcher) {
                 discovery.discoveredServers.collect { peers ->
                     val current = _clientState.value
-                    val canAutoRetry = current is ComicLanClientState.Disconnected ||
+                    if (current is ComicLanClientState.Connected) {
+                        val match = peers.firstOrNull { peer ->
+                            (connectedServerId != null && peer.serverId == connectedServerId) ||
+                                (current.serverName.isNotBlank() && peer.serverName.equals(current.serverName, ignoreCase = true)) ||
+                                (peer.host == current.endpoint.host && peer.port == current.endpoint.port)
+                        }
+                        if (match != null) {
+                            val now = clock.now().toEpochMilliseconds()
+                            connectedPeerSeenInDiscovery = true
+                            lastConnectedBeaconAtMillis = now
+                            val endpointChanged = match.host != current.endpoint.host || match.port != current.endpoint.port
+                            if (endpointChanged) {
+                                val nextName = match.serverName.ifBlank { current.serverName }
+                                val updatedEndpoint = current.endpoint.copy(
+                                    host = match.host,
+                                    port = match.port,
+                                    serverName = nextName,
+                                )
+                                _clientState.value = current.copy(
+                                    endpoint = updatedEndpoint,
+                                    serverName = nextName,
+                                )
+                                val saved = _savedEndpoint.value
+                                if (saved != null &&
+                                    (
+                                        (saved.serverName.isNotBlank() && saved.serverName.equals(nextName, ignoreCase = true)) ||
+                                            (saved.host == current.endpoint.host && saved.port == current.endpoint.port)
+                                        )
+                                ) {
+                                    _savedEndpoint.value = updatedEndpoint
+                                    preferences?.saveLanClientEndpoint(updatedEndpoint)
+                                }
+                                refreshRemoteCatalog()
+                            } else {
+                                val catalogChanged = (match.catalogEtag.isNotEmpty() && match.catalogEtag != cachedRemoteEtag) ||
+                                    match.itemCount != current.itemCount ||
+                                    match.sourceCount != current.sourceCount
+                                if (catalogChanged) {
+                                    val sig = "${match.catalogEtag}|${match.itemCount}|${match.sourceCount}"
+                                    if (sig != lastBeaconTriggeredSyncSig || now - lastBeaconTriggeredSyncAtMillis >= 1_000L) {
+                                        lastBeaconTriggeredSyncSig = sig
+                                        lastBeaconTriggeredSyncAtMillis = now
+                                        refreshRemoteCatalog()
+                                    }
+                                }
+                            }
+                        } else if (connectedPeerSeenInDiscovery) {
+                            connectedPeerSeenInDiscovery = false
+                            refreshRemoteCatalog()
+                        }
+                        return@collect
+                    }
+
+                    val canAutoRetry = (current is ComicLanClientState.Disconnected && !manuallyDisconnected) ||
                         (current is ComicLanClientState.Error && current.reason == ComicLanConnectError.UNREACHABLE)
                     if (!canAutoRetry) return@collect
                     val saved = _savedEndpoint.value ?: return@collect
                     val match = peers.firstOrNull { peer ->
-                        (saved.serverName.isNotBlank() && peer.serverName.equals(saved.serverName, ignoreCase = true)) ||
+                        (connectedServerId != null && peer.serverId == connectedServerId) ||
+                            (saved.serverName.isNotBlank() && peer.serverName.equals(saved.serverName, ignoreCase = true)) ||
                             (saved.serverName.isBlank() && peer.host == saved.host)
                     } ?: return@collect
                     val targetKey = "${match.host}:${match.port}"
@@ -167,24 +243,83 @@ class ComicLanLibraryManager(
         discovery.startAdvertising {
             val st = host.state.value
             if (!st.isRunning) return@startAdvertising null
+            host.refreshHostAddress()
+            val liveHost = host.state.value.host ?: st.host ?: return@startAdvertising null
+            val catalog = currentCatalog()
+            val count = catalog.entries.size
+            val srcCount = catalog.sources.size
+            if (count != st.itemCount || srcCount != st.sourceCount) {
+                host.notifyCatalogUpdated(count, srcCount)
+            }
             ComicLanBeacon(
                 serverId = deviceIdProvider().ifBlank { "local" },
                 serverName = deviceNameProvider().ifBlank { "Noteelus" },
-                host = st.host ?: return@startAdvertising null,
-                port = st.port,
-                itemCount = st.itemCount,
-                sourceCount = st.sourceCount,
+                host = liveHost,
+                port = host.state.value.port,
+                itemCount = count,
+                sourceCount = srcCount,
+                catalogEtag = catalog.etag,
             )
+        }
+    }
+
+    private fun syncDiscoveryListening() {
+        if (!discovery.isSupported || !clientSupported) return
+        val shouldListen = explicitDiscoveryHolders > 0 ||
+            _clientState.value is ComicLanClientState.Connected ||
+            (_savedEndpoint.value != null && !manuallyDisconnected)
+        if (shouldListen && !discoveryListening) {
+            discoveryListening = true
+            discovery.startListening(selfServerId = { deviceIdProvider().ifBlank { "local" } })
+        } else if (!shouldListen && discoveryListening) {
+            discoveryListening = false
+            discovery.stopListening()
+        }
+    }
+
+    private fun ensureClientWatchdogRunning() {
+        if (!enableClientWatchdog || !clientSupported) return
+        if (_clientState.value !is ComicLanClientState.Connected) {
+            clientWatchdogJob?.cancel()
+            clientWatchdogJob = null
+            return
+        }
+        if (clientWatchdogJob?.isActive == true) return
+        clientWatchdogJob = scope.launch(IoDispatcher) {
+            try {
+                while (isActive && _clientState.value is ComicLanClientState.Connected) {
+                    val interval = clientWatchdogIntervalMillis.coerceAtLeast(1_000L)
+                    delay(interval)
+                    if (_clientState.value !is ComicLanClientState.Connected) break
+                    val now = clock.now().toEpochMilliseconds()
+                    if (now - lastConnectedBeaconAtMillis >= (interval - 2_000L).coerceAtLeast(0L)) {
+                        runCatching { refreshRemoteCatalog() }
+                    }
+                }
+            } finally {
+                clientWatchdogJob = null
+            }
         }
     }
 
     fun startDiscovery() {
         if (!discovery.isSupported || !clientSupported) return
-        discovery.startListening(selfServerId = { deviceIdProvider().ifBlank { "local" } })
+        scope.launch(IoDispatcher) {
+            discoveryLock.withLock {
+                explicitDiscoveryHolders += 1
+                syncDiscoveryListening()
+            }
+        }
     }
 
     fun stopDiscovery() {
-        discovery.stopListening()
+        if (!discovery.isSupported || !clientSupported) return
+        scope.launch(IoDispatcher) {
+            discoveryLock.withLock {
+                explicitDiscoveryHolders = (explicitDiscoveryHolders - 1).coerceAtLeast(0)
+                syncDiscoveryListening()
+            }
+        }
     }
 
     suspend fun connectToDiscovered(server: DiscoveredComicLanServer, accessCode: String): Boolean {
@@ -197,6 +332,7 @@ class ComicLanLibraryManager(
             accessCode = cleanCode,
             serverName = server.serverName,
         )
+        manuallyDisconnected = false
         return connectInternal(endpoint, persist = true, silentFailure = false)
     }
 
@@ -210,7 +346,8 @@ class ComicLanLibraryManager(
         }
         val saved = preferences?.loadLanClientEndpoint()
         _savedEndpoint.value = saved
-        if (clientSupported && saved != null) {
+        syncDiscoveryListening()
+        if (clientSupported && saved != null && !manuallyDisconnected) {
             scope.launch(IoDispatcher) {
                 connectInternal(saved, persist = false, silentFailure = true)
             }
@@ -218,7 +355,7 @@ class ComicLanLibraryManager(
     }
 
     suspend fun autoConnectIfSaved() {
-        if (!clientSupported) return
+        if (!clientSupported || manuallyDisconnected) return
         val current = _clientState.value
         if (current is ComicLanClientState.Connecting) return
         if (current is ComicLanClientState.Connected) {
@@ -227,12 +364,21 @@ class ComicLanLibraryManager(
         }
         val saved = _savedEndpoint.value ?: preferences?.loadLanClientEndpoint() ?: return
         _savedEndpoint.value = saved
+        syncDiscoveryListening()
         connectInternal(saved, persist = false, silentFailure = true)
     }
 
     suspend fun refreshOrReconnectOnResume() {
-        if (!clientSupported) return
         val now = clock.now().toEpochMilliseconds()
+        if (now - lastLocalProbeAtMillis >= 1_500L) {
+            lastLocalProbeAtMillis = now
+            runCatching { store.probeLocalSourcesAccessibility() }
+        }
+        if (host.state.value.isRunning) {
+            host.refreshHostAddress()
+            notifyLocalCatalogChanged()
+        }
+        if (!clientSupported || manuallyDisconnected) return
         if (now - lastResumeRefreshAtMillis < 5_000L) return
         lastResumeRefreshAtMillis = now
         autoConnectIfSaved()
@@ -262,7 +408,11 @@ class ComicLanLibraryManager(
     }
 
     fun notifyLocalCatalogChanged() {
+        scope.launch(IoDispatcher) {
+            evictInaccessibleSessions()
+        }
         if (!host.state.value.isRunning) return
+        host.refreshHostAddress()
         val catalog = currentCatalog()
         host.notifyCatalogUpdated(catalog.entries.size, catalog.sources.size)
         discovery.notifyBeaconChanged()
@@ -285,24 +435,29 @@ class ComicLanLibraryManager(
             port = parsed.second,
             accessCode = cleanCode,
         )
+        manuallyDisconnected = false
         return connectInternal(endpoint, persist = true, silentFailure = false)
     }
 
     suspend fun reconnectSaved(): Boolean {
         val saved = _savedEndpoint.value ?: preferences?.loadLanClientEndpoint() ?: return false
+        manuallyDisconnected = false
         return connectInternal(saved, persist = false, silentFailure = false)
     }
 
-    suspend fun refreshRemoteCatalog(): Boolean {
-        val current = _clientState.value as? ComicLanClientState.Connected ?: return reconnectSaved()
+    suspend fun refreshRemoteCatalog(): Boolean = catalogRefreshMutex.withLock {
+        val current = _clientState.value as? ComicLanClientState.Connected ?: return@withLock reconnectSaved()
         val etag = if (store.hasLanRemoteCatalog) cachedRemoteEtag else null
-        return when (val result = client.fetchCatalog(current.endpoint, ifNoneMatch = etag)) {
+        val ok = when (val result = client.fetchCatalog(current.endpoint, ifNoneMatch = etag)) {
             is ComicLanCatalogResult.NotModified -> {
                 launchRemoteSemanticSync(current.endpoint)
                 true
             }
             is ComicLanCatalogResult.Updated -> {
                 cachedRemoteEtag = result.payload.etag.takeIf { it.isNotBlank() }
+                if (result.payload.serverId.isNotBlank()) {
+                    connectedServerId = result.payload.serverId
+                }
                 store.setLanRemoteCatalog(result.payload)
                 _clientState.value = ComicLanClientState.Connected(
                     endpoint = current.endpoint.copy(serverName = result.payload.serverName),
@@ -316,6 +471,10 @@ class ComicLanLibraryManager(
             ComicLanCatalogResult.WrongCode -> {
                 store.setLanRemoteCatalog(null)
                 cachedRemoteEtag = null
+                connectedServerId = null
+                connectedPeerSeenInDiscovery = false
+                clientWatchdogJob?.cancel()
+                clientWatchdogJob = null
                 _clientState.value = ComicLanClientState.Error(
                     endpoint = current.endpoint,
                     reason = ComicLanConnectError.WRONG_CODE,
@@ -325,6 +484,9 @@ class ComicLanLibraryManager(
             }
             ComicLanCatalogResult.Unreachable -> {
                 cachedRemoteEtag = null
+                connectedPeerSeenInDiscovery = false
+                clientWatchdogJob?.cancel()
+                clientWatchdogJob = null
                 store.setLanRemoteCatalog(null)
                 _clientState.value = ComicLanClientState.Error(
                     endpoint = current.endpoint,
@@ -334,17 +496,28 @@ class ComicLanLibraryManager(
                 false
             }
         }
+        syncDiscoveryListening()
+        ensureClientWatchdogRunning()
+        ok
     }
 
     suspend fun disconnect(forget: Boolean = true) {
+        manuallyDisconnected = true
         cachedRemoteEtag = null
         cachedRemoteSemanticEtag = null
+        connectedServerId = null
+        connectedPeerSeenInDiscovery = false
+        lastConnectedBeaconAtMillis = 0L
+        lastBeaconTriggeredSyncSig = ""
+        clientWatchdogJob?.cancel()
+        clientWatchdogJob = null
         store.setLanRemoteCatalog(null)
         if (forget) {
             _savedEndpoint.value = null
             preferences?.saveLanClientEndpoint(null)
         }
         _clientState.value = ComicLanClientState.Disconnected
+        syncDiscoveryListening()
     }
 
     private fun launchRemoteSemanticSync(endpoint: ComicLanEndpoint) {
@@ -371,13 +544,15 @@ class ComicLanLibraryManager(
         silentFailure: Boolean,
     ): Boolean {
         _clientState.value = ComicLanClientState.Connecting(endpoint)
-        when (val ping = client.ping(endpoint)) {
+        val ok = when (val ping = client.ping(endpoint)) {
             is ComicLanPingResult.Ok -> {
                 val withName = endpoint.copy(serverName = ping.info.serverName)
                 val etag = if (store.hasLanRemoteCatalog) cachedRemoteEtag else null
                 when (val cat = client.fetchCatalog(withName, ifNoneMatch = etag)) {
                     is ComicLanCatalogResult.Updated -> {
                         cachedRemoteEtag = cat.payload.etag.takeIf { it.isNotBlank() }
+                        connectedServerId = cat.payload.serverId.ifBlank { ping.info.serverId }.takeIf { it.isNotBlank() }
+                        lastConnectedBeaconAtMillis = clock.now().toEpochMilliseconds()
                         store.setLanRemoteCatalog(cat.payload)
                         if (persist) {
                             _savedEndpoint.value = withName
@@ -390,9 +565,11 @@ class ComicLanLibraryManager(
                             sourceCount = cat.payload.sources.size,
                         )
                         launchRemoteSemanticSync(withName)
-                        return true
+                        true
                     }
                     ComicLanCatalogResult.NotModified -> {
+                        connectedServerId = ping.info.serverId.takeIf { it.isNotBlank() }
+                        lastConnectedBeaconAtMillis = clock.now().toEpochMilliseconds()
                         if (persist) {
                             _savedEndpoint.value = withName
                             preferences?.saveLanClientEndpoint(withName)
@@ -404,7 +581,7 @@ class ComicLanLibraryManager(
                             sourceCount = ping.info.sourceCount,
                         )
                         launchRemoteSemanticSync(withName)
-                        return true
+                        true
                     }
                     ComicLanCatalogResult.WrongCode -> {
                         if (!silentFailure) {
@@ -420,7 +597,7 @@ class ComicLanLibraryManager(
                                 savedAvailable = true,
                             )
                         }
-                        return false
+                        false
                     }
                     ComicLanCatalogResult.Unreachable -> {
                         _clientState.value = ComicLanClientState.Error(
@@ -428,7 +605,7 @@ class ComicLanLibraryManager(
                             reason = ComicLanConnectError.UNREACHABLE,
                             savedAvailable = _savedEndpoint.value != null || !persist,
                         )
-                        return false
+                        false
                     }
                 }
             }
@@ -438,7 +615,7 @@ class ComicLanLibraryManager(
                     reason = ComicLanConnectError.WRONG_CODE,
                     savedAvailable = _savedEndpoint.value != null,
                 )
-                return false
+                false
             }
             ComicLanPingResult.RateLimited -> {
                 _clientState.value = ComicLanClientState.Error(
@@ -446,7 +623,7 @@ class ComicLanLibraryManager(
                     reason = ComicLanConnectError.RATE_LIMITED,
                     savedAvailable = _savedEndpoint.value != null,
                 )
-                return false
+                false
             }
             ComicLanPingResult.Unreachable -> {
                 _clientState.value = ComicLanClientState.Error(
@@ -454,9 +631,12 @@ class ComicLanLibraryManager(
                     reason = ComicLanConnectError.UNREACHABLE,
                     savedAvailable = _savedEndpoint.value != null || !persist,
                 )
-                return false
+                false
             }
         }
+        syncDiscoveryListening()
+        ensureClientWatchdogRunning()
+        return ok
     }
 
     suspend fun fetchAndDecodeCover(comicKey: String, maxWidthPx: Int = 320): ComicPageImage? = withContext(IoDispatcher) {
@@ -519,7 +699,13 @@ class ComicLanLibraryManager(
 
     suspend fun openRemoteSession(comicKey: String): ComicBookSession? = withContext(IoDispatcher) {
         val endpoint = (_clientState.value as? ComicLanClientState.Connected)?.endpoint ?: return@withContext null
-        val info = client.openComic(endpoint, comicKey) ?: return@withContext null
+        val info = client.openComic(endpoint, comicKey)
+        if (info == null) {
+            scope.launch(IoDispatcher) {
+                refreshRemoteCatalog()
+            }
+            return@withContext null
+        }
         LanRemoteComicBookSession(
             client = client,
             endpoint = endpoint,
@@ -529,6 +715,11 @@ class ComicLanLibraryManager(
     }
 
     fun shutdown() {
+        clientWatchdogJob?.cancel()
+        clientWatchdogJob = null
+        store.stopDiskMonitor()
+        explicitDiscoveryHolders = 0
+        discoveryListening = false
         discovery.stopListening()
         discovery.stopAdvertising()
         host.stop()
@@ -608,8 +799,15 @@ class ComicLanLibraryManager(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
+                evictSessionAsync(comicKey)
+                scope.launch(IoDispatcher) { runCatching { store.probeLocalSourcesAccessibility() } }
                 null
-            } ?: return@withLock null
+            } ?: run {
+                if (store.findAccessibleLocalEntry(comicKey) == null) {
+                    evictSessionAsync(comicKey)
+                }
+                return@withLock null
+            }
             val jpeg = encodeComicBitmapToJpeg(img.picture, normalizedCrop = null, quality = 88) ?: return@withLock null
             "image/jpeg" to jpeg
         }
@@ -624,7 +822,19 @@ class ComicLanLibraryManager(
             cached.lastUsedAtMillis = clock.now().toEpochMilliseconds()
             val s = cached.session
             if (pageIndex < 0 || pageIndex >= s.pageCount) return@withLock null
-            runCatching { s.probePageDimensions(pageIndex) }.getOrNull()
+            val result = try {
+                s.probePageDimensions(pageIndex)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                evictSessionAsync(comicKey)
+                scope.launch(IoDispatcher) { runCatching { store.probeLocalSourcesAccessibility() } }
+                null
+            }
+            if (result == null && store.findAccessibleLocalEntry(comicKey) == null) {
+                evictSessionAsync(comicKey)
+            }
+            result
         }
     }
 
@@ -639,20 +849,54 @@ class ComicLanLibraryManager(
         }
     }
 
+    private fun evictSessionAsync(comicKey: String) {
+        scope.launch(IoDispatcher) {
+            sessionsMutex.withLock {
+                openSessions.remove(comicKey)?.let { removed ->
+                    runCatching { removed.session.close() }
+                }
+            }
+        }
+    }
+
+    private suspend fun evictInaccessibleSessions() {
+        val toClose = sessionsMutex.withLock {
+            val staleKeys = openSessions.keys.filter { store.findAccessibleLocalEntry(it) == null }
+            staleKeys.mapNotNull { openSessions.remove(it) }
+        }
+        for (entry in toClose) {
+            runCatching { entry.session.close() }
+        }
+    }
+
     private suspend fun getOrOpenServerSession(comicKey: String): CachedServerSession? {
         val keyMutex = sessionsMutex.withLock {
             evictExpiredLocked()
-            openSessions[comicKey]?.let {
-                it.lastUsedAtMillis = clock.now().toEpochMilliseconds()
-                return it
+            val existing = openSessions[comicKey]
+            if (existing != null) {
+                if (store.findAccessibleLocalEntry(comicKey) != null) {
+                    existing.lastUsedAtMillis = clock.now().toEpochMilliseconds()
+                    return existing
+                } else {
+                    openSessions.remove(comicKey)
+                    runCatching { existing.session.close() }
+                    return null
+                }
             }
             sessionKeyMutexes.getOrPut(comicKey) { Mutex() }
         }
         return keyMutex.withLock {
             sessionsMutex.withLock {
-                openSessions[comicKey]?.let {
-                    it.lastUsedAtMillis = clock.now().toEpochMilliseconds()
-                    return@withLock it
+                val existing = openSessions[comicKey]
+                if (existing != null) {
+                    if (store.findAccessibleLocalEntry(comicKey) != null) {
+                        existing.lastUsedAtMillis = clock.now().toEpochMilliseconds()
+                        return@withLock existing
+                    } else {
+                        openSessions.remove(comicKey)
+                        runCatching { existing.session.close() }
+                        return@withLock null
+                    }
                 }
             }
             val (entry, source) = store.findAccessibleLocalEntry(comicKey) ?: return@withLock null
@@ -662,7 +906,13 @@ class ComicLanLibraryManager(
                 throw cancelled
             } catch (_: Throwable) {
                 null
-            } ?: return@withLock null
+            }
+            if (opened == null) {
+                scope.launch(IoDispatcher) {
+                    runCatching { store.probeLocalSourcesAccessibility() }
+                }
+                return@withLock null
+            }
             val cached = CachedServerSession(
                 key = comicKey,
                 session = opened,

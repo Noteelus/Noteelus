@@ -29,9 +29,17 @@ import com.melanoxy.noteelus.core.platform.FileStorageManagerImpl
 import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.externalComicKey
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import java.awt.image.BufferedImage
@@ -1600,6 +1608,462 @@ class ComicExternalLibraryStoreTest {
             assertEquals(null, first.await())
             assertEquals(1, pickCalls)
         } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun probeLocalSourcesAccessibilityDetectsUnplugAndReplugWithoutRedundantNotifications() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-probe-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val source = ComicExternalSource(
+                id = "src_probe_01",
+                displayName = "SSD BD",
+                path = "/Volumes/SSD/BD",
+                isAccessible = true,
+            )
+            var diskPlugged = true
+            var localChangedCalls = 0
+            val fpKey = "fp_0123456789abcdef01234567"
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun probeAccessible(source: ComicExternalSource): Boolean = diskPlugged
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String = fpKey
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(
+                        entries = if (diskPlugged) {
+                            listOf(
+                                ComicExternalFileEntry(
+                                    sourceId = source.id,
+                                    relativePath = "Saga/T01.cbz",
+                                    uriOrPath = "/Volumes/SSD/BD/Saga/T01.cbz",
+                                    fileName = "T01.cbz",
+                                    format = ComicFormat.CBZ,
+                                    sizeBytes = 2048L,
+                                    lastModifiedMillis = 1000L,
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        },
+                        isAccessible = diskPlugged,
+                    )
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(entry.format, pageCount = 40, firstPageAspectRatio = 0.7f, metadata = null)
+            }
+
+            val store = ComicExternalLibraryStore(
+                storage = storage,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                onLocalSourcesChanged = { localChangedCalls++ },
+            )
+            assertNotNull(store.addFolder())
+            assertTrue(store.sources.value.single().isAccessible)
+            assertNotNull(store.findAccessibleLocalEntry(fpKey))
+            val callsAfterAdd = localChangedCalls
+
+            // Unchanged probe: no transition, no notification
+            assertFalse(store.probeLocalSourcesAccessibility())
+            assertEquals(callsAfterAdd, localChangedCalls)
+
+            // Unplug disk: transitions to offline, clears accessible lookup, fires notification
+            diskPlugged = false
+            assertTrue(store.probeLocalSourcesAccessibility())
+            assertFalse(store.sources.value.single().isAccessible)
+            assertEquals(null, store.findAccessibleLocalEntry(fpKey))
+            assertEquals(callsAfterAdd + 1, localChangedCalls)
+
+            // Second probe while still unplugged: no redundant notification
+            assertFalse(store.probeLocalSourcesAccessibility())
+            assertEquals(callsAfterAdd + 1, localChangedCalls)
+
+            // Replug disk: transitions back to accessible, restores lookup, fires notification
+            diskPlugged = true
+            assertTrue(store.probeLocalSourcesAccessibility())
+            assertTrue(store.sources.value.single().isAccessible)
+            assertNotNull(store.findAccessibleLocalEntry(fpKey))
+            assertEquals(callsAfterAdd + 2, localChangedCalls)
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun lanHostUpdatesStateEvictsSessionsAndRebuildsEtagOnDiskUnplugAndReplug() = runBlocking {
+        val tempHome = Files.createTempDirectory("noteelus-lan-host-dyn-test")
+        val prevOverride = appDataDirectoryOverride
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val source = ComicExternalSource(
+                id = "src_host_dyn",
+                displayName = "SSD Mac",
+                path = "/Volumes/SSD/Comics",
+                isAccessible = true,
+            )
+            var diskPlugged = true
+            var sessionClosedCount = 0
+            val fpKey = "fp_abcdef0123456789abcdef01"
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun probeAccessible(source: ComicExternalSource): Boolean = diskPlugged
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String = fpKey
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(
+                        entries = if (diskPlugged) {
+                            listOf(
+                                ComicExternalFileEntry(
+                                    sourceId = source.id,
+                                    relativePath = "Blacksad/T01.cbz",
+                                    uriOrPath = "/Volumes/SSD/Comics/Blacksad/T01.cbz",
+                                    fileName = "T01.cbz",
+                                    format = ComicFormat.CBZ,
+                                    sizeBytes = 4096L,
+                                    lastModifiedMillis = 1500L,
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        },
+                        isAccessible = diskPlugged,
+                    )
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession = object : ComicBookSession {
+                    override val format: ComicFormat = ComicFormat.CBZ
+                    override val pageCount: Int = 2
+                    override val pages: List<com.melanoxy.noteelus.core.platform.ComicPageEntry> = listOf(
+                        com.melanoxy.noteelus.core.platform.ComicPageEntry(0, "p1.jpg"),
+                        com.melanoxy.noteelus.core.platform.ComicPageEntry(1, "p2.jpg"),
+                    )
+                    override val metadata: com.melanoxy.noteelus.core.platform.ComicBookMetadata? = null
+                    override suspend fun readPageBytes(pageIndex: Int): ByteArray? = null
+                    override suspend fun renderPage(pageIndex: Int, maxWidthPx: Int): com.melanoxy.noteelus.core.platform.ComicPageImage? = null
+                    override suspend fun probePageDimensions(pageIndex: Int): Pair<Int, Int> = 1000 to 1400
+                    override fun close() {
+                        sessionClosedCount++
+                    }
+                }
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(entry.format, pageCount = 2, firstPageAspectRatio = 0.7f, metadata = null)
+            }
+
+            val hostState = MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState())
+            var refreshHostCalls = 0
+            val fakeHost = object : com.melanoxy.noteelus.data.lan.ComicLanHost {
+                override val isSupported: Boolean = true
+                override val state: StateFlow<com.melanoxy.noteelus.data.lan.ComicLanServerState> = hostState
+                override suspend fun start(
+                    preferredPort: Int,
+                    accessCode: String,
+                    provider: com.melanoxy.noteelus.data.lan.ComicLanServerProvider,
+                ): Boolean {
+                    val cat = provider.currentCatalog()
+                    hostState.value = com.melanoxy.noteelus.data.lan.ComicLanServerState(
+                        isRunning = true,
+                        host = "192.168.1.50",
+                        port = preferredPort,
+                        accessCode = accessCode,
+                        itemCount = cat.entries.size,
+                        sourceCount = cat.sources.size,
+                    )
+                    return true
+                }
+                override fun updateAccessCode(accessCode: String) = Unit
+                override fun notifyCatalogUpdated(itemCount: Int, sourceCount: Int) {
+                    hostState.value = hostState.value.copy(itemCount = itemCount, sourceCount = sourceCount)
+                }
+                override fun refreshHostAddress() {
+                    refreshHostCalls++
+                }
+                override fun stop() {
+                    hostState.value = hostState.value.copy(isRunning = false)
+                }
+            }
+
+            lateinit var manager: ComicLanLibraryManager
+            val store = ComicExternalLibraryStore(
+                storage = storage,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                onLocalSourcesChanged = { manager.notifyLocalCatalogChanged() },
+            )
+            manager = ComicLanLibraryManager(
+                store = store,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                storage = storage,
+                host = fakeHost,
+                client = com.melanoxy.noteelus.data.lan.UnavailableComicLanClient,
+                preferences = null,
+                scope = scope,
+            )
+
+            assertNotNull(store.addFolder())
+            assertTrue(manager.setServerEnabled(true))
+            assertEquals(1, manager.serverState.value.itemCount)
+            val initialEtag = manager.currentCatalog().etag
+            assertTrue(initialEtag != "empty")
+
+            // Open a cached server session while disk is plugged in
+            assertNotNull(manager.openComicInfo(fpKey))
+
+            // Unplug disk -> probe updates catalog, host state drops to 0, stale session evicted
+            diskPlugged = false
+            assertTrue(store.probeLocalSourcesAccessibility())
+            assertEquals(0, manager.serverState.value.itemCount)
+            assertEquals("empty", manager.currentCatalog().etag)
+            repeat(30) {
+                if (sessionClosedCount >= 1) return@repeat
+                delay(20L)
+            }
+            assertEquals(1, sessionClosedCount, "Stale open session must be closed when disk unplugs")
+            assertEquals(null, manager.openComicInfo(fpKey))
+
+            // Replug disk -> host state and catalog etag recover immediately
+            diskPlugged = true
+            assertTrue(store.probeLocalSourcesAccessibility())
+            assertEquals(1, manager.serverState.value.itemCount)
+            assertEquals(initialEtag, manager.currentCatalog().etag)
+
+            // Resume triggers refreshHostAddress
+            val beforeResume = refreshHostCalls
+            manager.refreshOrReconnectOnResume()
+            assertTrue(refreshHostCalls > beforeResume)
+        } finally {
+            scope.cancel()
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun lanClientReactsToLiveBeaconsPeerLossAndRespectsManualDisconnect() = runBlocking {
+        val tempHome = Files.createTempDirectory("noteelus-lan-client-dyn-test")
+        val prevOverride = appDataDirectoryOverride
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val fpKey = "fp_11223344556677889900aabb"
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = false)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+
+            val peersFlow = MutableStateFlow<List<com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer>>(emptyList())
+            val fakeDiscovery = object : com.melanoxy.noteelus.data.lan.ComicLanDiscovery {
+                override val isSupported: Boolean = true
+                override val discoveredServers: StateFlow<List<com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer>> = peersFlow
+                override fun startListening(selfServerId: () -> String) = Unit
+                override fun stopListening() = Unit
+                override fun startAdvertising(beaconProvider: () -> com.melanoxy.noteelus.data.lan.ComicLanBeacon?) = Unit
+                override fun stopAdvertising() = Unit
+                override fun notifyBeaconChanged() = Unit
+            }
+
+            var serverReachable = true
+            var serverCatalog = ComicLanCatalogPayload(
+                serverName = "Mac Studio",
+                serverId = "mac_srv_1",
+                etag = "etag_full",
+                sources = listOf(ComicLanSourceDto(id = "src_mac", displayName = "BD", itemCount = 1, updatedAtMillis = 100L)),
+                entries = listOf(
+                    ComicLanEntryDto(
+                        key = fpKey,
+                        sourceId = "src_mac",
+                        relativePath = "Thorgal/T01.cbz",
+                        fileName = "T01.cbz",
+                        formatName = "CBZ",
+                        sizeBytes = 500L,
+                        lastModifiedMillis = 100L,
+                        pageCount = 48,
+                    ),
+                ),
+            )
+            val fakeClient = object : com.melanoxy.noteelus.data.lan.ComicLanClient {
+                override val isSupported: Boolean = true
+                override suspend fun ping(endpoint: ComicLanEndpoint): com.melanoxy.noteelus.data.lan.ComicLanPingResult =
+                    if (serverReachable) {
+                        com.melanoxy.noteelus.data.lan.ComicLanPingResult.Ok(
+                            com.melanoxy.noteelus.data.lan.ComicLanPingResponse(
+                                serverName = serverCatalog.serverName,
+                                serverId = serverCatalog.serverId,
+                                itemCount = serverCatalog.entries.size,
+                                sourceCount = serverCatalog.sources.size,
+                            ),
+                        )
+                    } else {
+                        com.melanoxy.noteelus.data.lan.ComicLanPingResult.Unreachable
+                    }
+                override suspend fun fetchCatalog(endpoint: ComicLanEndpoint, ifNoneMatch: String?): ComicLanCatalogResult =
+                    when {
+                        !serverReachable -> ComicLanCatalogResult.Unreachable
+                        ifNoneMatch != null && ifNoneMatch == serverCatalog.etag -> ComicLanCatalogResult.NotModified
+                        else -> ComicLanCatalogResult.Updated(serverCatalog)
+                    }
+                override suspend fun fetchCoverJpeg(endpoint: ComicLanEndpoint, comicKey: String, maxWidthPx: Int): ByteArray? = null
+                override suspend fun openComic(endpoint: ComicLanEndpoint, comicKey: String): ComicLanOpenResponse? = null
+                override suspend fun fetchPageBytes(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int, maxWidthPx: Int): ByteArray? = null
+                override suspend fun probePageDimensions(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int): Pair<Int, Int>? = null
+            }
+
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            val manager = ComicLanLibraryManager(
+                store = store,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                storage = storage,
+                host = UnavailableComicLanHost,
+                client = fakeClient,
+                discovery = fakeDiscovery,
+                preferences = null,
+                scope = scope,
+            )
+
+            assertTrue(manager.connect("192.168.1.50:41980", "123456"))
+            assertTrue(fpKey in store.lanAvailableKeys.value)
+
+            // 1. Peer beacon with full catalog registers peer as seen
+            peersFlow.value = listOf(
+                com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer(
+                    serverId = "mac_srv_1",
+                    serverName = "Mac Studio",
+                    host = "192.168.1.50",
+                    port = 41980,
+                    itemCount = 1,
+                    sourceCount = 1,
+                    lastSeenAtMillis = 1000L,
+                    catalogEtag = "etag_full",
+                ),
+            )
+            delay(50L)
+
+            // 2. Host unplugs disk -> beacon announces empty catalog -> client immediately clears lanAvailableKeys
+            serverCatalog = serverCatalog.copy(etag = "empty", sources = emptyList(), entries = emptyList())
+            peersFlow.value = listOf(
+                com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer(
+                    serverId = "mac_srv_1",
+                    serverName = "Mac Studio",
+                    host = "192.168.1.50",
+                    port = 41980,
+                    itemCount = 0,
+                    sourceCount = 0,
+                    lastSeenAtMillis = 2000L,
+                    catalogEtag = "empty",
+                ),
+            )
+            repeat(30) {
+                if (store.lanAvailableKeys.value.isEmpty()) return@repeat
+                delay(25L)
+            }
+            assertTrue(store.lanAvailableKeys.value.isEmpty(), "LAN keys must clear when host beacon reports empty catalog")
+
+            // 3. Host replugs disk -> beacon announces new etag/count -> client immediately restores items
+            serverCatalog = serverCatalog.copy(
+                etag = "etag_replugged",
+                sources = listOf(ComicLanSourceDto(id = "src_mac", displayName = "BD", itemCount = 1, updatedAtMillis = 300L)),
+                entries = listOf(
+                    ComicLanEntryDto(
+                        key = fpKey,
+                        sourceId = "src_mac",
+                        relativePath = "Thorgal/T01.cbz",
+                        fileName = "T01.cbz",
+                        formatName = "CBZ",
+                        sizeBytes = 500L,
+                        lastModifiedMillis = 100L,
+                        pageCount = 48,
+                    ),
+                ),
+            )
+            peersFlow.value = listOf(
+                com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer(
+                    serverId = "mac_srv_1",
+                    serverName = "Mac Studio",
+                    host = "192.168.1.50",
+                    port = 41980,
+                    itemCount = 1,
+                    sourceCount = 1,
+                    lastSeenAtMillis = 3000L,
+                    catalogEtag = "etag_replugged",
+                ),
+            )
+            repeat(30) {
+                if (fpKey in store.lanAvailableKeys.value) return@repeat
+                delay(25L)
+            }
+            assertTrue(fpKey in store.lanAvailableKeys.value, "LAN keys must restore when host beacon announces replugged disk")
+
+            // 4. Peer disappears and stops answering -> client drops to Error(UNREACHABLE) and clears LAN items
+            serverReachable = false
+            peersFlow.value = emptyList()
+            repeat(30) {
+                if (manager.clientState.value is ComicLanClientState.Error) return@repeat
+                delay(25L)
+            }
+            val err = manager.clientState.value as? ComicLanClientState.Error
+            assertNotNull(err)
+            assertEquals(ComicLanConnectError.UNREACHABLE, err.reason)
+            assertTrue(store.lanAvailableKeys.value.isEmpty())
+
+            // 5. Reconnect then manual disconnect(forget = false) -> subsequent beacons must NOT auto-reconnect
+            serverReachable = true
+            assertTrue(manager.reconnectSaved())
+            assertTrue(manager.clientState.value is ComicLanClientState.Connected)
+            manager.disconnect(forget = false)
+            assertEquals(ComicLanClientState.Disconnected, manager.clientState.value)
+            peersFlow.value = listOf(
+                com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer(
+                    serverId = "mac_srv_1",
+                    serverName = "Mac Studio",
+                    host = "192.168.1.50",
+                    port = 41980,
+                    itemCount = 1,
+                    sourceCount = 1,
+                    lastSeenAtMillis = 5000L,
+                    catalogEtag = "etag_replugged",
+                ),
+            )
+            delay(150L)
+            assertEquals(
+                ComicLanClientState.Disconnected,
+                manager.clientState.value,
+                "Manual disconnect must suppress auto-reconnect from discovery beacons",
+            )
+        } finally {
+            scope.cancel()
             appDataDirectoryOverride = prevOverride
             tempHome.toFile().deleteRecursively()
         }

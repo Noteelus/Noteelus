@@ -366,20 +366,6 @@ fun ComicLibraryWorkspace(
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
     var offlineRequisitionItemKey by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(comicLanManager, lanSavedEndpoint, lanClientState, sourcesDialogOpen) {
-        val shouldListen = comicLanManager != null &&
-            lanSavedEndpoint != null &&
-            lanClientState !is ComicLanClientState.Connected &&
-            !sourcesDialogOpen
-        if (shouldListen) {
-            comicLanManager.startDiscovery()
-        }
-        onDispose {
-            if (shouldListen && !sourcesDialogOpen) {
-                comicLanManager.stopDiscovery()
-            }
-        }
-    }
     var duplicatesDialogOpen by remember { mutableStateOf(false) }
     var metadataBatchProgress by remember { mutableStateOf<ComicMetadataBatchProgress?>(null) }
     var metadataBatchJob by remember { mutableStateOf<Job?>(null) }
@@ -730,10 +716,41 @@ fun ComicLibraryWorkspace(
         when {
             target.isExternal && comicLanManager != null &&
                 target.storedName in lanAvailableKeys &&
-                (externalSource?.isAccessible != true || externalSource.isLanRemote) ->
+                (externalSource?.isAccessible != true || externalSource.isLanRemote) -> {
                 comicLanManager.openRemoteSession(target.storedName)
-            target.isExternal && externalEntry != null && externalSource != null && externalSource.isAccessible && !externalSource.isCloudSynced ->
+                    ?: if (comicDriveSync != null && localStorage != null && target.storedName in driveAvailableFiles) {
+                        comicDriveSync.openCloudComicSession(
+                            comicKey = target.storedName,
+                            fileName = target.fileName,
+                            format = target.format,
+                            comicOpener = comicOpener,
+                            storage = localStorage,
+                            onDownloadProgress = onProg,
+                        )
+                    } else null
+            }
+            target.isExternal && externalEntry != null && externalSource != null && externalSource.isAccessible && !externalSource.isCloudSynced -> {
                 externalAccess.openComicSession(externalEntry.toFileEntry(), externalSource, comicOpener)
+                    ?: run {
+                        scope.launch(IoDispatcher) {
+                            runCatching { externalStore?.probeLocalSourcesAccessibility() }
+                        }
+                        when {
+                            comicLanManager != null && target.storedName in lanAvailableKeys ->
+                                comicLanManager.openRemoteSession(target.storedName)
+                            comicDriveSync != null && localStorage != null && target.storedName in driveAvailableFiles ->
+                                comicDriveSync.openCloudComicSession(
+                                    comicKey = target.storedName,
+                                    fileName = target.fileName,
+                                    format = target.format,
+                                    comicOpener = comicOpener,
+                                    storage = localStorage,
+                                    onDownloadProgress = onProg,
+                                )
+                            else -> null
+                        }
+                    }
+            }
             target.isExternal && comicDriveSync != null && localStorage != null && target.storedName in driveAvailableFiles ->
                 comicDriveSync.openCloudComicSession(
                     comicKey = target.storedName,

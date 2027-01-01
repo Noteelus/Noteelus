@@ -21,6 +21,7 @@ data class ComicLanBeacon(
     val port: Int,
     val itemCount: Int = 0,
     val sourceCount: Int = 0,
+    val catalogEtag: String = "",
 )
 
 data class DiscoveredComicLanServer(
@@ -31,6 +32,7 @@ data class DiscoveredComicLanServer(
     val itemCount: Int,
     val sourceCount: Int,
     val lastSeenAtMillis: Long,
+    val catalogEtag: String = "",
 )
 
 interface ComicLanDiscovery {
@@ -231,6 +233,7 @@ interface ComicLanHost {
 
     fun updateAccessCode(accessCode: String)
     fun notifyCatalogUpdated(itemCount: Int, sourceCount: Int)
+    fun refreshHostAddress() {}
     fun stop()
 }
 

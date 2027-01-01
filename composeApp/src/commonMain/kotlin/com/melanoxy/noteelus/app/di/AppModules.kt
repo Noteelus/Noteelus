@@ -292,6 +292,7 @@ val repositoryModule = module {
                     svc.triggerCoverPackSyncNow()
                 }
             },
+            enableDiskMonitor = true,
         )
     }
     single {
@@ -342,6 +343,7 @@ val repositoryModule = module {
             discovery = getOrNull() ?: com.melanoxy.noteelus.data.lan.UnavailableComicLanDiscovery,
             preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
             scope = get(),
+            enableClientWatchdog = true,
             deviceNameProvider = { lanTransport?.localDeviceName?.takeIf { it.isNotBlank() } ?: "Noteelus" },
             deviceIdProvider = { lanTransport?.localDeviceId?.takeIf { it.isNotBlank() } ?: "local" },
             exportSemanticVectors = {
