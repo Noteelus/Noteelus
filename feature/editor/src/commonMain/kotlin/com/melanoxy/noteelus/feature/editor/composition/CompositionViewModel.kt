@@ -1163,7 +1163,7 @@ class CompositionViewModel(
             SealedNoteFiles(
                 vault = vault,
                 containerUuid = it.uuid,
-                opensMediaIntoFiles = platformIsDesktop(),
+                opensMediaIntoFiles = platformIsDesktop() || getPlatform().platformOs == PlatformOs.IOS,
                 streamsMedia = getPlatform().platformOs == PlatformOs.ANDROID || platformIsWeb(),
             )
         }

@@ -4,6 +4,7 @@ import ComposeApp
 @main
 struct iOSApp: App {
     init() {
+        MainViewControllerKt.registerIosNativeCryptoBridge(bridge: IosCryptoBridge())
         MainViewControllerKt.registerIosNativeComicArchiveBridge(bridge: IosComicArchiveBridge())
     }
 

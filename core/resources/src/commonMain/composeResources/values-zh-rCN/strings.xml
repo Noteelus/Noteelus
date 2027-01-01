@@ -800,12 +800,14 @@
     <string name="lock_settings_remove">移除锁定…</string>
     <string name="lock_settings_at_launch">启动时锁定</string>
     <string name="lock_system_switch_touch_id">使用触控 ID 解锁</string>
+    <string name="lock_system_switch_face_id">使用面容 ID 解锁</string>
     <string name="lock_system_switch_mac_password">使用 Mac 密码解锁</string>
     <string name="lock_system_switch_windows_hello">使用 Windows Hello 解锁</string>
     <string name="lock_system_switch_phone">使用指纹或手机密码解锁</string>
     <string name="lock_system_switch_text">显示锁屏时请求验证。应用密码仍可使用。</string>
     <string name="lock_system_not_verified">未验证：保持关闭。</string>
     <string name="lock_system_use_touch_id">使用触控 ID</string>
+    <string name="lock_system_use_face_id">使用面容 ID</string>
     <string name="lock_system_use_mac_password">使用 Mac 密码</string>
     <string name="lock_system_use_windows_hello">使用 Windows Hello</string>
     <string name="lock_system_use_phone">使用指纹</string>
@@ -813,6 +815,7 @@
     <string name="lock_system_reason_windows">解锁 Noteelus</string>
     <string name="lock_system_reason_phone">解锁 Noteelus</string>
     <string name="lock_system_name_touch_id">触控 ID</string>
+    <string name="lock_system_name_face_id">面容 ID</string>
     <string name="lock_system_name_mac_password">Mac 密码</string>
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">生物识别</string>

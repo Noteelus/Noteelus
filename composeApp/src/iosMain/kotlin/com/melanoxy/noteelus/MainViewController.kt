@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import com.melanoxy.noteelus.core.crypto.IosNativeCryptoBridge
+import com.melanoxy.noteelus.core.crypto.IosNativeCryptoRegistry
 import com.melanoxy.noteelus.core.filekit.AppConfiguration
 import com.melanoxy.noteelus.core.platform.ExternalFileOpenQueue
 import com.melanoxy.noteelus.core.platform.IosNativeComicArchiveBridge
@@ -51,6 +53,10 @@ fun handleIncomingFileUrl(url: NSURL) {
     } else {
         pendingIosUrls += url
     }
+}
+
+fun registerIosNativeCryptoBridge(bridge: IosNativeCryptoBridge) {
+    IosNativeCryptoRegistry.register(bridge)
 }
 
 fun registerIosNativeComicArchiveBridge(bridge: IosNativeComicArchiveBridge) {

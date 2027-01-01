@@ -5,8 +5,9 @@ import kotlin.math.min
 // The primitives of the cipher of encrypted containers (docs/design/encrypted-containers.md, §2).
 // Each is a small interface, so that a test can pin one, the random source above all, to replay a
 // published vector, and keep the others real. The platform gives them: Java's javax.crypto on the
-// Mac, Windows and Android; nothing on iOS, which has no public AES-GCM. HKDF and PBKDF2 are written
-// here, once, over the platform's HMAC, so that every device turns a password into the same bytes.
+// Mac, Windows and Android; CryptoKit and CommonCrypto on iOS; SubtleCrypto and PortableAesGcm on Web.
+// HKDF and PBKDF2 are written here, once, over the platform's HMAC, so that every device turns a
+// password into the same bytes.
 // All of it is internal: the app calls ContainerCipher, which never takes a key's bytes or a nonce.
 
 // Bytes from the system's secure random source
@@ -59,9 +60,10 @@ class CipherSuite(
     val sha256: Sha256,
     val normalizer: PasswordNormalizer,
     val suspendPbkdf2: (suspend (password: ByteArray, salt: ByteArray, iterations: Int, length: Int) -> ByteArray)? = null,
+    val pbkdf2: ((password: ByteArray, salt: ByteArray, iterations: Int, length: Int) -> ByteArray)? = null,
 )
 
-// This system's primitives, or null where it has none: iOS, whose CommonCrypto has no public GCM
+// This system's primitives, or null where it has none
 expect fun platformCipherSuite(): CipherSuite?
 
 const val KEY_BYTES = 32

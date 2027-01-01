@@ -5,6 +5,8 @@ enum class SystemUnlockKind {
     TouchId, // a Mac with Touch ID, which falls back to the session's password
     MacPassword, // a Mac without Touch ID: the session's password only
     WindowsHello, // Windows Hello: fingerprint, face, or PIN
+    FaceId, // an iPhone or iPad with Face ID, which falls back to the passcode
+    IosTouchId, // an iPhone or iPad with Touch ID, which falls back to the passcode
     Phone, // a phone's fingerprint or face, or its own code
 }
 

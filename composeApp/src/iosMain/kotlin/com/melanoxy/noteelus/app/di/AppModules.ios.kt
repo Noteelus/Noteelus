@@ -26,7 +26,16 @@ import com.melanoxy.noteelus.core.platform.IosComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.IosPdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.PdfDocumentRenderer
 import com.melanoxy.noteelus.core.platform.QuickLookFileOpener
+import com.melanoxy.noteelus.core.platform.IosSystemClipboard
+import com.melanoxy.noteelus.core.platform.SystemClipboard
+import com.melanoxy.noteelus.data.notes.lock.IosSystemUnlock
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlock
 import com.melanoxy.noteelus.data.notes.services.SealedPdfDocumentRenderer
+import com.melanoxy.noteelus.data.notes.vault.SealedFileOpener
+import com.melanoxy.noteelus.data.notes.vault.SealedSoundPlayer
+import com.melanoxy.noteelus.data.notes.vault.SealedVideoPlayer
+import com.melanoxy.noteelus.data.notes.vault.VAULT_BIOMETRIC_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.notes.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.core.platform.SoundPlayer
 import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
@@ -67,10 +76,20 @@ actual fun platformModule() = module {
     single<NoteeKeyStore> { KeychainNoteeKeyStore() }
     single<BackupFolder> { IosBackupFolder() }
     single<ComicExternalFolderAccess> { IosComicExternalFolderAccess() }
-    single<FileOpener> { QuickLookFileOpener() }
+    single<FileOpener> {
+        val koinScope = this
+        SealedFileOpener(QuickLookFileOpener()) { koinScope.getOrNullIfOpen<ContainerVault>() }
+    }
     single<BrowserOpener> { IosBrowserOpener() }
-    single<SoundPlayer> { AvSoundPlayer() }
-    single<VideoPlayer> { OutsideVideoPlayer }
+    single<SystemClipboard> { IosSystemClipboard() }
+    single<SoundPlayer> {
+        val koinScope = this
+        SealedSoundPlayer(AvSoundPlayer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
+    }
+    single<VideoPlayer> {
+        val koinScope = this
+        SealedVideoPlayer(OutsideVideoPlayer) { koinScope.getOrNullIfOpen<ContainerVault>() }
+    }
     single<PdfDocumentRenderer> {
         val koinScope = this
         SealedPdfDocumentRenderer(IosPdfDocumentRenderer()) { koinScope.getOrNullIfOpen<ContainerVault>() }
@@ -92,7 +111,9 @@ actual fun platformModule() = module {
     single<com.melanoxy.noteelus.data.agenda.AgendaReminderNotifier> {
         com.melanoxy.noteelus.data.agenda.IosAgendaReminderNotifier()
     }
-    single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get()) }
+    single<SystemUnlock> { IosSystemUnlock() }
+    single { VaultBiometricKeyStore(KeychainNoteeKeyStore(service = VAULT_BIOMETRIC_KEYCHAIN_SERVICE)) }
+    single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get(), system = get()) }
     single { LanRoomKeyStore(KeychainNoteeKeyStore(service = LAN_ROOM_KEYCHAIN_SERVICE)) }
     single {
         AppUpdater(

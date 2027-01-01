@@ -818,12 +818,14 @@
     <string name="lock_settings_remove">Remove the lock…</string>
     <string name="lock_settings_at_launch">Lock at launch</string>
     <string name="lock_system_switch_touch_id">Unlock with Touch ID</string>
+    <string name="lock_system_switch_face_id">Unlock with Face ID</string>
     <string name="lock_system_switch_mac_password">Unlock with the Mac's password</string>
     <string name="lock_system_switch_windows_hello">Unlock with Windows Hello</string>
     <string name="lock_system_switch_phone">Unlock with fingerprint or phone code</string>
     <string name="lock_system_switch_text">Asked when the lock screen shows. The app's password still works.</string>
     <string name="lock_system_not_verified">Not verified: it stays off.</string>
     <string name="lock_system_use_touch_id">Use Touch ID</string>
+    <string name="lock_system_use_face_id">Use Face ID</string>
     <string name="lock_system_use_mac_password">Use the Mac's password</string>
     <string name="lock_system_use_windows_hello">Use Windows Hello</string>
     <string name="lock_system_use_phone">Use fingerprint</string>
@@ -831,6 +833,7 @@
     <string name="lock_system_reason_windows">Unlock Noteelus</string>
     <string name="lock_system_reason_phone">Unlock Noteelus</string>
     <string name="lock_system_name_touch_id">Touch ID</string>
+    <string name="lock_system_name_face_id">Face ID</string>
     <string name="lock_system_name_mac_password">Mac password</string>
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">Biometrics</string>

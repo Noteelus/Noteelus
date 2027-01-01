@@ -854,12 +854,14 @@
     <string name="lock_settings_remove">Убрать блокировку…</string>
     <string name="lock_settings_at_launch">Блокировать при запуске</string>
     <string name="lock_system_switch_touch_id">Разблокировать по Touch ID</string>
+    <string name="lock_system_switch_face_id">Разблокировать по Face ID</string>
     <string name="lock_system_switch_mac_password">Разблокировать паролем Mac</string>
     <string name="lock_system_switch_windows_hello">Разблокировать через Windows Hello</string>
     <string name="lock_system_switch_phone">Разблокировать отпечатком или кодом телефона</string>
     <string name="lock_system_switch_text">Запрашивается на экране блокировки. Пароль приложения по-прежнему работает.</string>
     <string name="lock_system_not_verified">Не подтверждено: функция остаётся выключенной.</string>
     <string name="lock_system_use_touch_id">Использовать Touch ID</string>
+    <string name="lock_system_use_face_id">Использовать Face ID</string>
     <string name="lock_system_use_mac_password">Использовать пароль Mac</string>
     <string name="lock_system_use_windows_hello">Использовать Windows Hello</string>
     <string name="lock_system_use_phone">Использовать отпечаток пальца</string>
@@ -867,6 +869,7 @@
     <string name="lock_system_reason_windows">Разблокировать Noteelus</string>
     <string name="lock_system_reason_phone">Разблокировать Noteelus</string>
     <string name="lock_system_name_touch_id">Touch ID</string>
+    <string name="lock_system_name_face_id">Face ID</string>
     <string name="lock_system_name_mac_password">Пароль Mac</string>
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">Биометрия</string>

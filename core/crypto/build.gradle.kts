@@ -12,6 +12,10 @@ kotlin {
         desktopTest.dependencies {
             implementation(projects.testing.fixtures)
         }
+        iosTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
         wasmJsMain.dependencies {
             // The browser's SubtleCrypto answers with promises
             implementation(libs.kotlinx.coroutines.core)

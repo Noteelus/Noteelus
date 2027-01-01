@@ -818,12 +818,14 @@
     <string name="lock_settings_remove">Quitar el bloqueo…</string>
     <string name="lock_settings_at_launch">Bloquear al abrir</string>
     <string name="lock_system_switch_touch_id">Desbloquear con Touch ID</string>
+    <string name="lock_system_switch_face_id">Desbloquear con Face ID</string>
     <string name="lock_system_switch_mac_password">Desbloquear con la contraseña del Mac</string>
     <string name="lock_system_switch_windows_hello">Desbloquear con Windows Hello</string>
     <string name="lock_system_switch_phone">Desbloquear con huella o código del teléfono</string>
     <string name="lock_system_switch_text">Se solicita al mostrarse la pantalla de bloqueo. La contraseña de la app sigue funcionando.</string>
     <string name="lock_system_not_verified">Sin verificar: permanece desactivado.</string>
     <string name="lock_system_use_touch_id">Usar Touch ID</string>
+    <string name="lock_system_use_face_id">Usar Face ID</string>
     <string name="lock_system_use_mac_password">Usar la contraseña del Mac</string>
     <string name="lock_system_use_windows_hello">Usar Windows Hello</string>
     <string name="lock_system_use_phone">Usar huella dactilar</string>
@@ -831,6 +833,7 @@
     <string name="lock_system_reason_windows">Desbloquear Noteelus</string>
     <string name="lock_system_reason_phone">Desbloquear Noteelus</string>
     <string name="lock_system_name_touch_id">Touch ID</string>
+    <string name="lock_system_name_face_id">Face ID</string>
     <string name="lock_system_name_mac_password">Contraseña del Mac</string>
     <string name="lock_system_name_windows_hello">Windows Hello</string>
     <string name="lock_system_name_phone">Biometría</string>

@@ -347,6 +347,8 @@
 	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Noteelus saves the pictures and videos you share from a note to your photo library.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Noteelus uses Face ID to unlock your app and your encrypted containers.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Noteelus uses the local network to connect to your comic library hosted on another device on the same Wi-Fi.</string>
 	<key>NSAppTransportSecurity</key>

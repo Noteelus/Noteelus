@@ -348,7 +348,8 @@ class KeyFiles(private val suite: CipherSuite, private val iterations: Int = LOC
     private fun passwordWrapKey(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
         val bytes = passwordBytes(suite.normalizer, password)
         try {
-            return pbkdf2HmacSha256(suite.sha256, bytes, salt, iterations, KEY_BYTES)
+            return suite.pbkdf2?.invoke(bytes, salt, iterations, KEY_BYTES)
+                ?: pbkdf2HmacSha256(suite.sha256, bytes, salt, iterations, KEY_BYTES)
         } finally {
             bytes.fill(0)
         }
@@ -358,10 +359,10 @@ class KeyFiles(private val suite: CipherSuite, private val iterations: Int = LOC
         val bytes = passwordBytes(suite.normalizer, password)
         try {
             val asyncKdf = suite.suspendPbkdf2
-            return if (asyncKdf != null) {
-                asyncKdf(bytes, salt, iterations, KEY_BYTES)
-            } else {
-                pbkdf2HmacSha256(suite.sha256, bytes, salt, iterations, KEY_BYTES)
+            return when {
+                asyncKdf != null -> asyncKdf(bytes, salt, iterations, KEY_BYTES)
+                suite.pbkdf2 != null -> suite.pbkdf2.invoke(bytes, salt, iterations, KEY_BYTES)
+                else -> pbkdf2HmacSha256(suite.sha256, bytes, salt, iterations, KEY_BYTES)
             }
         } finally {
             bytes.fill(0)
