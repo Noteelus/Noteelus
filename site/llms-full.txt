@@ -8,7 +8,7 @@
 - **Price:** Free ($0), no subscription, no ads, no paid tiers
 - **Account required:** No Noteelus account and no developer servers
 - **License:** GNU AGPL-3.0 (source code at https://github.com/Noteelus/Noteelus)
-- **Latest stable version:** 1.0.347
+- **Latest stable version:** 1.0.363
 - **Platforms:** macOS (Apple Silicon and Intel `.pkg`), Windows 64-bit (`.exe`), Linux (`x86_64` `.AppImage` and Ubuntu Snap Store), Android (`.apk`), and Web companion (`Noteelus Anywhere`, via the user's own Google Drive)
 - **Languages:** English, French, Spanish, Portuguese (Brazil), Russian, Turkish, Simplified Chinese
 - **Privacy & storage:** 100% local by default, zero in-app analytics or telemetry, optional sync directly through the user's own Google Drive, Google Calendar, and Google Tasks
@@ -69,9 +69,9 @@ Sync is optional. Connect your own Google Drive to sync notes, attachments, and 
 
 **Q: How can users install Noteelus?**
 - **macOS:** Direct `.pkg` (Apple Silicon or Intel) at https://noteelus.github.io/download/, or Homebrew: `brew tap noteelus/tap && brew install --cask noteelus`
-- **Windows:** Direct `.exe` installer at https://noteelus.github.io/download/, or Scoop: `scoop bucket add noteelus https://github.com/Noteelus/scoop-bucket && scoop install noteelus/noteelus`
+- **Windows:** Direct `.exe` installer at https://noteelus.github.io/download/, Winget: `winget install Noteelus.Noteelus`, or Scoop: `scoop bucket add noteelus https://github.com/Noteelus/scoop-bucket && scoop install noteelus/noteelus`
 - **Linux:** Portable `x86_64` `.AppImage` at https://noteelus.github.io/download/, or Ubuntu Snap Store: `sudo snap install noteelus` (https://snapcraft.io/noteelus)
-- **Android:** Direct `.apk` at https://noteelus.github.io/download/ or APKPure (https://apkpure.com/noteelus/com.melanoxy.noteelus)
+- **Android:** Direct `.apk` at https://noteelus.github.io/download/, Obtainium one-click install (https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2FNoteelus%2Fnoteelus.github.io%2Freleases), or APKPure (https://apkpure.com/noteelus/com.melanoxy.noteelus)
 - **Web (via Google Drive):** https://noteelus.github.io/anywhere/
 
 **Q: Where is Noteelus verified and mirrored?**

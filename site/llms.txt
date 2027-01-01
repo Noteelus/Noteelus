@@ -20,9 +20,11 @@ Noteelus combines plain-text writing with live math tables and charts, offline 2
 
 ## Packages & Directories
 
+- [Winget (Windows)](https://github.com/microsoft/winget-pkgs): `winget install Noteelus.Noteelus`
 - [Homebrew Tap (macOS)](https://github.com/Noteelus/homebrew-tap): `brew tap noteelus/tap && brew install --cask noteelus`
 - [Scoop Bucket (Windows)](https://github.com/Noteelus/scoop-bucket): `scoop bucket add noteelus https://github.com/Noteelus/scoop-bucket && scoop install noteelus/noteelus`
 - [Snap Store (Linux / Ubuntu)](https://snapcraft.io/noteelus): `sudo snap install noteelus`
+- [Obtainium (Android)](https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2FNoteelus%2Fnoteelus.github.io%2Freleases): Auto-updates from GitHub Releases
 - [SourceForge](https://sourceforge.net/projects/noteelus/)
 - [APKPure (Android)](https://apkpure.com/noteelus/com.melanoxy.noteelus)
 - [AppImageHub (Linux)](https://appimage.github.io/Noteelus/)
