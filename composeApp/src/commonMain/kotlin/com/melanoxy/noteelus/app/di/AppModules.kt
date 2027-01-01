@@ -253,6 +253,9 @@ val repositoryModule = module {
             onPlainStateChanged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
             },
+            onPlainProgressChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleStateOnlySync()
+            },
         )
         // Load/evict encrypted container comic state sidecars automatically on vault unlock/lock
         appScope.launch(Dispatchers.Default) {

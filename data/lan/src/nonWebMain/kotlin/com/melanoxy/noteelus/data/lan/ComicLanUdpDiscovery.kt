@@ -26,8 +26,8 @@ import kotlinx.io.write
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
-private const val COMIC_LAN_BEACON_INTERVAL_MS = 2_000L
-private const val COMIC_LAN_PEER_EXPIRY_MS = 8_000L
+private const val COMIC_LAN_BEACON_INTERVAL_MS = 5_000L
+private const val COMIC_LAN_PEER_EXPIRY_MS = 18_000L
 private const val COMIC_LAN_MAX_BEACON_BYTES = 2_048
 
 /**
@@ -92,7 +92,7 @@ class ComicLanUdpDiscovery(
             listenSocket = socket
             try {
                 while (isActive) {
-                    val datagram = withTimeoutOrNull(2_000L) {
+                    val datagram = withTimeoutOrNull(6_000L) {
                         runCatching { socket.receive() }.getOrNull()
                     }
                     if (datagram != null) {

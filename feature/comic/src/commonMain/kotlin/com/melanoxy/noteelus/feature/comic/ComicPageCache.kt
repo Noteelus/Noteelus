@@ -48,8 +48,12 @@ class ComicPageCache(
                     val decoded = session.renderPage(pageIndex, maxWidthPx)
                     if (decoded != null) {
                         decoded.picture.prepareToDraw()
-                        val realDims = session.probePageDimensions(pageIndex) ?: (decoded.width to decoded.height)
-                        onDimensionsKnown(pageIndex, realDims)
+                        val declared = session.pages.getOrNull(pageIndex)?.let { p ->
+                            val w = p.imageWidth
+                            val h = p.imageHeight
+                            if (w != null && h != null && w > 0 && h > 0) w to h else null
+                        }
+                        onDimensionsKnown(pageIndex, declared ?: (decoded.width to decoded.height))
                         mutex.withLock {
                             fullCache.remove(pageIndex)
                             fullCache[pageIndex] = decoded
@@ -110,7 +114,11 @@ class ComicPageCache(
      * Preloads pages around [anchorPage] in priority order (+1, +2, +3, -1, -2) and probes page
      * dimensions slightly ahead so smart double-page pairing knows wide spreads in advance.
      */
-    fun prefetchAround(anchorPage: Int, maxWidthPx: Int = FULL_PAGE_DEFAULT_MAX_WIDTH_PX) {
+    fun prefetchAround(
+        anchorPage: Int,
+        maxWidthPx: Int = FULL_PAGE_DEFAULT_MAX_WIDTH_PX,
+        probeAheadDimensions: Boolean = true,
+    ) {
         val isDesktop = platformIsDesktop()
         val offsets = if (isDesktop) intArrayOf(1, 2, -1, 3, -2) else intArrayOf(1, -1, 2)
         val probeRange = if (isDesktop) 4..7 else 3..5
@@ -122,12 +130,19 @@ class ComicPageCache(
                     getFullPage(target, maxWidthPx)
                 }
             }
-            // Probe dimensions for a few more upcoming pages so smart double-page spreads settle early
-            for (ahead in probeRange) {
-                val target = anchorPage + ahead
-                if (target in 0 until session.pageCount) {
-                    val dims = runCatching { session.probePageDimensions(target) }.getOrNull()
-                    if (dims != null) onDimensionsKnown(target, dims)
+            if (probeAheadDimensions) {
+                // Probe dimensions for a few more upcoming pages so smart double-page spreads settle early
+                for (ahead in probeRange) {
+                    val target = anchorPage + ahead
+                    if (target in 0 until session.pageCount) {
+                        val page = session.pages.getOrNull(target)
+                        val alreadyDeclared = page?.imageWidth != null && page.imageHeight != null &&
+                            page.imageWidth!! > 0 && page.imageHeight!! > 0
+                        if (!alreadyDeclared) {
+                            val dims = runCatching { session.probePageDimensions(target) }.getOrNull()
+                            if (dims != null) onDimensionsKnown(target, dims)
+                        }
+                    }
                 }
             }
         }

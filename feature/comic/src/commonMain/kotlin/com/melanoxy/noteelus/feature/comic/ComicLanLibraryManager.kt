@@ -140,6 +140,8 @@ class ComicLanLibraryManager(
     private var explicitDiscoveryHolders: Int = 0
     @kotlin.concurrent.Volatile
     private var discoveryListening: Boolean = false
+    @kotlin.concurrent.Volatile
+    private var readerActive: Boolean = false
     private var clientWatchdogJob: Job? = null
     private val coverFetchSemaphore = Semaphore(LAN_COVER_FETCH_PARALLELISM)
     private val sessionsMutex = Mutex()
@@ -266,8 +268,10 @@ class ComicLanLibraryManager(
     private fun syncDiscoveryListening() {
         if (!discovery.isSupported || !clientSupported) return
         val shouldListen = explicitDiscoveryHolders > 0 ||
-            _clientState.value is ComicLanClientState.Connected ||
-            (_savedEndpoint.value != null && !manuallyDisconnected)
+            (!readerActive && (
+                _clientState.value is ComicLanClientState.Connected ||
+                    (_savedEndpoint.value != null && !manuallyDisconnected)
+                ))
         if (shouldListen && !discoveryListening) {
             discoveryListening = true
             discovery.startListening(selfServerId = { deviceIdProvider().ifBlank { "local" } })
@@ -279,7 +283,7 @@ class ComicLanLibraryManager(
 
     private fun ensureClientWatchdogRunning() {
         if (!enableClientWatchdog || !clientSupported) return
-        if (_clientState.value !is ComicLanClientState.Connected) {
+        if (readerActive || _clientState.value !is ComicLanClientState.Connected) {
             clientWatchdogJob?.cancel()
             clientWatchdogJob = null
             return
@@ -287,10 +291,10 @@ class ComicLanLibraryManager(
         if (clientWatchdogJob?.isActive == true) return
         clientWatchdogJob = scope.launch(IoDispatcher) {
             try {
-                while (isActive && _clientState.value is ComicLanClientState.Connected) {
+                while (isActive && !readerActive && _clientState.value is ComicLanClientState.Connected) {
                     val interval = clientWatchdogIntervalMillis.coerceAtLeast(1_000L)
                     delay(interval)
-                    if (_clientState.value !is ComicLanClientState.Connected) break
+                    if (readerActive || _clientState.value !is ComicLanClientState.Connected) break
                     val now = clock.now().toEpochMilliseconds()
                     if (now - lastConnectedBeaconAtMillis >= (interval - 2_000L).coerceAtLeast(0L)) {
                         runCatching { refreshRemoteCatalog() }
@@ -300,6 +304,24 @@ class ComicLanLibraryManager(
                 clientWatchdogJob = null
             }
         }
+    }
+
+    /**
+     * Pauses steady-state UDP discovery listening and watchdog polling while a comic is open in
+     * the reader so the tablet Wi-Fi radio can sleep between page turns.
+     */
+    fun setReaderActive(active: Boolean) {
+        val wasActive = readerActive
+        readerActive = active
+        if (wasActive && !active && _clientState.value is ComicLanClientState.Connected) {
+            lastConnectedBeaconAtMillis = clock.now().toEpochMilliseconds()
+        }
+        scope.launch(IoDispatcher) {
+            discoveryLock.withLock {
+                syncDiscoveryListening()
+            }
+        }
+        ensureClientWatchdogRunning()
     }
 
     fun startDiscovery() {

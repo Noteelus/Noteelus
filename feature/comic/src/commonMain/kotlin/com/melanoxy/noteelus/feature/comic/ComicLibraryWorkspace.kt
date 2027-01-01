@@ -330,16 +330,12 @@ fun ComicLibraryWorkspace(
     val driveAvailableFiles by (cloudBackingStore?.availableCloudFiles ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
     val driveRequestedKeys by (cloudBackingStore?.requestedKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
     val driveTransferStates by (cloudBackingStore?.transferStates ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
-    val autoBackOngoingReading by (cloudBackingStore?.autoBackOngoingReading ?: remember { MutableStateFlow(true) }).collectAsState()
-    val coverSyncStatus by (comicDriveSync?.coverSyncStatus ?: remember { MutableStateFlow(ComicCoverSyncStatus()) }).collectAsState()
     val primaryDriveAccount by (driveAuth?.account ?: remember { MutableStateFlow(DriveAccount.SignedOut) }).collectAsState()
     val secondaryDriveAccounts by (driveAuth?.secondaryAccounts ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val isDriveSignedIn = primaryDriveAccount is DriveAccount.SignedIn ||
         secondaryDriveAccounts.any { it.account is DriveAccount.SignedIn }
     val driveBackedKeys = remember(driveAvailableFiles) { driveAvailableFiles.keys }
-    val lanServerState by (comicLanManager?.serverState ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState()) }).collectAsState()
     val lanClientState by (comicLanManager?.clientState ?: remember { MutableStateFlow(ComicLanClientState.Disconnected) }).collectAsState()
-    val lanSavedEndpoint by (comicLanManager?.savedEndpoint ?: remember { MutableStateFlow(null) }).collectAsState()
 
     LaunchedEffect(comicLanManager) {
         comicLanManager?.autoConnectIfSaved()
@@ -370,8 +366,6 @@ fun ComicLibraryWorkspace(
     var metadataBatchJob by remember { mutableStateOf<Job?>(null) }
     var semanticIndexJob by remember { mutableStateOf<Job?>(null) }
     val semanticSettings by SemanticSearchBridge.settingsFlow.collectAsState()
-    val comicSemanticStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
-    val comicSemanticProgress by SemanticSearchBridge.comicIndexProgressFlow.collectAsState()
     var semanticIncludeInteriorPages by remember(preferences) {
         mutableStateOf(preferences?.loadSemanticIncludeInteriorPages() ?: false)
     }
@@ -554,6 +548,17 @@ fun ComicLibraryWorkspace(
     var asyncSnapshot by remember { mutableStateOf(initialCachedSnapshot ?: LibraryWorkspaceSnapshot()) }
     var hasBuiltAsyncSnapshot by remember { mutableStateOf(initialCachedSnapshot != null) }
     val isReaderOpen = activeComicPlaylist != null
+    DisposableEffect(isReaderOpen, comicLanManager, comicDriveSync) {
+        if (isReaderOpen) {
+            comicLanManager?.setReaderActive(true)
+        }
+        onDispose {
+            if (isReaderOpen) {
+                comicLanManager?.setReaderActive(false)
+                comicDriveSync?.flushPendingProgressSync()
+            }
+        }
+    }
     LaunchedEffect(
         isReaderOpen,
         isExternalLoaded,
@@ -994,7 +999,9 @@ fun ComicLibraryWorkspace(
     }
 
     val launchComicSemanticIndex: (Boolean) -> Unit = { silentIfUpToDate ->
-        if (semanticSettings.isDesktopEngineSupported && !(silentIfUpToDate && comicSemanticProgress.isRunning)) {
+        if (semanticSettings.isDesktopEngineSupported &&
+            !(silentIfUpToDate && SemanticSearchBridge.comicIndexProgressFlow.value.isRunning)
+        ) {
             semanticIndexJob?.cancel()
             val itemsSnapshot = comicLibraryItems
             val entriesMap = externalEntryByUniqueKey
@@ -1199,7 +1206,7 @@ fun ComicLibraryWorkspace(
         val autoKey = "$sig|v=${semanticSettings.isVisionReady}|mv=${semanticSettings.installedVersion}"
         if (uiCache?.lastAutoSemanticSignature == autoKey) return@LaunchedEffect
         delay(1200L)
-        if (comicSemanticProgress.isRunning) return@LaunchedEffect
+        if (SemanticSearchBridge.comicIndexProgressFlow.value.isRunning) return@LaunchedEffect
         uiCache?.lastAutoSemanticSignature = autoKey
         launchComicSemanticIndex(true)
     }
@@ -1216,6 +1223,12 @@ fun ComicLibraryWorkspace(
 
     if (sourcesDialogOpen) {
         val discoveredLanServers by (comicLanManager?.discoveredServers ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+        val lanServerState by (comicLanManager?.serverState ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.lan.ComicLanServerState()) }).collectAsState()
+        val lanSavedEndpoint by (comicLanManager?.savedEndpoint ?: remember { MutableStateFlow(null) }).collectAsState()
+        val autoBackOngoingReading by (cloudBackingStore?.autoBackOngoingReading ?: remember { MutableStateFlow(true) }).collectAsState()
+        val coverSyncStatus by (comicDriveSync?.coverSyncStatus ?: remember { MutableStateFlow(ComicCoverSyncStatus()) }).collectAsState()
+        val comicSemanticStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
+        val comicSemanticProgress by SemanticSearchBridge.comicIndexProgressFlow.collectAsState()
         ComicSourcesDialog(
             sources = externalSources,
             isSupported = externalStore?.isSupported == true,

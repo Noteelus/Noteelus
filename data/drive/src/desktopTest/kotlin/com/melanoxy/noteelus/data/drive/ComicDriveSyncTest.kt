@@ -763,4 +763,115 @@ class ComicDriveSyncTest {
         assertEquals(liveSet, bridgeC.local.keys)
         assertTrue(live1Bytes.contentEquals(bridgeC.local["fp_live1"]))
     }
+
+    @Test
+    fun incrementalProgressSyncSkipsCatalogCoversAndCloudFiles() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("prog@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val db = inMemoryNoteeDatabase().also { dbs += it }
+        db.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "prog@example.com", rootFolderId = rootFolderId))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
+
+        var fullCallbacks = 0
+        var progressCallbacks = 0
+        var catalogCalls = 0
+        var coverCalls = 0
+        var cloudCalls = 0
+
+        lateinit var sync: ComicDriveSyncService
+        val repo = ComicStateRepository(
+            dao = db.comicReadingStateDao(),
+            scope = scope,
+            clock = SteppingClock(1_000L),
+            onPlainStateChanged = { fullCallbacks++ },
+            onPlainProgressChanged = {
+                progressCallbacks++
+                sync.scheduleStateOnlySync(delayMillis = 500L)
+            },
+        )
+        val catalogBridge = object : ComicCatalogSyncBridge {
+            override suspend fun exportLocalCatalogSources(): List<CloudComicSourceCatalogDto> {
+                catalogCalls++
+                return emptyList()
+            }
+            override suspend fun currentSyncedCatalogHash(): String? = null
+            override suspend fun applyMergedCloudCatalog(
+                mergedSources: List<CloudComicSourceCatalogDto>,
+                mergedHash: String,
+            ): Boolean = false
+        }
+        val coverBridge = object : ComicCoverSyncBridge {
+            override suspend fun existingLocalCoverKeys(): Set<String> {
+                coverCalls++
+                return emptySet()
+            }
+            override suspend fun listLocalCoverKeysPrioritized(): List<String> = emptyList()
+            override suspend fun readCoverBytesForCloudPack(comicKey: String): ByteArray? = null
+            override suspend fun saveCloudCoversBatch(covers: Map<String, ByteArray>): Int = 0
+        }
+        val cloudBridge = object : ComicCloudBackingBridge {
+            override suspend fun exportLocalCloudRequests(): List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicCloudRequestDto> =
+                emptyList()
+            override suspend fun applyMergedCloudRequests(
+                merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicCloudRequestDto>,
+            ): Boolean = false
+            override suspend fun clearCompletedCloudRequests(completedAtByKey: Map<String, Long>): Boolean = false
+            override suspend fun ignoredOngoingComicKeys(): Set<String> {
+                cloudCalls++
+                return emptySet()
+            }
+            override fun isAutoBackOngoingReadingEnabled(): Boolean {
+                cloudCalls++
+                return false
+            }
+            override fun currentAvailableCloudFiles(): Map<String, ComicCloudFileRef> = emptyMap()
+            override fun updateAvailableCloudFiles(files: Map<String, ComicCloudFileRef>) = Unit
+            override fun updateTransferState(comicKey: String, state: ComicCloudTransferState?) = Unit
+            override suspend fun openLocalFileForUpload(comicKey: String): LocalComicUploadSource? = null
+            override suspend fun deleteLocalTempCopy(comicKey: String, ext: String) = Unit
+        }
+        sync = ComicDriveSyncService(
+            auth = auth,
+            drive = client,
+            database = db,
+            repository = repo,
+            catalogBridge = catalogBridge,
+            coverBridge = coverBridge,
+            cloudBackingBridge = cloudBridge,
+            scope = scope,
+            progressDebounceMillis = 500L,
+            enableCoverSync = true,
+            enableCloudBackingSync = true,
+        )
+
+        // First open (prev == null) uses full callback
+        repo.updateProgress("fp_1", currentPage = 0, pageCount = 20, isRead = false, bookmarks = emptyList())
+        assertEquals(1, fullCallbacks)
+        assertEquals(0, progressCallbacks)
+
+        // Incremental page turn uses progress-only callback -> schedules state-only sync
+        repo.updateProgress("fp_1", currentPage = 1, pageCount = 20, isRead = false, bookmarks = emptyList())
+        assertEquals(1, fullCallbacks)
+        assertEquals(1, progressCallbacks)
+
+        // Flushing runs syncReadingStateOnly() -> syncs comics-state.json WITHOUT catalog, covers, or cloud files
+        sync.flushPendingProgressSync()
+        kotlinx.coroutines.delay(250L)
+        assertEquals(0, catalogCalls, "Progress-only sync must skip catalogBridge")
+        assertEquals(0, coverCalls, "Progress-only sync must skip coverBridge")
+        assertEquals(0, cloudCalls, "Progress-only sync must skip cloudBackingBridge")
+
+        val stateFiles = fakeDrive.files.values.filter {
+            it.appProperties[com.melanoxy.noteelus.core.drive.DRIVE_KIND] == com.melanoxy.noteelus.core.drive.DRIVE_KIND_COMICS
+        }
+        assertEquals(1, stateFiles.size, "comics-state.json must have been uploaded")
+
+        // Transitioning isRead to true uses full callback again
+        repo.updateProgress("fp_1", currentPage = 19, pageCount = 20, isRead = true, bookmarks = emptyList())
+        assertEquals(2, fullCallbacks)
+        assertEquals(1, progressCallbacks)
+    }
 }

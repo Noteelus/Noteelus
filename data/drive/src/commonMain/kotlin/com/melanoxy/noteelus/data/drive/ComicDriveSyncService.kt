@@ -91,6 +91,7 @@ class ComicDriveSyncService(
     private val cloudBackingBridge: ComicCloudBackingBridge? = null,
     private val scope: CoroutineScope? = null,
     private val debounceMillis: Long = 2_500L,
+    private val progressDebounceMillis: Long = 20_000L,
     private val maxPackBytes: Int = 10 * 1024 * 1024,
     private val enableCoverSync: Boolean = !platformIsWeb(),
     private val enableCloudBackingSync: Boolean = !platformIsWeb(),
@@ -99,6 +100,7 @@ class ComicDriveSyncService(
     private val coverSyncMutex = Mutex()
     private val cloudFilesSyncMutex = Mutex()
     private var scheduledJob: Job? = null
+    private var stateOnlyScheduledJob: Job? = null
     private var coverSyncJob: Job? = null
     private var cloudFilesSyncJob: Job? = null
     @OptIn(ExperimentalAtomicApi::class)
@@ -123,6 +125,8 @@ class ComicDriveSyncService(
      */
     fun scheduleSync() {
         val targetScope = scope ?: return
+        stateOnlyScheduledJob?.cancel()
+        stateOnlyScheduledJob = null
         scheduledJob?.cancel()
         scheduledJob = targetScope.launch {
             delay(debounceMillis)
@@ -142,7 +146,71 @@ class ComicDriveSyncService(
         }
     }
 
+    /**
+     * Schedules a lightweight reading-progress-only sync (`comics-state.json`) that skips
+     * catalog, cover-pack, and cloud-file passes so turning pages does not wake Drive heavily.
+     */
+    fun scheduleStateOnlySync(delayMillis: Long = progressDebounceMillis) {
+        val targetScope = scope ?: return
+        if (scheduledJob?.isActive == true) return
+        stateOnlyScheduledJob?.cancel()
+        stateOnlyScheduledJob = targetScope.launch {
+            delay(delayMillis)
+            try {
+                syncReadingStateOnly()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(
+                        tag = "ComicDriveSync",
+                        event = "scheduled_progress_sync_failed",
+                        throwable = e,
+                    )
+                }
+            } finally {
+                if (stateOnlyScheduledJob === coroutineContext[Job]) {
+                    stateOnlyScheduledJob = null
+                }
+            }
+        }
+    }
+
+    /**
+     * Immediately flushes any pending debounced progress-only sync (e.g. when closing the reader).
+     */
+    fun flushPendingProgressSync() {
+        val targetScope = scope ?: return
+        val pending = stateOnlyScheduledJob
+        if (pending?.isActive != true) return
+        pending.cancel()
+        stateOnlyScheduledJob = null
+        targetScope.launch {
+            try {
+                syncReadingStateOnly()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                if (e !is DriveException.Offline && e !is DriveException.Unauthorized && e !is DriveException.Http) {
+                    AppDiagnostics.recordError(
+                        tag = "ComicDriveSync",
+                        event = "flush_progress_sync_failed",
+                        throwable = e,
+                    )
+                }
+            }
+        }
+    }
+
     suspend fun syncAllAccounts(): ComicDriveSyncOutcome = mutex.withLock {
+        syncAccountsLocked(includeCatalogAndCovers = true)
+    }
+
+    suspend fun syncReadingStateOnly(): ComicDriveSyncOutcome = mutex.withLock {
+        syncAccountsLocked(includeCatalogAndCovers = false)
+    }
+
+    private suspend fun syncAccountsLocked(includeCatalogAndCovers: Boolean): ComicDriveSyncOutcome {
         val signedInPairs = buildList<Pair<String, DriveAuth>> {
             val primary = auth.account.value as? com.melanoxy.noteelus.core.drive.DriveAccount.SignedIn
             if (primary != null) add(primary.email.lowercase() to auth)
@@ -152,7 +220,7 @@ class ComicDriveSyncService(
                 add(signedIn.email.lowercase() to secAuth)
             }
         }
-        if (signedInPairs.isEmpty()) return@withLock ComicDriveSyncOutcome()
+        if (signedInPairs.isEmpty()) return ComicDriveSyncOutcome()
         var synced = 0
         var anyLocalChanged = false
         val driveDao = database.driveDao()
@@ -270,7 +338,7 @@ class ComicDriveSyncService(
                 }
             }
 
-            if (catalogBridge != null) {
+            if (includeCatalogAndCovers && catalogBridge != null) {
                 try {
                     if (syncCatalogForAccount(accountDrive, rootFolderId, catalogBridge)) {
                         anyLocalChanged = true
@@ -283,13 +351,13 @@ class ComicDriveSyncService(
                 }
             }
         }
-        if (coverBridge != null && enableCoverSync && scope != null) {
+        if (includeCatalogAndCovers && coverBridge != null && enableCoverSync && scope != null) {
             triggerCoverPackSync()
         }
-        if (cloudBackingBridge != null && enableCloudBackingSync && scope != null) {
+        if (includeCatalogAndCovers && cloudBackingBridge != null && enableCloudBackingSync && scope != null) {
             triggerCloudFilesSync()
         }
-        ComicDriveSyncOutcome(syncedAccounts = synced, localChanged = anyLocalChanged)
+        return ComicDriveSyncOutcome(syncedAccounts = synced, localChanged = anyLocalChanged)
     }
 
     private fun signedInDriveAccounts(): List<Pair<String, DriveAuth>> = buildList {

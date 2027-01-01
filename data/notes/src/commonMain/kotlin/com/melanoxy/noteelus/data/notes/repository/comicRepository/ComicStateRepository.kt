@@ -219,6 +219,7 @@ class ComicStateRepository(
     private val vault: () -> ContainerVault? = { null },
     private val clock: Clock = Clock.System,
     private val onPlainStateChanged: () -> Unit = {},
+    private val onPlainProgressChanged: (() -> Unit)? = null,
 ) {
     private val mutex = Mutex()
     private val sealedByContainer = MutableStateFlow<Map<String, Map<String, ComicReadingStateEntity>>>(emptyMap())
@@ -280,7 +281,7 @@ class ComicStateRepository(
     ) {
         if (storedName.isBlank()) return
         val now = clock.now().toEpochMilliseconds()
-        upsertScoped(storedName, sealedContainerUuid) { prev ->
+        upsertScoped(storedName, sealedContainerUuid, isProgressOnly = true) { prev ->
             (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
                 currentPage = currentPage.coerceAtLeast(0),
                 pageCount = maxOf(pageCount, prev?.pageCount ?: 0),
@@ -477,6 +478,7 @@ class ComicStateRepository(
     private suspend fun upsertScoped(
         storedName: String,
         sealedContainerUuid: String?,
+        isProgressOnly: Boolean = false,
         transform: (ComicReadingStateEntity?) -> ComicReadingStateEntity,
     ) {
         if (sealedContainerUuid != null) {
@@ -488,12 +490,22 @@ class ComicStateRepository(
                 persistSealedContainerLocked(sealedContainerUuid, nextMap)
             }
         } else {
-            mutex.withLock {
+            val notifyProgressOnly = mutex.withLock {
                 val prev = dao.getByStoredName(storedName)
                 val updated = transform(prev)
                 dao.upsert(updated)
+                isProgressOnly &&
+                    prev != null &&
+                    updated.isRead == prev.isRead &&
+                    updated.bookmarksJson == prev.bookmarksJson &&
+                    updated.readingDirectionOverride == prev.readingDirectionOverride &&
+                    updated.doublePageOffsetOverride == prev.doublePageOffsetOverride
             }
-            onPlainStateChanged()
+            if (notifyProgressOnly) {
+                (onPlainProgressChanged ?: onPlainStateChanged)()
+            } else {
+                onPlainStateChanged()
+            }
         }
     }
 

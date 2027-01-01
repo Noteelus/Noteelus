@@ -284,7 +284,11 @@ class ComicReaderController(
             // Evict distant rendered entries while keeping active + immediate neighbor spreads hot
             val keep = (currentPageIndex - 4)..(currentPageIndex + 5)
             renderedPages.keys.filter { it !in keep }.forEach { renderedPages.remove(it) }
-            cache.prefetchAround(currentPageIndex, targetWidthPx)
+            cache.prefetchAround(
+                currentPageIndex,
+                targetWidthPx,
+                probeAheadDimensions = layoutMode == ComicLayoutMode.DOUBLE_SMART,
+            )
         }
     }
 

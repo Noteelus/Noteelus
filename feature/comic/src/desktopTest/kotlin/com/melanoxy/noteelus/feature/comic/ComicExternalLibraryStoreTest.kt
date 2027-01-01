@@ -2068,4 +2068,93 @@ class ComicExternalLibraryStoreTest {
             tempHome.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun lanManagerPausesAndResumesUdpDiscoveryWhileReaderActive() = runBlocking {
+        val tempHome = Files.createTempDirectory("noteelus-comic-lan-reader-pause")
+        val prevOverride = appDataDirectoryOverride
+        appDataDirectoryOverride = tempHome.toFile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val storage = FileStorageManagerImpl()
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource? = null
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(emptyList(), isAccessible = false)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+            }
+            var startListeningCalls = 0
+            var stopListeningCalls = 0
+            var isListening = false
+            val fakeDiscovery = object : com.melanoxy.noteelus.data.lan.ComicLanDiscovery {
+                override val isSupported: Boolean = true
+                override val discoveredServers: StateFlow<List<com.melanoxy.noteelus.data.lan.DiscoveredComicLanServer>> =
+                    MutableStateFlow(emptyList())
+                override fun startListening(selfServerId: () -> String) {
+                    isListening = true
+                    startListeningCalls++
+                }
+                override fun stopListening() {
+                    isListening = false
+                    stopListeningCalls++
+                }
+                override fun startAdvertising(beaconProvider: () -> com.melanoxy.noteelus.data.lan.ComicLanBeacon?) = Unit
+                override fun stopAdvertising() = Unit
+                override fun notifyBeaconChanged() = Unit
+            }
+            val fakeClient = object : com.melanoxy.noteelus.data.lan.ComicLanClient {
+                override val isSupported: Boolean = true
+                override suspend fun ping(endpoint: ComicLanEndpoint): com.melanoxy.noteelus.data.lan.ComicLanPingResult =
+                    com.melanoxy.noteelus.data.lan.ComicLanPingResult.Ok(
+                        com.melanoxy.noteelus.data.lan.ComicLanPingResponse("Mac", "mac_1", 1, 1),
+                    )
+                override suspend fun fetchCatalog(endpoint: ComicLanEndpoint, ifNoneMatch: String?): ComicLanCatalogResult =
+                    ComicLanCatalogResult.Updated(
+                        ComicLanCatalogPayload(serverName = "Mac", serverId = "mac_1", etag = "e1"),
+                    )
+                override suspend fun fetchCoverJpeg(endpoint: ComicLanEndpoint, comicKey: String, maxWidthPx: Int): ByteArray? = null
+                override suspend fun openComic(endpoint: ComicLanEndpoint, comicKey: String): ComicLanOpenResponse? = null
+                override suspend fun fetchPageBytes(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int, maxWidthPx: Int): ByteArray? = null
+                override suspend fun probePageDimensions(endpoint: ComicLanEndpoint, comicKey: String, pageIndex: Int): Pair<Int, Int>? = null
+            }
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener)
+            val manager = ComicLanLibraryManager(
+                store = store,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                storage = storage,
+                host = UnavailableComicLanHost,
+                client = fakeClient,
+                discovery = fakeDiscovery,
+                preferences = null,
+                scope = scope,
+                enableClientWatchdog = true,
+                clientWatchdogIntervalMillis = 1_000L,
+            )
+
+            assertTrue(manager.connect("192.168.1.50:41980", "123456"))
+            assertTrue(isListening, "Discovery listening should be active when connected outside the reader")
+            assertEquals(1, startListeningCalls)
+
+            manager.setReaderActive(true)
+            delay(150L)
+            assertTrue(!isListening, "Discovery listening must pause while reader is active")
+            assertEquals(1, stopListeningCalls)
+
+            manager.setReaderActive(false)
+            delay(150L)
+            assertTrue(isListening, "Discovery listening must resume when leaving the reader")
+            assertEquals(2, startListeningCalls)
+        } finally {
+            scope.cancel()
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
 }

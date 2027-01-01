@@ -678,6 +678,51 @@ class ComicReaderControllerTest {
         }
     }
 
+    @Test
+    fun pageCacheAvoidsRedundantProbeCallsAfterRenderAndWhenSingleMode() = runBlocking {
+        val sampleImg = requireNotNull(
+            decodeComicImageBitmap(
+                java.io.ByteArrayOutputStream().also { out ->
+                    val bi = java.awt.image.BufferedImage(64, 96, java.awt.image.BufferedImage.TYPE_INT_RGB)
+                    javax.imageio.ImageIO.write(bi, "png", out)
+                }.toByteArray(),
+            ),
+        )
+        var probeCalls = 0
+        val session = object : ComicBookSession {
+            override val format: ComicFormat = ComicFormat.CBZ
+            override val pageCount: Int = 10
+            override val pages: List<ComicPageEntry> = List(10) { idx ->
+                ComicPageEntry(idx, "p${idx + 1}.png", ComicPageType.STORY, false, null, null)
+            }
+            override val metadata = ComicBookMetadata(title = "Probe Test", manga = ComicMangaMode.NO)
+            override suspend fun readPageBytes(pageIndex: Int): ByteArray? = null
+            override suspend fun renderPage(pageIndex: Int, maxWidthPx: Int): ComicPageImage? = sampleImg
+            override suspend fun probePageDimensions(pageIndex: Int): Pair<Int, Int>? {
+                probeCalls++
+                return 64 to 96
+            }
+            override fun close() = Unit
+        }
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val cache = ComicPageCache(session, testScope)
+            assertNotNull(cache.getFullPage(2))
+            assertEquals(0, probeCalls, "getFullPage must reuse decoded/declared dimensions without probing")
+
+            cache.prefetchAround(2, probeAheadDimensions = false)
+            kotlinx.coroutines.delay(150L)
+            assertEquals(0, probeCalls, "prefetchAround with probeAheadDimensions=false must not probe upcoming pages")
+
+            cache.prefetchAround(2, probeAheadDimensions = true)
+            kotlinx.coroutines.delay(150L)
+            assertTrue(probeCalls > 0, "prefetchAround with probeAheadDimensions=true should probe undeclared pages for DOUBLE_SMART")
+            cache.clear()
+        } finally {
+            testScope.cancel()
+        }
+    }
+
     private class RenderingFakeComicSession(
         override val pageCount: Int,
         private val sample: ComicPageImage,
