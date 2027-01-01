@@ -15,10 +15,8 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
 private const val KEY_LAYOUT_MODE = "comic.reader.layout_mode"
-private const val KEY_FIT_MODE = "comic.reader.fit_mode"
-private const val KEY_MANUAL_ZOOM = "comic.reader.manual_zoom"
-private const val KEY_MANUAL_OFFSET_X = "comic.reader.manual_offset_x"
-private const val KEY_MANUAL_OFFSET_Y = "comic.reader.manual_offset_y"
+private const val KEY_PER_COMIC_VIEW_MODES = "comic.reader.per_comic_view_modes"
+private const val MAX_PER_COMIC_VIEW_MODES = 500
 private const val KEY_BACKDROP = "comic.reader.backdrop"
 private const val KEY_COVER_SOLO = "comic.reader.cover_solo"
 private const val KEY_LOUPE_ZOOM = "comic.reader.loupe_zoom"
@@ -76,37 +74,104 @@ class ComicReaderPreferences(
 
     fun saveLayoutMode(mode: ComicLayoutMode) = settings.setString(KEY_LAYOUT_MODE, mode.name)
 
-    fun loadFitMode(): ComicFitMode =
-        settings.string(KEY_FIT_MODE)?.let { raw ->
-            ComicFitMode.entries.firstOrNull { it.name == raw }
-        } ?: ComicFitMode.FIT_PAGE
+    private data class PerComicViewMode(
+        val fitMode: ComicFitMode = ComicFitMode.FIT_PAGE,
+        val manualTransform: ComicManualViewTransform = ComicManualViewTransform(),
+        val updatedAt: Long = 0L,
+    )
 
-    fun saveFitMode(mode: ComicFitMode) = settings.setString(KEY_FIT_MODE, mode.name)
-
-    fun loadManualTransform(): ComicManualViewTransform {
-        val rawScale = settings.float(KEY_MANUAL_ZOOM) ?: 1f
-        val rawX = settings.float(KEY_MANUAL_OFFSET_X) ?: 0f
-        val rawY = settings.float(KEY_MANUAL_OFFSET_Y) ?: 0f
-        return ComicManualViewTransform(
-            scale = if (rawScale.isFinite()) rawScale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM) else 1f,
-            offsetXNorm = if (rawX.isFinite()) rawX.coerceIn(-4f, 4f) else 0f,
-            offsetYNorm = if (rawY.isFinite()) rawY.coerceIn(-4f, 4f) else 0f,
+    private fun sanitizeManual(transform: ComicManualViewTransform): ComicManualViewTransform =
+        ComicManualViewTransform(
+            scale = if (transform.scale.isFinite()) {
+                transform.scale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM)
+            } else {
+                1f
+            },
+            offsetXNorm = if (transform.offsetXNorm.isFinite()) transform.offsetXNorm.coerceIn(-4f, 4f) else 0f,
+            offsetYNorm = if (transform.offsetYNorm.isFinite()) transform.offsetYNorm.coerceIn(-4f, 4f) else 0f,
         )
+
+    private fun loadPerComicViewModes(): LinkedHashMap<String, PerComicViewMode> {
+        val raw = settings.string(KEY_PER_COMIC_VIEW_MODES) ?: return LinkedHashMap()
+        if (raw.isBlank()) return LinkedHashMap()
+        val result = LinkedHashMap<String, PerComicViewMode>()
+        for (line in raw.lineSequence()) {
+            val parts = line.split('\t')
+            if (parts.size < 6) continue
+            val hashedKey = parts[0].trim()
+            if (hashedKey.isEmpty()) continue
+            val fit = ComicFitMode.entries.firstOrNull { it.name == parts[1] } ?: ComicFitMode.FIT_PAGE
+            val scale = parts[2].toFloatOrNull() ?: 1f
+            val offsetX = parts[3].toFloatOrNull() ?: 0f
+            val offsetY = parts[4].toFloatOrNull() ?: 0f
+            val updatedAt = parts[5].toLongOrNull() ?: 0L
+            val transform = sanitizeManual(
+                ComicManualViewTransform(scale = scale, offsetXNorm = offsetX, offsetYNorm = offsetY),
+            )
+            result[hashedKey] = PerComicViewMode(
+                fitMode = fit,
+                manualTransform = transform,
+                updatedAt = updatedAt,
+            )
+        }
+        return result
     }
 
-    fun saveManualTransform(transform: ComicManualViewTransform) {
-        val scale = if (transform.scale.isFinite()) {
-            transform.scale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM)
+    private fun savePerComicViewModes(map: Map<String, PerComicViewMode>) {
+        if (map.isEmpty()) {
+            settings.setString(KEY_PER_COMIC_VIEW_MODES, "")
+            return
+        }
+        val encoded = map.entries
+            .sortedByDescending { it.value.updatedAt }
+            .take(MAX_PER_COMIC_VIEW_MODES)
+            .joinToString("\n") { (key, value) ->
+                val t = sanitizeManual(value.manualTransform)
+                "$key\t${value.fitMode.name}\t${t.scale}\t${t.offsetXNorm}\t${t.offsetYNorm}\t${value.updatedAt}"
+            }
+        settings.setString(KEY_PER_COMIC_VIEW_MODES, encoded)
+    }
+
+    private fun updatePerComicViewMode(
+        comicKey: String,
+        transform: (PerComicViewMode) -> PerComicViewMode,
+    ) {
+        if (comicKey.isBlank()) return
+        val hashed = hashKey(comicKey)
+        val map = loadPerComicViewModes()
+        val prev = map[hashed] ?: PerComicViewMode()
+        val next = transform(prev)
+        val safeTransform = sanitizeManual(next.manualTransform)
+        if (next.fitMode == ComicFitMode.FIT_PAGE && safeTransform.isIdentity) {
+            if (map.remove(hashed) != null) {
+                savePerComicViewModes(map)
+            }
         } else {
-            1f
+            map[hashed] = PerComicViewMode(
+                fitMode = next.fitMode,
+                manualTransform = safeTransform,
+                updatedAt = Clock.System.now().toEpochMilliseconds(),
+            )
+            savePerComicViewModes(map)
         }
-        val offsetX = if (transform.offsetXNorm.isFinite()) transform.offsetXNorm.coerceIn(-4f, 4f) else 0f
-        val offsetY = if (transform.offsetYNorm.isFinite()) transform.offsetYNorm.coerceIn(-4f, 4f) else 0f
-        settings.batch {
-            setFloat(KEY_MANUAL_ZOOM, scale)
-            setFloat(KEY_MANUAL_OFFSET_X, offsetX)
-            setFloat(KEY_MANUAL_OFFSET_Y, offsetY)
-        }
+    }
+
+    fun loadFitMode(comicKey: String): ComicFitMode {
+        if (comicKey.isBlank()) return ComicFitMode.FIT_PAGE
+        return loadPerComicViewModes()[hashKey(comicKey)]?.fitMode ?: ComicFitMode.FIT_PAGE
+    }
+
+    fun saveFitMode(comicKey: String, mode: ComicFitMode) {
+        updatePerComicViewMode(comicKey) { it.copy(fitMode = mode) }
+    }
+
+    fun loadManualTransform(comicKey: String): ComicManualViewTransform {
+        if (comicKey.isBlank()) return ComicManualViewTransform()
+        return loadPerComicViewModes()[hashKey(comicKey)]?.manualTransform ?: ComicManualViewTransform()
+    }
+
+    fun saveManualTransform(comicKey: String, transform: ComicManualViewTransform) {
+        updatePerComicViewMode(comicKey) { it.copy(manualTransform = sanitizeManual(transform)) }
     }
 
     fun loadBackdrop(): ComicBackdropPreset =

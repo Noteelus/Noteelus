@@ -1479,6 +1479,7 @@ fun ComicLibraryWorkspace(
                     openSession = { onProg -> openSessionForItem(currentItem, onProg) },
                     sessionKey = "${currentItem.storedName}:${currentItem.path}:${activePlaylist.startPageOverride ?: -1}",
                     preferences = preferences,
+                    comicPrefsKey = currentItem.storedName.ifBlank { currentItem.uniqueKey },
                     isTouch = !platformIsDesktop(),
                     isFullScreen = comicFullScreen,
                     onToggleFullScreen = { comicFullScreen = !comicFullScreen },

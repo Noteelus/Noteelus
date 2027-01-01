@@ -980,6 +980,7 @@ private fun TinyTabContentStage(
                 },
                 sessionKey = progressKey,
                 preferences = comicReaderPreferences,
+                comicPrefsKey = progressKey,
                 isTouch = isTouch,
                 isFullScreen = isWindowFullScreen,
                 onToggleFullScreen = onToggleWindowFullScreen,

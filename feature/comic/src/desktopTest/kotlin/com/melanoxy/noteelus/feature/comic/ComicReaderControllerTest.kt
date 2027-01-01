@@ -509,6 +509,7 @@ class ComicReaderControllerTest {
         val controller = ComicReaderController(
             scope = this,
             preferences = prefs,
+            comicKey = "comic-a",
         )
         controller.viewportWidthPx = 1000f
         controller.viewportHeightPx = 1200f
@@ -542,8 +543,10 @@ class ComicReaderControllerTest {
         assertEquals(1.8f, saved.scale, 0.001f)
         assertEquals(0.15f, saved.offsetXNorm, 0.001f)
         assertEquals(-0.03f, saved.offsetYNorm, 0.001f)
-        assertEquals(saved, prefs.loadManualTransform())
-        assertEquals(ComicFitMode.MANUAL, prefs.loadFitMode())
+        assertEquals(saved, prefs.loadManualTransform("comic-a"))
+        assertEquals(ComicFitMode.MANUAL, prefs.loadFitMode("comic-a"))
+        assertEquals(ComicFitMode.FIT_PAGE, prefs.loadFitMode("comic-b"))
+        assertTrue(prefs.loadManualTransform("comic-b").isIdentity)
 
         assertTrue(controller.stepForward(useSmartScroll = true))
         assertEquals(1, controller.currentPageIndex)
@@ -575,6 +578,26 @@ class ComicReaderControllerTest {
         assertEquals(ComicFitMode.MANUAL, controller.fitMode)
         assertFalse(controller.isManualAdjusting)
         assertEquals(saved, controller.manualTransform)
+
+        // Opening a different comic starts cleanly at FIT_PAGE + identity transform
+        val otherController = ComicReaderController(
+            scope = this,
+            preferences = prefs,
+            comicKey = "comic-b",
+        )
+        assertEquals(ComicFitMode.FIT_PAGE, otherController.fitMode)
+        assertTrue(otherController.manualTransform.isIdentity)
+        otherController.close()
+
+        // Reopening comic-a restores its MANUAL mode and saved framing
+        val reopenedA = ComicReaderController(
+            scope = this,
+            preferences = prefs,
+            comicKey = "comic-a",
+        )
+        assertEquals(ComicFitMode.MANUAL, reopenedA.fitMode)
+        assertEquals(saved, reopenedA.manualTransform)
+        reopenedA.close()
 
         controller.close()
         testScheduler.advanceUntilIdle()

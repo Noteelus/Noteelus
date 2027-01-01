@@ -65,6 +65,7 @@ fun computeSmartVerticalStep(
 class ComicReaderController(
     private val scope: CoroutineScope,
     private val preferences: ComicReaderPreferences?,
+    private val comicKey: String = "",
     initialPage: Int = 0,
     initialBookmarks: List<Int> = emptyList(),
     initialDirectionOverride: ComicReadingDirection? = null,
@@ -91,9 +92,13 @@ class ComicReaderController(
 
     var layoutMode by mutableStateOf(preferences?.loadLayoutMode() ?: ComicLayoutMode.SINGLE)
         private set
-    var fitMode by mutableStateOf(preferences?.loadFitMode() ?: ComicFitMode.FIT_PAGE)
+    var fitMode by mutableStateOf(
+        comicKey.takeIf { it.isNotBlank() }?.let { preferences?.loadFitMode(it) } ?: ComicFitMode.FIT_PAGE,
+    )
         private set
-    var manualTransform by mutableStateOf(preferences?.loadManualTransform() ?: ComicManualViewTransform())
+    var manualTransform by mutableStateOf(
+        comicKey.takeIf { it.isNotBlank() }?.let { preferences?.loadManualTransform(it) } ?: ComicManualViewTransform(),
+    )
         private set
     var isManualAdjusting by mutableStateOf(false)
         private set
@@ -380,6 +385,18 @@ class ComicReaderController(
         setLayout(if (layoutMode == ComicLayoutMode.DOUBLE_SMART) ComicLayoutMode.SINGLE else ComicLayoutMode.DOUBLE_SMART)
     }
 
+    private fun persistFitMode(mode: ComicFitMode) {
+        if (comicKey.isNotBlank()) {
+            preferences?.saveFitMode(comicKey, mode)
+        }
+    }
+
+    private fun persistManualTransform(transform: ComicManualViewTransform) {
+        if (comicKey.isNotBlank()) {
+            preferences?.saveManualTransform(comicKey, transform)
+        }
+    }
+
     fun setFit(mode: ComicFitMode) {
         if (mode == ComicFitMode.MANUAL) {
             if (fitMode == ComicFitMode.MANUAL) {
@@ -398,15 +415,15 @@ class ComicReaderController(
                     offsetYNorm = (panOffset.y / viewportHeightPx).coerceIn(-4f, 4f),
                 )
                 fitMode = ComicFitMode.MANUAL
-                preferences?.saveFitMode(ComicFitMode.MANUAL)
+                persistFitMode(ComicFitMode.MANUAL)
                 beginManualAdjust(restoreFitOnCancel = previousFit, initialDraft = seeded)
             } else if (manualTransform.isIdentity) {
                 fitMode = ComicFitMode.MANUAL
-                preferences?.saveFitMode(ComicFitMode.MANUAL)
+                persistFitMode(ComicFitMode.MANUAL)
                 beginManualAdjust(restoreFitOnCancel = previousFit)
             } else {
                 fitMode = ComicFitMode.MANUAL
-                preferences?.saveFitMode(ComicFitMode.MANUAL)
+                persistFitMode(ComicFitMode.MANUAL)
                 isManualAdjusting = false
                 fitModeBeforeManualAdjust = null
                 resetViewTransform()
@@ -415,7 +432,7 @@ class ComicReaderController(
             isManualAdjusting = false
             fitModeBeforeManualAdjust = null
             fitMode = mode
-            preferences?.saveFitMode(mode)
+            persistFitMode(mode)
             resetViewTransform()
         }
     }
@@ -432,7 +449,7 @@ class ComicReaderController(
         if (fitMode != ComicFitMode.MANUAL) {
             fitModeBeforeManualAdjust = restoreFitOnCancel ?: fitMode
             fitMode = ComicFitMode.MANUAL
-            preferences?.saveFitMode(ComicFitMode.MANUAL)
+            persistFitMode(ComicFitMode.MANUAL)
         } else {
             fitModeBeforeManualAdjust = restoreFitOnCancel
         }
@@ -473,8 +490,8 @@ class ComicReaderController(
         val committed = sanitizeManualTransform(manualAdjustDraft)
         manualTransform = committed
         manualAdjustDraft = committed
-        preferences?.saveManualTransform(committed)
-        preferences?.saveFitMode(ComicFitMode.MANUAL)
+        persistManualTransform(committed)
+        persistFitMode(ComicFitMode.MANUAL)
         fitModeBeforeManualAdjust = null
         isManualAdjusting = false
         resetViewTransform()
@@ -486,7 +503,7 @@ class ComicReaderController(
         fitModeBeforeManualAdjust = null
         if (revertFit != null) {
             fitMode = revertFit
-            preferences?.saveFitMode(revertFit)
+            persistFitMode(revertFit)
         }
         manualAdjustDraft = manualTransform
         resetViewTransform()
@@ -496,7 +513,7 @@ class ComicReaderController(
         val identity = ComicManualViewTransform()
         manualTransform = identity
         manualAdjustDraft = identity
-        preferences?.saveManualTransform(identity)
+        persistManualTransform(identity)
         resetViewTransform()
     }
 

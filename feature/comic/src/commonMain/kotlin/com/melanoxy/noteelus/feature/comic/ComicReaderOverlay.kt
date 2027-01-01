@@ -168,6 +168,7 @@ fun ComicReaderOverlay(
     openSession: suspend (onDownloadProgress: (Float?) -> Unit) -> ComicBookSession?,
     sessionKey: Any,
     preferences: ComicReaderPreferences?,
+    comicPrefsKey: String = sessionKey.toString(),
     isTouch: Boolean,
     isFullScreen: Boolean,
     onToggleFullScreen: (() -> Unit)?,
@@ -198,10 +199,11 @@ fun ComicReaderOverlay(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val controller = remember(sessionKey) {
+    val controller = remember(sessionKey, comicPrefsKey) {
         ComicReaderController(
             scope = scope,
             preferences = preferences,
+            comicKey = comicPrefsKey,
             initialPage = initialPage,
             initialBookmarks = initialBookmarks,
             initialDirectionOverride = initialDirectionOverride,
