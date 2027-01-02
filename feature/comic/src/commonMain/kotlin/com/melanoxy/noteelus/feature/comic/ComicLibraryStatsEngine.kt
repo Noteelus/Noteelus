@@ -958,7 +958,7 @@ object ComicLibraryStatsEngine {
                     val trimmed = part.trim()
                     val norm = normalizeComicSearchText(trimmed)
                     if (norm.length < 3 || !seen.add(norm)) continue
-                    displayByNorm.putIfAbsent(norm, trimmed)
+                    if (norm !in displayByNorm) displayByNorm[norm] = trimmed
                     unitsByNorm.getOrPut(norm) { ArrayList() } += u
                 }
             }
@@ -986,7 +986,7 @@ object ComicLibraryStatsEngine {
             val pub = u.group.mergedMetadata?.publisher?.trim()?.takeIf { it.length >= 2 } ?: continue
             val norm = normalizeComicSearchText(pub)
             if (norm.isEmpty()) continue
-            displayByNorm.putIfAbsent(norm, pub)
+            if (norm !in displayByNorm) displayByNorm[norm] = pub
             unitsByNorm.getOrPut(norm) { ArrayList() } += u
         }
         return unitsByNorm.entries
