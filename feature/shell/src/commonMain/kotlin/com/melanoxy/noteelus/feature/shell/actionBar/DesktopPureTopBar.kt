@@ -112,7 +112,11 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.core.common.getPlatform
 import com.melanoxy.noteelus.core.designsystem.menu.commandKeysName
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.data.localai.RagPassage
+import com.melanoxy.noteelus.data.search.DeepSearchCorpus
+import com.melanoxy.noteelus.feature.shell.localai.AskNotesRagCard
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileTypePdf
@@ -138,6 +142,7 @@ import com.melanoxy.noteelus.core.resources.action_item_agenda
 import com.melanoxy.noteelus.core.resources.action_item_files
 import com.melanoxy.noteelus.core.resources.action_item_comic_library
 import com.melanoxy.noteelus.core.resources.action_item_notes_map
+import com.melanoxy.noteelus.core.resources.local_ai_translator_title
 import com.melanoxy.noteelus.core.resources.action_item_import_note
 import com.melanoxy.noteelus.core.resources.action_item_new_note
 import com.melanoxy.noteelus.core.resources.file_name_untitled
@@ -434,6 +439,15 @@ fun DesktopPureTopBar(
         closePalette()
     }
 
+    fun openRagPassage(passage: RagPassage) {
+        if (passage.spaceId != null) {
+            actionBarUiState.onActionClick(ActionBarAction.SelectSpaceAndOpenNote(passage.spaceId!!, passage.noteId))
+        } else {
+            actionBarUiState.onActionClick(ActionBarAction.OpenSharedNote(passage.noteId))
+        }
+        closePalette()
+    }
+
     val searchShape = RoundedCornerShape(8.dp)
     val omnibarLabel = stringResource(Res.string.top_bar_search_a11y)
     val interactionSource = remember { MutableInteractionSource() }
@@ -662,6 +676,8 @@ fun DesktopPureTopBar(
                     activeSpaceName = activeSpaceName,
                     defaultAccent = defaultAccent,
                     recentNotes = recentNotes,
+                    deepSearchCorpus = deepSearchCorpus,
+                    noteUuidByNoteId = noteUuidByNoteId,
                     deepResults = deepResults,
                     flatOccurrences = flatOccurrences,
                     comicHits = comicHits,
@@ -670,6 +686,7 @@ fun DesktopPureTopBar(
                     onSelectRecentNote = ::openRecentNote,
                     onSelectOccurrence = ::openOccurrence,
                     onSelectComicHit = ::openComicHit,
+                    onOpenRagPassage = ::openRagPassage,
                     onDismiss = ::closePalette,
                     onAction = { action ->
                         actionBarUiState.onActionClick(action)
@@ -696,6 +713,8 @@ private fun QuickCommandPaletteMenu(
     activeSpaceName: String,
     defaultAccent: AccentColor,
     recentNotes: List<QuickSearchNoteItem>,
+    deepSearchCorpus: DeepSearchCorpus,
+    noteUuidByNoteId: Map<Long, String>,
     deepResults: DeepSearchResults,
     flatOccurrences: List<DeepSearchOccurrence>,
     comicHits: List<QuickPaletteComicHit>,
@@ -704,6 +723,7 @@ private fun QuickCommandPaletteMenu(
     onSelectRecentNote: (QuickSearchNoteItem) -> Unit,
     onSelectOccurrence: (DeepSearchOccurrence) -> Unit,
     onSelectComicHit: (QuickPaletteComicHit) -> Unit,
+    onOpenRagPassage: (RagPassage) -> Unit,
     onDismiss: () -> Unit,
     onAction: (ActionBarAction) -> Unit,
     onToggleFindInNote: () -> Unit,
@@ -744,6 +764,8 @@ private fun QuickCommandPaletteMenu(
                     onScopeChange = onScopeChange,
                     activeSpaceName = activeSpaceName,
                     defaultAccent = defaultAccent,
+                    deepSearchCorpus = deepSearchCorpus,
+                    noteUuidByNoteId = noteUuidByNoteId,
                     deepResults = deepResults,
                     flatOccurrences = flatOccurrences,
                     comicHits = comicHits,
@@ -751,6 +773,7 @@ private fun QuickCommandPaletteMenu(
                     onHoverIndex = onHoverIndex,
                     onSelectOccurrence = onSelectOccurrence,
                     onSelectComicHit = onSelectComicHit,
+                    onOpenRagPassage = onOpenRagPassage,
                     onAction = onAction,
                     onToggleFindInNote = onToggleFindInNote,
                 )
@@ -903,6 +926,11 @@ private fun EmptyQuickPaletteContent(
             onClick = { onAction(ActionBarAction.OpenComicLibrary) },
         )
         QuickActionRow(
+            label = stringResource(Res.string.local_ai_translator_title),
+            icon = LocalTranslateIcon,
+            onClick = { onAction(ActionBarAction.OpenLocalTranslator) },
+        )
+        QuickActionRow(
             label = stringResource(Res.string.action_item_import_note),
             icon = ActionbarIconPack.FileSymlink,
             onClick = { onAction(ActionBarAction.ImportNote) },
@@ -925,6 +953,8 @@ private fun ExpandedDeepSearchContent(
     onScopeChange: (DeepSearchScope) -> Unit,
     activeSpaceName: String,
     defaultAccent: AccentColor,
+    deepSearchCorpus: DeepSearchCorpus,
+    noteUuidByNoteId: Map<Long, String>,
     deepResults: DeepSearchResults,
     flatOccurrences: List<DeepSearchOccurrence>,
     comicHits: List<QuickPaletteComicHit>,
@@ -932,6 +962,7 @@ private fun ExpandedDeepSearchContent(
     onHoverIndex: (Int) -> Unit,
     onSelectOccurrence: (DeepSearchOccurrence) -> Unit,
     onSelectComicHit: (QuickPaletteComicHit) -> Unit,
+    onOpenRagPassage: (RagPassage) -> Unit,
     onAction: (ActionBarAction) -> Unit,
     onToggleFindInNote: () -> Unit,
 ) {
@@ -973,6 +1004,16 @@ private fun ExpandedDeepSearchContent(
         )
 
         HorizontalDivider(color = Notee.colors.cardBorder)
+
+        // 1b. Local Mini-RAG: Ask my notes (EmbeddingGemma + Qwen3-1.7B)
+        AskNotesRagCard(
+            query = query,
+            scope = scope,
+            corpus = deepSearchCorpus,
+            noteUuidByNoteId = noteUuidByNoteId,
+            lexicalResults = deepResults,
+            onOpenPassage = onOpenRagPassage,
+        )
 
         // 2. Space-grouped occurrence list (plain Column + verticalScroll avoids SubcomposeLayout intrinsic crash)
         if (flatOccurrences.isEmpty() && comicHits.isEmpty()) {
@@ -1105,6 +1146,10 @@ private fun ExpandedDeepSearchContent(
                     label = stringResource(Res.string.action_item_comic_library),
                     shortcut = KeyShortcut.COMIC_LIBRARY.keysName(),
                     onClick = { onAction(ActionBarAction.OpenComicLibrary) },
+                )
+                QuickActionChip(
+                    label = stringResource(Res.string.local_ai_translator_title),
+                    onClick = { onAction(ActionBarAction.OpenLocalTranslator) },
                 )
                 QuickActionChip(
                     label = stringResource(Res.string.action_item_import_note),

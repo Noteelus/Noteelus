@@ -214,6 +214,8 @@ import com.melanoxy.noteelus.core.common.getPluralString
 import com.melanoxy.noteelus.feature.shell.explorer.NoteElement
 import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarAction
+import com.melanoxy.noteelus.feature.shell.localai.LocalTranslatorDialog
+import com.melanoxy.noteelus.core.resources.local_ai_saved_as_note
 import com.melanoxy.noteelus.core.common.platformIsDesktop
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionBarUiState
 import com.melanoxy.noteelus.feature.shell.actionBar.ActionPanelSlot
@@ -1746,6 +1748,7 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             ActionBarAction.OpenAgenda -> toggleAgenda()
             ActionBarAction.OpenNotesMap -> toggleNotesMap()
             ActionBarAction.OpenComicLibrary -> toggleComicLibrary()
+            ActionBarAction.OpenLocalTranslator -> openLocalTranslator()
             //---
             ActionBarAction.BookmarkCurrentNote -> {
                 val openNoteId = noteEditorSession.editorStateFlow.value.noteId
@@ -4794,6 +4797,30 @@ class SharedComponentViewModel(private val isDesktop: Boolean = platformIsDeskto
             } ?: return@launch
             explorerElementSelectedMutableStateFlow.value = copy
         }
+    }
+
+    private fun openLocalTranslator(initialText: String = "", autoTranslate: Boolean = false) {
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                wholeContent = { steps ->
+                    LocalTranslatorDialog(
+                        initialSourceText = initialText,
+                        autoTranslateOnOpen = autoTranslate,
+                        onSaveAsNote = { title, body ->
+                            viewModelScope.launch {
+                                val place = noteEditorSession.editorStateFlow.value.place
+                                    ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+                                if (place != null) {
+                                    noteRepository.importNotes(place, listOf(title to body))
+                                    noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.local_ai_saved_as_note))
+                                }
+                            }
+                        },
+                        onDismiss = { steps.show(null) },
+                    )
+                },
+            ),
+        )
     }
 
     private fun createNewNoteAt(place: NotePlace) {

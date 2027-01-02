@@ -41,6 +41,8 @@ sealed class ActionBarAction {
     object OpenNotesMap : ActionBarAction()
     // « Bibliothèque »: dedicated comic library workspace
     object OpenComicLibrary : ActionBarAction()
+    // Local offline translator (Mini DeepL local powered by Qwen3-1.7B)
+    object OpenLocalTranslator : ActionBarAction()
     object CreateNewNote : ActionBarAction()
     object CreateNewWhiteboard : ActionBarAction()
     object BookmarkCurrentNote : ActionBarAction()
