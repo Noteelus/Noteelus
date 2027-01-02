@@ -1,3 +1,3 @@
 package com.melanoxy.noteelus.core.common
 
-actual fun getAppVersion(): String = "1.0.383"
+actual fun getAppVersion(): String = "1.0.384"
