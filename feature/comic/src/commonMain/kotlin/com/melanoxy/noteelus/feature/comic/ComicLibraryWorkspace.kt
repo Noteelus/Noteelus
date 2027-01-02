@@ -27,6 +27,7 @@ import com.melanoxy.noteelus.core.platform.ComicBookSession
 import com.melanoxy.noteelus.core.platform.ComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.ComicExternalSource
 import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.FileOpener
 import com.melanoxy.noteelus.core.platform.FileSaver
 import com.melanoxy.noteelus.core.platform.FileStorageManager
@@ -87,6 +88,23 @@ data class LibraryWorkspaceSnapshot(
     val items: List<ComicLibraryItem> = emptyList(),
     val visibleItems: List<ComicLibraryItem> = items,
     val externalEntryByUniqueKey: Map<String, ComicExternalIndexEntry> = emptyMap(),
+    val hasMultipleExternalSources: Boolean = false,
+)
+
+internal class DerivedCacheEntry(
+    val items: List<ComicLibraryItem>,
+    val filter: ComicLibraryFilter,
+    val query: String,
+    val sortOrder: ComicLibrarySort,
+    val viewMode: ComicLibraryViewMode,
+    val folderPath: List<String>,
+    val standaloneLabel: String,
+    val dismissedContinue: Map<String, Long>,
+    val ignoredContinue: Set<String>,
+    val semanticHits: Map<String, ComicSemanticHit>,
+    val forceShowSemanticAsMatch: Boolean,
+    val readingOrders: List<ComicReadingOrderDto>,
+    val state: DerivedLibraryState,
 )
 
 /**
@@ -113,6 +131,18 @@ internal class ComicLibrarySessionCache {
     var snapshotHiddenKeys: Set<String> = emptySet()
     var snapshot: LibraryWorkspaceSnapshot? = null
 
+    var filteredRoOrders: List<ComicReadingOrderDto>? = null
+    var filteredRoAllItems: List<ComicLibraryItem>? = null
+    var filteredRoHiddenKeys: Set<String> = emptySet()
+    var filteredRoResult: List<ComicReadingOrderDto>? = null
+
+    var countsItems: List<ComicLibraryItem>? = null
+    var countsValue: ComicLibraryCounts? = null
+    var continueItems: List<ComicLibraryItem>? = null
+    var continueDismissed: Map<String, Long>? = null
+    var continueIgnored: Set<String>? = null
+    var continueValue: List<ComicContinueEntry>? = null
+
     var derivedItems: List<ComicLibraryItem>? = null
     var derivedFilter: ComicLibraryFilter? = null
     var derivedQuery: String? = null
@@ -125,8 +155,237 @@ internal class ComicLibrarySessionCache {
     var derivedSemanticHits: Map<String, ComicSemanticHit>? = null
     var derivedReadingOrders: List<ComicReadingOrderDto>? = null
     var derivedState: DerivedLibraryState? = null
+    val derivedLru: MutableList<DerivedCacheEntry> = ArrayList(6)
     var selectedContinueEntry: ContinueCarouselSelection? = null
     var lastAutoSemanticSignature: String? = null
+
+    fun peekDerivedLru(
+        items: List<ComicLibraryItem>,
+        filter: ComicLibraryFilter,
+        query: String,
+        sortOrder: ComicLibrarySort,
+        viewMode: ComicLibraryViewMode,
+        folderPath: List<String>,
+        standaloneLabel: String,
+        dismissedContinue: Map<String, Long>,
+        ignoredContinue: Set<String>,
+        semanticHits: Map<String, ComicSemanticHit>,
+        forceShowSemanticAsMatch: Boolean,
+        readingOrders: List<ComicReadingOrderDto>,
+        needAllSeriesGroups: Boolean,
+    ): DerivedLibraryState? {
+        for (i in derivedLru.lastIndex downTo 0) {
+            val e = derivedLru[i]
+            if (e.items === items &&
+                e.filter == filter &&
+                e.query == query &&
+                e.sortOrder == sortOrder &&
+                e.viewMode == viewMode &&
+                e.folderPath == folderPath &&
+                e.standaloneLabel == standaloneLabel &&
+                e.dismissedContinue == dismissedContinue &&
+                e.ignoredContinue == ignoredContinue &&
+                e.semanticHits == semanticHits &&
+                e.forceShowSemanticAsMatch == forceShowSemanticAsMatch &&
+                e.readingOrders === readingOrders &&
+                (!needAllSeriesGroups || e.state.allSeriesGroups.isNotEmpty())
+            ) {
+                return e.state
+            }
+        }
+        return null
+    }
+
+    fun findDerivedLru(
+        items: List<ComicLibraryItem>,
+        filter: ComicLibraryFilter,
+        query: String,
+        sortOrder: ComicLibrarySort,
+        viewMode: ComicLibraryViewMode,
+        folderPath: List<String>,
+        standaloneLabel: String,
+        dismissedContinue: Map<String, Long>,
+        ignoredContinue: Set<String>,
+        semanticHits: Map<String, ComicSemanticHit>,
+        forceShowSemanticAsMatch: Boolean,
+        readingOrders: List<ComicReadingOrderDto>,
+        needAllSeriesGroups: Boolean,
+    ): DerivedLibraryState? {
+        for (i in derivedLru.lastIndex downTo 0) {
+            val e = derivedLru[i]
+            if (e.items === items &&
+                e.filter == filter &&
+                e.query == query &&
+                e.sortOrder == sortOrder &&
+                e.viewMode == viewMode &&
+                e.folderPath == folderPath &&
+                e.standaloneLabel == standaloneLabel &&
+                e.dismissedContinue == dismissedContinue &&
+                e.ignoredContinue == ignoredContinue &&
+                e.semanticHits == semanticHits &&
+                e.forceShowSemanticAsMatch == forceShowSemanticAsMatch &&
+                e.readingOrders === readingOrders &&
+                (!needAllSeriesGroups || e.state.allSeriesGroups.isNotEmpty())
+            ) {
+                if (i != derivedLru.lastIndex) {
+                    derivedLru.removeAt(i)
+                    derivedLru.add(e)
+                }
+                return e.state
+            }
+        }
+        return null
+    }
+
+    fun findCounts(items: List<ComicLibraryItem>): ComicLibraryCounts? {
+        if (countsItems === items) return countsValue
+        for (i in derivedLru.lastIndex downTo 0) {
+            val e = derivedLru[i]
+            if (e.items === items) return e.state.counts
+        }
+        return null
+    }
+
+    fun findContinueEntries(
+        items: List<ComicLibraryItem>,
+        dismissed: Map<String, Long>,
+        ignored: Set<String>,
+    ): List<ComicContinueEntry>? {
+        if (continueItems === items && continueDismissed == dismissed && continueIgnored == ignored) {
+            return continueValue
+        }
+        for (i in derivedLru.lastIndex downTo 0) {
+            val e = derivedLru[i]
+            if (e.items === items && e.dismissedContinue == dismissed && e.ignoredContinue == ignored) {
+                return e.state.continueEntries
+            }
+        }
+        return null
+    }
+
+    fun findAllSeriesGroups(
+        items: List<ComicLibraryItem>,
+        standaloneLabel: String,
+    ): List<ComicSeriesGroup>? {
+        val active = derivedState?.allSeriesGroups
+        if (derivedItems === items && derivedStandaloneLabel == standaloneLabel && !active.isNullOrEmpty()) {
+            return active
+        }
+        for (i in derivedLru.lastIndex downTo 0) {
+            val e = derivedLru[i]
+            if (e.items === items && e.standaloneLabel == standaloneLabel && e.state.allSeriesGroups.isNotEmpty()) {
+                return e.state.allSeriesGroups
+            }
+        }
+        return null
+    }
+
+    fun recordActiveDerived(
+        items: List<ComicLibraryItem>,
+        filter: ComicLibraryFilter,
+        query: String,
+        sortOrder: ComicLibrarySort,
+        viewMode: ComicLibraryViewMode,
+        folderPath: List<String>,
+        standaloneLabel: String,
+        dismissedContinue: Map<String, Long>,
+        ignoredContinue: Set<String>,
+        semanticHits: Map<String, ComicSemanticHit>,
+        readingOrders: List<ComicReadingOrderDto>,
+        state: DerivedLibraryState,
+    ) {
+        countsItems = items
+        countsValue = state.counts
+        continueItems = items
+        continueDismissed = dismissedContinue
+        continueIgnored = ignoredContinue
+        continueValue = state.continueEntries
+        derivedItems = items
+        derivedFilter = filter
+        derivedQuery = query
+        derivedSortOrder = sortOrder
+        derivedViewMode = viewMode
+        derivedFolderPath = folderPath
+        derivedStandaloneLabel = standaloneLabel
+        derivedDismissedContinue = dismissedContinue
+        derivedIgnoredContinue = ignoredContinue
+        derivedSemanticHits = semanticHits
+        derivedReadingOrders = readingOrders
+        derivedState = state
+    }
+
+    fun putDerivedLru(entry: DerivedCacheEntry) {
+        for (i in derivedLru.lastIndex downTo 0) {
+            val e = derivedLru[i]
+            if (e.items === entry.items &&
+                e.filter == entry.filter &&
+                e.query == entry.query &&
+                e.sortOrder == entry.sortOrder &&
+                e.viewMode == entry.viewMode &&
+                e.folderPath == entry.folderPath &&
+                e.standaloneLabel == entry.standaloneLabel &&
+                e.dismissedContinue == entry.dismissedContinue &&
+                e.ignoredContinue == entry.ignoredContinue &&
+                e.semanticHits == entry.semanticHits &&
+                e.forceShowSemanticAsMatch == entry.forceShowSemanticAsMatch &&
+                e.readingOrders === entry.readingOrders
+            ) {
+                derivedLru.removeAt(i)
+                break
+            }
+        }
+        if (derivedLru.size >= 6) {
+            derivedLru.removeAt(0)
+        }
+        derivedLru.add(entry)
+    }
+}
+
+/**
+ * Patches only [ComicLibraryItem.isHidden] on items whose hidden status actually changed,
+ * preserving object identity (and `lazy` caches) of all untouched [ComicLibraryItem]s.
+ */
+internal fun patchSnapshotHiddenFlags(
+    prevSnapshot: LibraryWorkspaceSnapshot,
+    hiddenMatcher: ComicHiddenMatcher,
+): LibraryWorkspaceSnapshot {
+    val prevItems = prevSnapshot.items
+    val evaluator = if (hiddenMatcher.isEmpty) null else hiddenMatcher.createBatchEvaluator()
+    var patchedList: ArrayList<ComicLibraryItem>? = null
+    var anyHidden = false
+    for (i in prevItems.indices) {
+        val item = prevItems[i]
+        val nextHidden = evaluator != null && evaluator.isItemHidden(item)
+        if (nextHidden) anyHidden = true
+        if (nextHidden != item.isHidden) {
+            if (patchedList == null) {
+                patchedList = ArrayList<ComicLibraryItem>(prevItems.size).apply {
+                    for (j in 0 until i) add(prevItems[j])
+                }
+            }
+            patchedList.add(item.copy(isHidden = nextHidden))
+        } else {
+            patchedList?.add(item)
+        }
+    }
+    val nextItems = patchedList ?: prevItems
+    val nextVisible = if (!anyHidden) {
+        nextItems
+    } else if (patchedList == null && prevSnapshot.visibleItems !== prevSnapshot.items) {
+        prevSnapshot.visibleItems
+    } else {
+        nextItems.filterNot { it.isHidden }
+    }
+    return if (patchedList == null && nextVisible === prevSnapshot.visibleItems) {
+        prevSnapshot
+    } else {
+        LibraryWorkspaceSnapshot(
+            items = nextItems,
+            visibleItems = nextVisible,
+            externalEntryByUniqueKey = prevSnapshot.externalEntryByUniqueKey,
+            hasMultipleExternalSources = prevSnapshot.hasMultipleExternalSources,
+        )
+    }
 }
 
 /**
@@ -167,6 +426,7 @@ internal fun patchSnapshotCoverPaths(
             items = patchedList,
             visibleItems = patchedVisible,
             externalEntryByUniqueKey = prevSnapshot.externalEntryByUniqueKey,
+            hasMultipleExternalSources = prevSnapshot.hasMultipleExternalSources,
         )
     }
 }
@@ -229,8 +489,17 @@ fun buildLibraryWorkspaceSnapshot(
 
     val entryByUniqueKey = HashMap<String, ComicExternalIndexEntry>(externalEntries.size * 2)
     val externalItems = ArrayList<ComicLibraryItem>(externalEntries.size)
+    var firstExternalSourceId: String? = null
+    var hasMultipleExternalSources = false
     for (entry in externalEntries) {
         entryByUniqueKey[entry.uniqueKey] = entry
+        if (!hasMultipleExternalSources) {
+            if (firstExternalSourceId == null) {
+                firstExternalSourceId = entry.sourceId
+            } else if (entry.sourceId != firstExternalSourceId) {
+                hasMultipleExternalSources = true
+            }
+        }
         val source = externalSourceById[entry.sourceId]
         val saved = comicStates[entry.key]
         val meta = entry.metadata?.toModel()
@@ -289,6 +558,7 @@ fun buildLibraryWorkspaceSnapshot(
         items = allItems,
         visibleItems = visibleItems,
         externalEntryByUniqueKey = entryByUniqueKey,
+        hasMultipleExternalSources = hasMultipleExternalSources,
     )
 }
 
@@ -370,8 +640,20 @@ fun ComicLibraryWorkspace(
     var hiddenSystemKind by remember(hiddenLock) {
         mutableStateOf<com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind?>(null)
     }
+    var hiddenSystemKindKnown by remember(hiddenLock) { mutableStateOf(hiddenLock == null) }
+    LaunchedEffect(hiddenLock) {
+        if (hiddenLock != null) {
+            hiddenSystemKind = withContext(IoDispatcher) { hiddenLock.availableSystemKind() }
+            hiddenSystemKindKnown = true
+        }
+    }
+    val hiddenNeedsPasswordSetup = hiddenLock != null &&
+        hiddenSystemKindKnown &&
+        !hiddenLockState.hasPassword &&
+        !(hiddenSystemKind != null && hiddenLockState.systemUnlockEnabled)
+    val latestHiddenNeedsPasswordSetup by rememberUpdatedState(hiddenNeedsPasswordSetup)
     val requestHideRule: (String, String) -> Unit = { key, label ->
-        if (hiddenLock?.needsPasswordSetup == true) {
+        if (latestHiddenNeedsPasswordSetup) {
             pendingHideAction = key to label
             hiddenPasswordDialogMode = ComicHiddenPasswordDialogMode.Setup
         } else {
@@ -382,10 +664,17 @@ fun ComicLibraryWorkspace(
         if (hiddenToggleSignal > 0 && hiddenLock != null) {
             if (hiddenLock.state.value.isUnlocked) {
                 hiddenLock.lock()
-            } else if (hiddenLock.needsPasswordSetup) {
-                hiddenPasswordDialogMode = ComicHiddenPasswordDialogMode.Setup
             } else {
-                showHiddenUnlockDialog = true
+                val needsSetup = if (hiddenSystemKindKnown) {
+                    hiddenNeedsPasswordSetup
+                } else {
+                    withContext(IoDispatcher) { hiddenLock.needsPasswordSetup }
+                }
+                if (needsSetup) {
+                    hiddenPasswordDialogMode = ComicHiddenPasswordDialogMode.Setup
+                } else {
+                    showHiddenUnlockDialog = true
+                }
             }
         }
     }
@@ -423,11 +712,6 @@ fun ComicLibraryWorkspace(
     var activeComicPlaylist by remember { mutableStateOf<ActiveComicLaunch?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(sourcesDialogOpen, hiddenLock) {
-        if (sourcesDialogOpen && hiddenLock != null && hiddenSystemKind == null) {
-            hiddenSystemKind = withContext(IoDispatcher) { hiddenLock.availableSystemKind() }
-        }
-    }
     var offlineRequisitionItemKey by remember { mutableStateOf<String?>(null) }
     var duplicatesDialogOpen by remember { mutableStateOf(false) }
     var metadataBatchProgress by remember { mutableStateOf<ComicMetadataBatchProgress?>(null) }
@@ -459,20 +743,24 @@ fun ComicLibraryWorkspace(
     }
     val syncedIgnoredContinue by (continueIgnoreStore?.ignoredKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
     val ignoredContinue = if (continueIgnoreStore != null) syncedIgnoredContinue else localIgnoredContinue
-    val updateIgnoredContinue: (Set<String>) -> Unit = { next ->
-        if (continueIgnoreStore != null) {
-            continueIgnoreStore.setIgnoredKeys(next)
-        } else {
-            localIgnoredContinue = next
-            preferences?.saveContinueIgnored(next)
+    val updateIgnoredContinue: (Set<String>) -> Unit = remember(continueIgnoreStore, preferences) {
+        { next ->
+            if (continueIgnoreStore != null) {
+                continueIgnoreStore.setIgnoredKeys(next)
+            } else {
+                localIgnoredContinue = next
+                preferences?.saveContinueIgnored(next)
+            }
         }
     }
     var selectedContinue by remember(uiCache) {
         mutableStateOf(uiCache?.selectedContinueEntry)
     }
-    val updateSelectedContinue: (ContinueCarouselSelection?) -> Unit = { next ->
-        selectedContinue = next
-        uiCache?.selectedContinueEntry = next
+    val updateSelectedContinue: (ContinueCarouselSelection?) -> Unit = remember(uiCache) {
+        { next ->
+            selectedContinue = next
+            uiCache?.selectedContinueEntry = next
+        }
     }
     LaunchedEffect(activeComicPlaylist) {
         val openedItem = activeComicPlaylist?.let { (pl, i) -> pl.getOrNull(i) } ?: return@LaunchedEffect
@@ -618,6 +906,7 @@ fun ComicLibraryWorkspace(
     }
     var asyncSnapshot by remember { mutableStateOf(initialCachedSnapshot ?: LibraryWorkspaceSnapshot()) }
     var hasBuiltAsyncSnapshot by remember { mutableStateOf(initialCachedSnapshot != null) }
+    var asyncNonHiddenVersion by remember { mutableIntStateOf(0) }
     val isReaderOpen = activeComicPlaylist != null
     DisposableEffect(isReaderOpen, comicLanManager, comicDriveSync) {
         if (isReaderOpen) {
@@ -685,18 +974,31 @@ fun ComicLibraryWorkspace(
                 cache.snapshotDriveTransferStates == driveTransferStates &&
                 cache.snapshotHiddenKeys == hiddenMatcher.activeKeys &&
                 cache.snapshotExternalCoverPaths !== externalCoverPaths
+            val onlyHiddenChanged = !onlyCoversChanged && hasBuiltAsyncSnapshot && cache != null &&
+                cache.snapshotExternalEntries === externalEntries &&
+                cache.snapshotExternalSources === externalSources &&
+                cache.snapshotExternalCoverPaths === externalCoverPaths &&
+                cache.snapshotComicStates === comicStates &&
+                cache.snapshotLibraryFiles === libraryFiles &&
+                cache.snapshotPosterCount == comicPosterPaths.size &&
+                cache.snapshotStandaloneLabel == standaloneOriginLabel &&
+                cache.snapshotLanKeys == lanAvailableKeys &&
+                cache.snapshotDriveBackedKeys == driveBackedKeys &&
+                cache.snapshotDriveRequestedKeys == driveRequestedKeys &&
+                cache.snapshotDriveTransferStates == driveTransferStates &&
+                cache.snapshotHiddenKeys != hiddenMatcher.activeKeys
             if (onlyCoversChanged) {
                 delay(2_000L)
-            } else if (indexingProgress != null && hasBuiltAsyncSnapshot) {
+            } else if (!onlyHiddenChanged && indexingProgress != null && hasBuiltAsyncSnapshot) {
                 delay(INDEXING_SNAPSHOT_COALESCE_MS)
             }
             val posterSnapshot = comicPosterPaths.toMap()
             val baseSnapshot = cache?.snapshot ?: asyncSnapshot
             val nextSnapshot = withContext(Dispatchers.Default) {
-                if (onlyCoversChanged) {
-                    patchSnapshotCoverPaths(baseSnapshot, externalCoverPaths)
-                } else {
-                    buildLibraryWorkspaceSnapshot(
+                when {
+                    onlyCoversChanged -> patchSnapshotCoverPaths(baseSnapshot, externalCoverPaths)
+                    onlyHiddenChanged -> patchSnapshotHiddenFlags(baseSnapshot, hiddenMatcher)
+                    else -> buildLibraryWorkspaceSnapshot(
                         libraryFiles = libraryFiles,
                         externalEntries = externalEntries,
                         externalSourceById = externalSourceById,
@@ -713,6 +1015,9 @@ fun ComicLibraryWorkspace(
                 }
             }
             asyncSnapshot = nextSnapshot
+            if (!onlyHiddenChanged) {
+                asyncNonHiddenVersion += 1
+            }
             if (cache != null) {
                 cache.snapshotExternalEntries = externalEntries
                 cache.snapshotExternalSources = externalSources
@@ -750,13 +1055,19 @@ fun ComicLibraryWorkspace(
         workspaceSnapshot.visibleItems
     }
     val latestAllComicLibraryItems by rememberUpdatedState(allComicLibraryItems)
+    val latestHasMultipleExternalSources by rememberUpdatedState(workspaceSnapshot.hasMultipleExternalSources)
     val latestHiddenMatcher by rememberUpdatedState(hiddenMatcher)
     val latestRequestHideRule by rememberUpdatedState(requestHideRule)
     val onLockHiddenCb = remember(hiddenLock) { hiddenLock?.let { lock -> { lock.lock() } } }
-    val onToggleHideFolderCb: ((ComicFolderNode) -> Unit)? = remember(hiddenStore) {
+    val onToggleHideFolderPathCb: ((List<String>, List<ComicLibraryItem>) -> Unit)? = remember(hiddenStore) {
         hiddenStore?.let { store ->
-            { node ->
-                val resolved = resolveFolderNodeHiddenRule(node, latestAllComicLibraryItems)
+            { folderPath, folderItems ->
+                val resolved = resolveFolderHiddenRule(
+                    folderPath = folderPath,
+                    folderItems = folderItems,
+                    allItems = latestAllComicLibraryItems,
+                    hasMultipleSources = latestHasMultipleExternalSources,
+                )
                 if (resolved != null) {
                     val (ruleKey, label) = resolved
                     if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
@@ -765,10 +1076,26 @@ fun ComicLibraryWorkspace(
             }
         }
     }
+    val isFolderPathDirectlyHiddenCb: (List<String>, List<ComicLibraryItem>) -> Boolean = remember {
+        { folderPath, folderItems ->
+            val resolved = resolveFolderHiddenRule(
+                folderPath = folderPath,
+                folderItems = folderItems,
+                allItems = latestAllComicLibraryItems,
+                hasMultipleSources = latestHasMultipleExternalSources,
+            )
+            resolved != null && latestHiddenMatcher.isDirectlyHidden(resolved.first)
+        }
+    }
     val onToggleHideSeriesCb: ((ComicSeriesGroup, List<String>?) -> Unit)? = remember(hiddenStore) {
         hiddenStore?.let { store ->
             { group, folderPath ->
-                val (ruleKey, label) = resolveSeriesHiddenRule(group, folderPath, latestAllComicLibraryItems)
+                val (ruleKey, label) = resolveSeriesHiddenRule(
+                    group = group,
+                    folderPath = folderPath,
+                    allItems = latestAllComicLibraryItems,
+                    hasMultipleSources = latestHasMultipleExternalSources,
+                )
                 if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
                 else latestRequestHideRule(ruleKey, label)
             }
@@ -789,9 +1116,59 @@ fun ComicLibraryWorkspace(
     val isComicHiddenInheritedCb: (ComicLibraryItem) -> Boolean = remember {
         { item -> latestHiddenMatcher.isInheritedHiddenForComic(item) }
     }
-    val visibleReadingOrders = remember(readingOrders, allComicLibraryItems, isHiddenUnlocked, hiddenMatcher) {
-        if (isHiddenUnlocked || hiddenMatcher.isEmpty) readingOrders
-        else hiddenMatcher.filterReadingOrders(readingOrders, allComicLibraryItems)
+    val syncFilteredReadingOrders = remember(readingOrders, allComicLibraryItems, hiddenMatcher) {
+        when {
+            readingOrders.isEmpty() || hiddenMatcher.isEmpty -> readingOrders
+            allComicLibraryItems.size <= ASYNC_ITEMS_THRESHOLD ->
+                hiddenMatcher.filterReadingOrders(readingOrders, allComicLibraryItems)
+            else -> null
+        }
+    }
+    val initialCachedFilteredReadingOrders = remember(uiCache) {
+        val cache = uiCache ?: return@remember null
+        if (cache.filteredRoOrders === readingOrders &&
+            cache.filteredRoAllItems === allComicLibraryItems &&
+            cache.filteredRoHiddenKeys == hiddenMatcher.activeKeys
+        ) {
+            cache.filteredRoResult
+        } else {
+            null
+        }
+    }
+    var asyncFilteredReadingOrders by remember {
+        mutableStateOf(initialCachedFilteredReadingOrders ?: emptyList())
+    }
+    LaunchedEffect(readingOrders, allComicLibraryItems, hiddenMatcher) {
+        if (readingOrders.isEmpty() || hiddenMatcher.isEmpty) {
+            asyncFilteredReadingOrders = readingOrders
+            return@LaunchedEffect
+        }
+        if (allComicLibraryItems.size <= ASYNC_ITEMS_THRESHOLD) return@LaunchedEffect
+        val cache = uiCache
+        if (cache != null &&
+            cache.filteredRoResult != null &&
+            cache.filteredRoOrders === readingOrders &&
+            cache.filteredRoAllItems === allComicLibraryItems &&
+            cache.filteredRoHiddenKeys == hiddenMatcher.activeKeys
+        ) {
+            asyncFilteredReadingOrders = cache.filteredRoResult!!
+            return@LaunchedEffect
+        }
+        val computed = withContext(Dispatchers.Default) {
+            hiddenMatcher.filterReadingOrders(readingOrders, allComicLibraryItems)
+        }
+        asyncFilteredReadingOrders = computed
+        if (cache != null) {
+            cache.filteredRoOrders = readingOrders
+            cache.filteredRoAllItems = allComicLibraryItems
+            cache.filteredRoHiddenKeys = hiddenMatcher.activeKeys
+            cache.filteredRoResult = computed
+        }
+    }
+    val visibleReadingOrders = if (isHiddenUnlocked || hiddenMatcher.isEmpty) {
+        readingOrders
+    } else {
+        syncFilteredReadingOrders ?: asyncFilteredReadingOrders
     }
     val visibleExternalSources = remember(externalSources, isHiddenUnlocked, hiddenMatcher) {
         if (isHiddenUnlocked || hiddenMatcher.isEmpty) externalSources
@@ -922,56 +1299,60 @@ fun ComicLibraryWorkspace(
         }
     }
 
-    val loadNoteTableCandidates: (suspend () -> List<NoteTableCandidate>)? = noteRepository?.let { repo ->
-        {
-            withContext(IoDispatcher) {
-                val spacesTree = runCatching { repo.getSpacesTreeFlow().first() }.getOrNull()
-                val rawNotes = if (spacesTree != null) {
-                    buildList {
-                        for (branch in spacesTree.spaces) {
-                            val tree = branch.tree
-                            for (c in tree.containers) {
-                                if (c.container.isEncrypted) continue
-                                addAll(c.notes)
-                                for (f in c.folders) addAll(f.notes)
+    val loadNoteTableCandidates: (suspend () -> List<NoteTableCandidate>)? = remember(noteRepository) {
+        noteRepository?.let { repo ->
+            {
+                withContext(IoDispatcher) {
+                    val spacesTree = runCatching { repo.getSpacesTreeFlow().first() }.getOrNull()
+                    val rawNotes = if (spacesTree != null) {
+                        buildList {
+                            for (branch in spacesTree.spaces) {
+                                val tree = branch.tree
+                                for (c in tree.containers) {
+                                    if (c.container.isEncrypted) continue
+                                    addAll(c.notes)
+                                    for (f in c.folders) addAll(f.notes)
+                                }
+                                for (f in tree.folders) addAll(f.notes)
                             }
-                            for (f in tree.folders) addAll(f.notes)
                         }
+                    } else {
+                        emptyList()
                     }
-                } else {
-                    emptyList()
-                }
-                val liveNotes = rawNotes
-                    .filter { it.deletedAt == null }
-                    .distinctBy { it.uuid }
-                val withTexts = runCatching { repo.withTheirTexts(liveNotes) }.getOrDefault(liveNotes)
-                withTexts.flatMap { note ->
-                    extractMarkdownTablesFromNote(
-                        noteId = note.id,
-                        noteUuid = note.uuid,
-                        noteTitle = note.title,
-                        markdown = note.content,
-                    )
+                    val liveNotes = rawNotes
+                        .filter { it.deletedAt == null }
+                        .distinctBy { it.uuid }
+                    val withTexts = runCatching { repo.withTheirTexts(liveNotes) }.getOrDefault(liveNotes)
+                    withTexts.flatMap { note ->
+                        extractMarkdownTablesFromNote(
+                            noteId = note.id,
+                            noteUuid = note.uuid,
+                            noteTitle = note.title,
+                            markdown = note.content,
+                        )
+                    }
                 }
             }
         }
     }
 
-    ComicLibraryScreen(
-        items = comicLibraryItems,
-        isLoading = workspaceIsLoading,
-        sessionCache = uiCache,
-        ignoredContinue = ignoredContinue,
-        onIgnoreContinueChange = updateIgnoredContinue,
-        selectedContinue = selectedContinue,
-        onSelectedContinueChange = updateSelectedContinue,
-        searchQuery = searchQuery,
-        onSearchQueryChange = { searchQuery = it },
-        loadCover = { item, widthPx ->
+    val latestExternalEntryByUniqueKey by rememberUpdatedState(externalEntryByUniqueKey)
+    val latestExternalSourceById by rememberUpdatedState(externalSourceById)
+    val latestLanAvailableKeys by rememberUpdatedState(lanAvailableKeys)
+    val latestOpenSessionForItem by rememberUpdatedState(openSessionForItem)
+    val latestOnImportComics by rememberUpdatedState(onImportComics)
+    val latestMetadataLookupLang by rememberUpdatedState(metadataLookupLang)
+    val loadCoverCb: suspend (ComicLibraryItem, Int) -> ComicPageImage? = remember(
+        externalStore,
+        comicLanManager,
+        comicOpener,
+        storage,
+    ) {
+        { item, widthPx ->
             if (item.isExternal) {
-                val entry = externalEntryByUniqueKey[item.uniqueKey]
-                val source = item.externalSourceId?.let { externalSourceById[it] }
-                if (comicLanManager != null && item.storedName in lanAvailableKeys && (source?.isAccessible != true || source.isLanRemote)) {
+                val entry = latestExternalEntryByUniqueKey[item.uniqueKey]
+                val source = item.externalSourceId?.let { latestExternalSourceById[it] }
+                if (comicLanManager != null && item.storedName in latestLanAvailableKeys && (source?.isAccessible != true || source.isLanRemote)) {
                     comicLanManager.fetchAndDecodeCover(item.storedName, widthPx)
                 } else {
                     if (entry != null && externalStore != null) {
@@ -995,25 +1376,38 @@ fun ComicLibraryWorkspace(
                 }
                 rendered
             } else null
-        },
-        onOpenComic = { clicked, playlist ->
+        }
+    }
+    val onSearchQueryChangeCb: (String) -> Unit = remember { { searchQuery = it } }
+    val onOpenComicCb: (ComicLibraryItem, List<ComicLibraryItem>) -> Unit = remember {
+        { clicked, playlist ->
             val idx = playlist.indexOfFirst { it.uniqueKey == clicked.uniqueKey }.coerceAtLeast(0)
             comicFullScreen = false
             activeComicPlaylist = ActiveComicLaunch(playlist, idx)
-        },
-        onOpenComicAtPage = { clicked, playlist, pageIndex ->
+        }
+    }
+    val onOpenComicAtPageCb: (ComicLibraryItem, List<ComicLibraryItem>, Int) -> Unit = remember {
+        { clicked, playlist, pageIndex ->
             val safeList = playlist.ifEmpty { listOf(clicked) }
             val idx = safeList.indexOfFirst { it.uniqueKey == clicked.uniqueKey }.coerceAtLeast(0)
             comicFullScreen = false
             activeComicPlaylist = ActiveComicLaunch(safeList, idx, startPageOverride = pageIndex.coerceAtLeast(0))
-        },
-        openComicSession = { target, onProg -> openSessionForItem(target) { p -> if (p != null) onProg(p) } },
-        readingOrders = visibleReadingOrders,
-        onSaveReadingOrder = readingOrderStore?.let { store -> { order -> store.upsertOrder(order) } },
-        onDeleteReadingOrder = readingOrderStore?.let { store -> { id -> store.deleteOrder(id) } },
-        onToggleOrderEntryRead = readingOrderStore?.let { store -> { orderId, uid, isRead -> store.setEntryMarkedRead(orderId, uid, isRead) } },
-        loadNoteTableCandidates = loadNoteTableCandidates,
-        onEditMetadata = { item, update ->
+        }
+    }
+    val openComicSessionCb: suspend (ComicLibraryItem, (Float) -> Unit) -> ComicBookSession? = remember {
+        { target, onProg -> latestOpenSessionForItem(target) { p -> if (p != null) onProg(p) } }
+    }
+    val onSaveReadingOrderCb = remember(readingOrderStore) {
+        readingOrderStore?.let { store -> { order: ComicReadingOrderDto -> store.upsertOrder(order) } }
+    }
+    val onDeleteReadingOrderCb = remember(readingOrderStore) {
+        readingOrderStore?.let { store -> { id: String -> store.deleteOrder(id) } }
+    }
+    val onToggleOrderEntryReadCb = remember(readingOrderStore) {
+        readingOrderStore?.let { store -> { orderId: String, uid: String, isRead: Boolean -> store.setEntryMarkedRead(orderId, uid, isRead) } }
+    }
+    val onEditMetadataCb: (ComicLibraryItem, ComicMetadataEditPayload) -> Unit = remember(scope, comicStateRepository, cloudBackingStore) {
+        { item, update ->
             scope.launch {
                 comicStateRepository?.updateMetadataOverrides(
                     storedName = item.storedName,
@@ -1043,8 +1437,10 @@ fun ComicLibraryWorkspace(
                     }
                 }
             }
-        },
-        onToggleFavorite = { item, isFav ->
+        }
+    }
+    val onToggleFavoriteCb: (ComicLibraryItem, Boolean) -> Unit = remember(scope, comicStateRepository) {
+        { item, isFav ->
             scope.launch {
                 comicStateRepository?.toggleFavorite(
                     storedName = item.storedName,
@@ -1052,18 +1448,21 @@ fun ComicLibraryWorkspace(
                     sealedContainerUuid = item.sealedContainerUuid,
                 )
             }
-        },
-        onLookupMetadata = { query, seriesHint, issueHint ->
-            metadataLookup.search(query, seriesHint, issueHint, languageIso = metadataLookupLang)
-        },
-        onOpenOfflineItem = { offlineItem ->
-            offlineRequisitionItemKey = offlineItem.uniqueKey
-        },
-        isDriveSignedIn = isDriveSignedIn,
-        onRequestDriveBacking = { item, requested ->
-            cloudBackingStore?.setRequested(item.storedName, requested)
-        },
-        onToggleRead = { item, read ->
+        }
+    }
+    val onLookupMetadataCb: suspend (String, String?, String?) -> List<ComicMetadataCandidate> = remember(metadataLookup) {
+        { query, seriesHint, issueHint ->
+            metadataLookup.search(query, seriesHint, issueHint, languageIso = latestMetadataLookupLang)
+        }
+    }
+    val onOpenOfflineItemCb: (ComicLibraryItem) -> Unit = remember {
+        { offlineItem -> offlineRequisitionItemKey = offlineItem.uniqueKey }
+    }
+    val onRequestDriveBackingCb: (ComicLibraryItem, Boolean) -> Unit = remember(cloudBackingStore) {
+        { item, requested -> cloudBackingStore?.setRequested(item.storedName, requested) }
+    }
+    val onToggleReadCb: (ComicLibraryItem, Boolean) -> Unit = remember(scope, comicStateRepository, cloudBackingStore) {
+        { item, read ->
             scope.launch {
                 comicStateRepository?.markRead(
                     storedName = item.storedName,
@@ -1075,8 +1474,10 @@ fun ComicLibraryWorkspace(
                     cloudBackingStore?.clearRequestIfPresent(item.storedName)
                 }
             }
-        },
-        onRemovePdfFromLibrary = { item ->
+        }
+    }
+    val onRemovePdfFromLibraryCb: (ComicLibraryItem) -> Unit = remember(scope, comicStateRepository) {
+        { item ->
             scope.launch {
                 comicStateRepository?.setPdfInComicLibrary(
                     storedName = item.storedName,
@@ -1084,16 +1485,49 @@ fun ComicLibraryWorkspace(
                     sealedContainerUuid = item.sealedContainerUuid,
                 )
             }
-        },
-        onOpenNote = onOpenNote,
-        onImportComics = {
+        }
+    }
+    val onImportComicsCb: () -> Unit = remember(scope) {
+        {
             scope.launch {
-                if (onImportComics() > 0) {
+                if (latestOnImportComics() > 0) {
                     reloadTick += 1
                 }
             }
-        },
-        onManageSources = { sourcesDialogOpen = true },
+        }
+    }
+    val onManageSourcesCb: () -> Unit = remember { { sourcesDialogOpen = true } }
+
+    ComicLibraryScreen(
+        items = comicLibraryItems,
+        isLoading = workspaceIsLoading,
+        sessionCache = uiCache,
+        ignoredContinue = ignoredContinue,
+        onIgnoreContinueChange = updateIgnoredContinue,
+        selectedContinue = selectedContinue,
+        onSelectedContinueChange = updateSelectedContinue,
+        searchQuery = searchQuery,
+        onSearchQueryChange = onSearchQueryChangeCb,
+        loadCover = loadCoverCb,
+        onOpenComic = onOpenComicCb,
+        onOpenComicAtPage = onOpenComicAtPageCb,
+        openComicSession = openComicSessionCb,
+        readingOrders = visibleReadingOrders,
+        onSaveReadingOrder = onSaveReadingOrderCb,
+        onDeleteReadingOrder = onDeleteReadingOrderCb,
+        onToggleOrderEntryRead = onToggleOrderEntryReadCb,
+        loadNoteTableCandidates = loadNoteTableCandidates,
+        onEditMetadata = onEditMetadataCb,
+        onToggleFavorite = onToggleFavoriteCb,
+        onLookupMetadata = onLookupMetadataCb,
+        onOpenOfflineItem = onOpenOfflineItemCb,
+        isDriveSignedIn = isDriveSignedIn,
+        onRequestDriveBacking = onRequestDriveBackingCb,
+        onToggleRead = onToggleReadCb,
+        onRemovePdfFromLibrary = onRemovePdfFromLibraryCb,
+        onOpenNote = onOpenNote,
+        onImportComics = onImportComicsCb,
+        onManageSources = onManageSourcesCb,
         duplicateCount = duplicateSummary.groups.size,
         indexingProgress = indexingProgress,
         preferences = preferences,
@@ -1102,7 +1536,8 @@ fun ComicLibraryWorkspace(
         onClose = onClose,
         isHiddenUnlocked = isHiddenUnlocked,
         onLockHidden = onLockHiddenCb,
-        onToggleHideFolder = onToggleHideFolderCb,
+        onToggleHideFolderPath = onToggleHideFolderPathCb,
+        isFolderPathDirectlyHidden = isFolderPathDirectlyHiddenCb,
         onToggleHideSeries = onToggleHideSeriesCb,
         onToggleHideComic = onToggleHideComicCb,
         isComicDirectlyHidden = isComicDirectlyHiddenCb,
@@ -1110,11 +1545,25 @@ fun ComicLibraryWorkspace(
         modifier = modifier,
     )
 
-    val missingMetadataTargets = remember(sourcesDialogOpen, metadataBatchProgress, comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries) {
-        if (sourcesDialogOpen || metadataBatchProgress != null) {
-            selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
+    val latestComicLibraryItems by rememberUpdatedState(comicLibraryItems)
+    val dialogItemsKey: Any = if (isHiddenUnlocked && externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
+        asyncNonHiddenVersion
+    } else {
+        comicLibraryItems
+    }
+    var missingMetadataTargets by remember { mutableStateOf<List<ComicMetadataEnrichTarget>>(emptyList()) }
+    LaunchedEffect(sourcesDialogOpen, metadataBatchProgress != null, dialogItemsKey, standaloneOriginLabel, checkedMetadataSeries) {
+        if (!sourcesDialogOpen && metadataBatchProgress == null) {
+            if (missingMetadataTargets.isNotEmpty()) missingMetadataTargets = emptyList()
+            return@LaunchedEffect
+        }
+        val itemsSnapshot = latestComicLibraryItems
+        missingMetadataTargets = if (itemsSnapshot.size <= ASYNC_ITEMS_THRESHOLD) {
+            selectSeriesNeedingMetadata(itemsSnapshot, standaloneOriginLabel, checkedMetadataSeries)
         } else {
-            emptyList()
+            withContext(Dispatchers.Default) {
+                selectSeriesNeedingMetadata(itemsSnapshot, standaloneOriginLabel, checkedMetadataSeries)
+            }
         }
     }
 
@@ -1253,7 +1702,9 @@ fun ComicLibraryWorkspace(
         if (libraryContentSignature == null) return@LaunchedEffect
         if (!autoMetadataEnrich || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
         if (comicLibraryItems.isEmpty() || metadataBatchProgress?.isRunning == true) return@LaunchedEffect
-        val pending = selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
+        val pending = withContext(Dispatchers.Default) {
+            selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
+        }
         if (pending.isNotEmpty()) {
             startMetadataEnrich?.invoke()
         }
@@ -1267,6 +1718,71 @@ fun ComicLibraryWorkspace(
         val coverSyncStatus by (comicDriveSync?.coverSyncStatus ?: remember { MutableStateFlow(ComicCoverSyncStatus()) }).collectAsState()
         val comicSemanticStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
         val comicSemanticProgress by SemanticSearchBridge.comicIndexProgressFlow.collectAsState()
+        var dialogIgnoredContinueEntries by remember { mutableStateOf<List<IgnoredContinueDisplayEntry>>(emptyList()) }
+        LaunchedEffect(ignoredContinue, dialogItemsKey) {
+            val itemsSnapshot = latestComicLibraryItems
+            dialogIgnoredContinueEntries = if (ignoredContinue.isEmpty()) {
+                emptyList()
+            } else if (itemsSnapshot.size <= ASYNC_ITEMS_THRESHOLD) {
+                resolveIgnoredContinueEntries(ignoredContinue, itemsSnapshot)
+            } else {
+                withContext(Dispatchers.Default) {
+                    resolveIgnoredContinueEntries(ignoredContinue, itemsSnapshot)
+                }
+            }
+        }
+        var dialogDriveCloudItems by remember { mutableStateOf<List<DriveCloudItemRow>>(emptyList()) }
+        LaunchedEffect(
+            dialogItemsKey,
+            externalSourceById,
+            driveAvailableFiles,
+            driveRequestedKeys,
+            driveTransferStates,
+            ignoredContinue,
+            autoBackOngoingReading,
+        ) {
+            val itemsSnapshot = latestComicLibraryItems
+            val computeRows: () -> List<DriveCloudItemRow> = {
+                val rowsByKey = LinkedHashMap<String, DriveCloudItemRow>()
+                for (item in itemsSnapshot) {
+                    if (!item.isExternal || !item.storedName.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) continue
+                    val key = item.storedName
+                    if (key in rowsByKey) continue
+                    val source = item.externalSourceId?.let { externalSourceById[it] }
+                    val localAccessible = source?.isAccessible == true && !source.isCloudSynced && !source.isLanRemote
+                    val isManual = key in driveRequestedKeys
+                    val bKey = continueBucketKeyOf(item)
+                    val isIgnored = isContinueKeyIgnored("item:$key", ignoredContinue) ||
+                        (bKey != null && isContinueKeyIgnored("series:$bKey", ignoredContinue))
+                    val isOngoing = autoBackOngoingReading && !item.progress.isRead && item.progress.currentPage > 0 && !isIgnored
+                    val transfer = driveTransferStates[key]
+                    val inDrive = key in driveAvailableFiles
+                    if (!inDrive && !isManual && !isOngoing && transfer == null) continue
+                    val status = when {
+                        transfer is ComicCloudTransferState.Uploading -> DriveCloudItemStatus.UPLOADING
+                        transfer is ComicCloudTransferState.Failed -> DriveCloudItemStatus.FAILED
+                        inDrive -> DriveCloudItemStatus.AVAILABLE
+                        localAccessible -> DriveCloudItemStatus.QUEUED_LOCAL
+                        else -> DriveCloudItemStatus.WAITING_DISK
+                    }
+                    rowsByKey[key] = DriveCloudItemRow(
+                        comicKey = key,
+                        title = cleanComicDisplayTitle(item.effectiveTitle),
+                        sizeBytes = driveAvailableFiles[key]?.byteSize?.takeIf { it > 0L } ?: item.sizeBytes,
+                        status = status,
+                        isManualRequest = isManual,
+                        uploadProgress = (transfer as? ComicCloudTransferState.Uploading)?.progress,
+                        errorReason = (transfer as? ComicCloudTransferState.Failed)?.reason,
+                    )
+                }
+                rowsByKey.values.sortedBy { it.status.ordinal }
+            }
+            dialogDriveCloudItems = if (itemsSnapshot.size <= ASYNC_ITEMS_THRESHOLD) {
+                computeRows()
+            } else {
+                withContext(Dispatchers.Default) { computeRows() }
+            }
+        }
         ComicSourcesDialog(
             sources = visibleExternalSources,
             isSupported = externalStore?.isSupported == true,
@@ -1312,9 +1828,7 @@ fun ComicLibraryWorkspace(
             onOpenDuplicates = if (externalStore != null) {
                 { duplicatesDialogOpen = true }
             } else null,
-            ignoredContinueEntries = remember(ignoredContinue, comicLibraryItems) {
-                resolveIgnoredContinueEntries(ignoredContinue, comicLibraryItems)
-            },
+            ignoredContinueEntries = dialogIgnoredContinueEntries,
             onUnignoreContinue = { key ->
                 updateIgnoredContinue(ignoredContinue - key)
             },
@@ -1415,52 +1929,7 @@ fun ComicLibraryWorkspace(
                     }
                 }
             } else null,
-            driveCloudItems = remember(
-                sourcesDialogOpen,
-                comicLibraryItems,
-                externalSourceById,
-                driveAvailableFiles,
-                driveRequestedKeys,
-                driveTransferStates,
-                ignoredContinue,
-                autoBackOngoingReading,
-            ) {
-                if (!sourcesDialogOpen) emptyList() else {
-                    val rowsByKey = LinkedHashMap<String, DriveCloudItemRow>()
-                    for (item in comicLibraryItems) {
-                        if (!item.isExternal || !item.storedName.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) continue
-                        val key = item.storedName
-                        if (key in rowsByKey) continue
-                        val source = item.externalSourceId?.let { externalSourceById[it] }
-                        val localAccessible = source?.isAccessible == true && !source.isCloudSynced && !source.isLanRemote
-                        val isManual = key in driveRequestedKeys
-                        val bKey = continueBucketKeyOf(item)
-                        val isIgnored = isContinueKeyIgnored("item:$key", ignoredContinue) ||
-                            (bKey != null && isContinueKeyIgnored("series:$bKey", ignoredContinue))
-                        val isOngoing = autoBackOngoingReading && !item.progress.isRead && item.progress.currentPage > 0 && !isIgnored
-                        val transfer = driveTransferStates[key]
-                        val inDrive = key in driveAvailableFiles
-                        if (!inDrive && !isManual && !isOngoing && transfer == null) continue
-                        val status = when {
-                            transfer is ComicCloudTransferState.Uploading -> DriveCloudItemStatus.UPLOADING
-                            transfer is ComicCloudTransferState.Failed -> DriveCloudItemStatus.FAILED
-                            inDrive -> DriveCloudItemStatus.AVAILABLE
-                            localAccessible -> DriveCloudItemStatus.QUEUED_LOCAL
-                            else -> DriveCloudItemStatus.WAITING_DISK
-                        }
-                        rowsByKey[key] = DriveCloudItemRow(
-                            comicKey = key,
-                            title = cleanComicDisplayTitle(item.effectiveTitle),
-                            sizeBytes = driveAvailableFiles[key]?.byteSize?.takeIf { it > 0L } ?: item.sizeBytes,
-                            status = status,
-                            isManualRequest = isManual,
-                            uploadProgress = (transfer as? ComicCloudTransferState.Uploading)?.progress,
-                            errorReason = (transfer as? ComicCloudTransferState.Failed)?.reason,
-                        )
-                    }
-                    rowsByKey.values.sortedBy { it.status.ordinal }
-                }
-            },
+            driveCloudItems = dialogDriveCloudItems,
             onCancelDriveRequest = cloudBackingStore?.let { store ->
                 { comicKey -> store.setRequested(comicKey, false) }
             },
@@ -1477,13 +1946,18 @@ fun ComicLibraryWorkspace(
             hiddenHasPassword = hiddenLockState.hasPassword,
             hiddenSystemUnlockEnabled = hiddenLockState.systemUnlockEnabled,
             hiddenSystemKind = hiddenSystemKind,
-            hiddenNeedsPasswordSetup = hiddenLock?.needsPasswordSetup == true,
+            hiddenNeedsPasswordSetup = hiddenNeedsPasswordSetup,
             onRequestRevealHidden = hiddenLock?.let { { showHiddenUnlockDialog = true } },
             onLockHidden = hiddenLock?.let { lock -> { lock.lock() } },
             onToggleHiddenSystemUnlock = hiddenLock?.let { lock ->
                 { enabled ->
                     scope.launch {
-                        val reason = when (lock.availableSystemKind()) {
+                        val kind = if (hiddenSystemKindKnown) {
+                            hiddenSystemKind
+                        } else {
+                            withContext(IoDispatcher) { lock.availableSystemKind() }
+                        }
+                        val reason = when (kind) {
                             com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind.TouchId,
                             com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind.MacPassword,
                             -> com.melanoxy.noteelus.core.common.getString(
@@ -1511,6 +1985,8 @@ fun ComicLibraryWorkspace(
             lock = hiddenLock,
             onUnlocked = { showHiddenUnlockDialog = false },
             onDismiss = { showHiddenUnlockDialog = false },
+            preloadedSystemKind = hiddenSystemKind,
+            isSystemKindKnown = hiddenSystemKindKnown,
         )
     }
 
@@ -1533,6 +2009,8 @@ fun ComicLibraryWorkspace(
                 hiddenPasswordDialogMode = null
                 pendingHideAction = null
             },
+            preloadedSystemKind = hiddenSystemKind,
+            isSystemKindKnown = hiddenSystemKindKnown,
         )
     }
 

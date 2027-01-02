@@ -442,6 +442,12 @@ class ComicLanLibraryManager(
         discovery.notifyBeaconChanged()
     }
 
+    fun notifyLocalCatalogChangedAsync() {
+        scope.launch(IoDispatcher) {
+            notifyLocalCatalogChanged()
+        }
+    }
+
     suspend fun connect(hostPortRaw: String, accessCode: String): Boolean {
         if (!clientSupported) return false
         val parsed = parseComicLanHostPort(hostPortRaw, COMIC_LAN_DEFAULT_PORT)

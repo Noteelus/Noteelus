@@ -1,8 +1,7 @@
 package com.melanoxy.noteelus.feature.comic
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -12,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -43,13 +43,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -79,8 +78,6 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
-import com.melanoxy.noteelus.core.designsystem.menu.NoteeDropdownMenu
-import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuItem
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicFormat
@@ -92,11 +89,6 @@ import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_requested
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
 import com.melanoxy.noteelus.core.resources.comic_hidden_badge_a11y
-import com.melanoxy.noteelus.core.resources.comic_hidden_hide_collection
-import com.melanoxy.noteelus.core.resources.comic_hidden_hide_comic
-import com.melanoxy.noteelus.core.resources.comic_hidden_hide_series
-import com.melanoxy.noteelus.core.resources.comic_hidden_menu_a11y
-import com.melanoxy.noteelus.core.resources.comic_hidden_unhide
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_add
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_remove
@@ -113,14 +105,72 @@ import com.melanoxy.noteelus.core.resources.comic_reading_order_open_timeline
 import com.melanoxy.noteelus.core.resources.comic_reading_order_short_label
 import com.melanoxy.noteelus.core.resources.comic_reading_order_stats
 import com.melanoxy.noteelus.core.resources.comic_reading_order_title
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Soft, feathered, cross-platform drop shadow built from 5 expanding translucent rounded rects.
- * Replaces Compose Skiko's clipped elevation ring which produces a hard vertical edge on cards.
+ * Draw/layer-only hover state driven directly by [MutableInteractionSource.interactions] with
+ * zero `snapshotFlow` apply observers, zero startup animation coroutines on viewport entry, and
+ * zero card-body recompositions during hover enter/exit or animation ticks.
+ */
+internal class ComicHoverState(
+    val isHovered: State<Boolean>,
+    val progress: Animatable<Float, AnimationVector1D>,
+)
+
+@Composable
+internal fun rememberComicHoverState(
+    interactionSource: MutableInteractionSource,
+    enterDurationMs: Int = 160,
+    exitDurationMs: Int = 140,
+): ComicHoverState {
+    val hovered = remember(interactionSource) { mutableStateOf(false) }
+    val progress = remember(interactionSource) { Animatable(0f) }
+    LaunchedEffect(interactionSource) {
+        val activeEnters = ArrayList<HoverInteraction.Enter>(2)
+        var animJob: Job? = null
+        interactionSource.interactions.collect { interaction ->
+            val prev = activeEnters.isNotEmpty()
+            when (interaction) {
+                is HoverInteraction.Enter -> activeEnters.add(interaction)
+                is HoverInteraction.Exit -> activeEnters.remove(interaction.enter)
+                else -> return@collect
+            }
+            val next = activeEnters.isNotEmpty()
+            if (next != prev) {
+                hovered.value = next
+                animJob?.cancel()
+                val target = if (next) 1f else 0f
+                if (progress.value != target) {
+                    animJob = launch {
+                        progress.animateTo(target, tween(if (next) enterDurationMs else exitDurationMs))
+                    }
+                }
+            }
+        }
+    }
+    return remember(interactionSource, hovered, progress) {
+        ComicHoverState(isHovered = hovered, progress = progress)
+    }
+}
+
+private val PRIMARY_SHADOW_WEIGHTS = floatArrayOf(0.35f, 0.27f, 0.21f, 0.17f)
+private val PRIMARY_SHADOW_SPREAD_BASE = floatArrayOf(0.6f, 1.9f, 3.8f, 6.0f)
+private val PRIMARY_SHADOW_SPREAD_HOVER = floatArrayOf(0.6f, 1.6f, 2.6f, 3.8f)
+private val PRIMARY_SHADOW_OFFSET_BASE = floatArrayOf(1.0f, 2.3f, 4.0f, 5.8f)
+private val PRIMARY_SHADOW_OFFSET_HOVER = floatArrayOf(1.0f, 2.0f, 3.0f, 4.2f)
+
+private val SECONDARY_SHADOW_WEIGHTS = floatArrayOf(0.42f, 0.34f, 0.24f)
+private val SECONDARY_SHADOW_SPREAD_BASE = floatArrayOf(0.7f, 2.4f, 4.8f)
+private val SECONDARY_SHADOW_SPREAD_HOVER = floatArrayOf(0.6f, 1.8f, 3.0f)
+private val SECONDARY_SHADOW_OFFSET_BASE = floatArrayOf(1.1f, 2.6f, 4.6f)
+private val SECONDARY_SHADOW_OFFSET_HOVER = floatArrayOf(1.0f, 2.0f, 3.2f)
+
+/**
+ * Soft, feathered, cross-platform drop shadow built from expanding translucent rounded rects with
+ * zero per-draw heap allocations. Replaces Compose Skiko's clipped elevation ring which produces
+ * a hard vertical edge on cards.
  */
 internal fun Modifier.softCardShadow(
     cornerRadius: Dp,
@@ -145,26 +195,29 @@ internal fun Modifier.softCardShadow(
     if (w <= 0f || h <= 0f || alphaScale <= 0.005f) return@drawBehind
     val hf = hoverFractionProvider().coerceIn(0f, 1f)
     val baseRadiusPx = cornerRadius.toPx()
+    val dpPx = density
     val totalAlpha = (if (isDark) 0.34f + 0.14f * hf else 0.11f + 0.06f * hf) * alphaScale
-    // Layer weights sum to 1.0: tight contact layer + 4 gradually wider ambient layers.
-    val weights = floatArrayOf(0.32f, 0.24f, 0.19f, 0.14f, 0.11f)
-    val spreads = floatArrayOf(
-        (0.5f + 0.5f * hf).dp.toPx(),
-        (1.6f + 1.4f * hf).dp.toPx(),
-        (3.0f + 2.2f * hf).dp.toPx(),
-        (4.6f + 3.0f * hf).dp.toPx(),
-        (6.4f + 3.8f * hf).dp.toPx(),
-    )
-    val offsetYs = floatArrayOf(
-        (1.0f + 1.0f * hf).dp.toPx(),
-        (2.0f + 1.8f * hf).dp.toPx(),
-        (3.2f + 2.6f * hf).dp.toPx(),
-        (4.6f + 3.4f * hf).dp.toPx(),
-        (6.0f + 4.2f * hf).dp.toPx(),
-    )
+    val weights: FloatArray
+    val spreadBase: FloatArray
+    val spreadHover: FloatArray
+    val offsetBase: FloatArray
+    val offsetHover: FloatArray
+    if (alphaScale < 0.9f) {
+        weights = SECONDARY_SHADOW_WEIGHTS
+        spreadBase = SECONDARY_SHADOW_SPREAD_BASE
+        spreadHover = SECONDARY_SHADOW_SPREAD_HOVER
+        offsetBase = SECONDARY_SHADOW_OFFSET_BASE
+        offsetHover = SECONDARY_SHADOW_OFFSET_HOVER
+    } else {
+        weights = PRIMARY_SHADOW_WEIGHTS
+        spreadBase = PRIMARY_SHADOW_SPREAD_BASE
+        spreadHover = PRIMARY_SHADOW_SPREAD_HOVER
+        offsetBase = PRIMARY_SHADOW_OFFSET_BASE
+        offsetHover = PRIMARY_SHADOW_OFFSET_HOVER
+    }
     for (i in weights.indices) {
-        val sp = spreads[i]
-        val dy = offsetYs[i]
+        val sp = (spreadBase[i] + spreadHover[i] * hf) * dpPx
+        val dy = (offsetBase[i] + offsetHover[i] * hf) * dpPx
         val r = baseRadiusPx + sp * 0.65f
         drawRoundRect(
             color = Color.Black.copy(alpha = (totalAlpha * weights[i]).coerceIn(0f, 0.45f)),
@@ -266,7 +319,6 @@ private fun collectorTabFrontShape(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComicEditorialListCard(
     item: ComicLibraryItem,
@@ -277,12 +329,10 @@ internal fun ComicEditorialListCard(
     onToggleFavorite: (() -> Unit)?,
     onEdit: (() -> Unit)?,
     isHidden: Boolean = folderNode?.isHidden ?: seriesGroup?.isHidden ?: item.isHidden,
-    onToggleHide: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    var menuExpanded by remember { mutableStateOf(false) }
+    val hoverState = rememberComicHoverState(interactionSource, enterDurationMs = 120, exitDurationMs = 100)
     val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val favGold = Color(0xFFF59E0B)
@@ -305,25 +355,33 @@ internal fun ComicEditorialListCard(
     }
     val shape = RoundedCornerShape(10.dp)
     val isOfflineAlbum = isOffline && !isFolder && !isSeries
-    val borderColor = if (isHovered) {
-        if (isOfflineAlbum) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.55f)
-    } else {
-        colors.cardBorder
-    }
+    val idleBorderColor = colors.cardBorder
+    val hoveredBorderColor = if (isOfflineAlbum) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.55f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(innerCardBg)
-            .border(1.dp, borderColor, shape)
+            .drawWithContent {
+                drawContent()
+                val strokePx = 1.dp.toPx()
+                val half = strokePx / 2f
+                val corner = (10.dp.toPx() - half).coerceAtLeast(1f)
+                drawRoundRect(
+                    color = if (hoverState.isHovered.value) hoveredBorderColor else idleBorderColor,
+                    topLeft = Offset(half, half),
+                    size = Size(size.width - strokePx, size.height - strokePx),
+                    cornerRadius = CornerRadius(corner, corner),
+                    style = Stroke(width = strokePx),
+                )
+            }
             .pointerHoverIcon(if (isOfflineAlbum) PointerIcon.Default else PointerIcon.Hand)
-            .combinedClickable(
+            .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
-                onLongClick = if (onToggleHide != null) { { menuExpanded = true } } else null,
             )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -510,31 +568,6 @@ internal fun ComicEditorialListCard(
                     }
                 }
             }
-            if (onToggleHide != null && menuExpanded) {
-                Box {
-                    NoteeDropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        val hideLabel = stringResource(
-                            when {
-                                isHidden -> Res.string.comic_hidden_unhide
-                                isFolder -> Res.string.comic_hidden_hide_collection
-                                isSeries -> Res.string.comic_hidden_hide_series
-                                else -> Res.string.comic_hidden_hide_comic
-                            },
-                        )
-                        NoteeMenuItem(
-                            label = hideLabel,
-                            icon = ComicEyeOffIcon,
-                            onClick = {
-                                menuExpanded = false
-                                onToggleHide()
-                            },
-                        )
-                    }
-                }
-            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
@@ -604,7 +637,6 @@ internal fun SmallMetaPill(text: String, bg: Color, fg: Color) {
  * **Pochette épurée** (Option A) displaying organically fanned covers tucked into a clean matte
  * curved front pocket with zero hollow outer frame clutter or side stripe.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComicSubfolderCollectorTile(
     node: ComicFolderNode,
@@ -612,23 +644,14 @@ internal fun ComicSubfolderCollectorTile(
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
     isHidden: Boolean = node.isHidden,
-    onToggleHide: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
-    val isHoveredState = interactionSource.collectIsHoveredAsState()
-    var menuExpanded by remember { mutableStateOf(false) }
+    val hoverState = rememberComicHoverState(interactionSource, enterDurationMs = 200, exitDurationMs = 150)
+    val isHoveredState = hoverState.isHovered
+    val hoverAnim = hoverState.progress
     val isOffline = node.isOfflineUnavailable
-    val liftAnim = remember { Animatable(0f) }
-    val hoverAnim = remember { Animatable(0f) }
-    LaunchedEffect(interactionSource) {
-        snapshotFlow { isHoveredState.value }.collectLatest { hovered ->
-            val target = if (hovered) 1f else 0f
-            launch { liftAnim.animateTo(target, tween(160)) }
-            hoverAnim.animateTo(target, tween(220))
-        }
-    }
 
     val outerShape = RoundedCornerShape(10.dp)
     val idleBorderColor = if (colors.isDark) {
@@ -663,12 +686,11 @@ internal fun ComicSubfolderCollectorTile(
             .fillMaxWidth()
             .padding(top = if (compact) 12.dp else 14.dp)
             .pointerHoverIcon(PointerIcon.Hand)
-            .combinedClickable(
+            .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
-                onLongClick = if (onToggleHide != null) { { menuExpanded = true } } else null,
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -676,7 +698,7 @@ internal fun ComicSubfolderCollectorTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .graphicsLayer { translationY = (-3).dp.toPx() * liftAnim.value },
+                .graphicsLayer { translationY = (-3).dp.toPx() * hoverAnim.value },
         ) {
             // Organically fanned covers (or matte placeholder sheets) sitting directly behind the pocket
             Box(
@@ -718,6 +740,7 @@ internal fun ComicSubfolderCollectorTile(
                                 showFallbackTitle = false,
                                 cornerRadius = 5.dp,
                                 dimOverlayAlpha = 0.24f,
+                                showPaperBevel = false,
                                 isOffline = isOffline,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -752,6 +775,7 @@ internal fun ComicSubfolderCollectorTile(
                                 showFallbackTitle = false,
                                 cornerRadius = 5.dp,
                                 dimOverlayAlpha = 0.10f,
+                                showPaperBevel = false,
                                 isOffline = isOffline,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -1008,76 +1032,10 @@ internal fun ComicSubfolderCollectorTile(
                     )
                 }
             }
-
-            if (onToggleHide != null) {
-                ComicCardHiddenHoverMenu(
-                    isHoveredState = isHoveredState,
-                    compact = compact,
-                    isHidden = isHidden,
-                    hideLabelRes = Res.string.comic_hidden_hide_collection,
-                    menuExpanded = menuExpanded,
-                    onMenuExpandedChange = { menuExpanded = it },
-                    onToggleHide = onToggleHide,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp),
-                )
-            }
         }
 
         // Preserve identical grid row height alongside Series & Album titles
         Spacer(modifier = Modifier.height(if (compact) 30.dp else 34.dp))
-    }
-}
-
-@Composable
-private fun ComicCardHiddenHoverMenu(
-    isHoveredState: State<Boolean>,
-    compact: Boolean,
-    isHidden: Boolean,
-    hideLabelRes: StringResource,
-    menuExpanded: Boolean,
-    onMenuExpandedChange: (Boolean) -> Unit,
-    onToggleHide: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val hovered = isHoveredState.value
-    Box(modifier = modifier) {
-        if (!compact && (hovered || menuExpanded)) {
-            val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .semantics { contentDescription = menuDesc }
-                    .clickable(role = Role.Button) { onMenuExpandedChange(true) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.Dots,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-        if (menuExpanded) {
-            NoteeDropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { onMenuExpandedChange(false) },
-            ) {
-                NoteeMenuItem(
-                    label = stringResource(if (isHidden) Res.string.comic_hidden_unhide else hideLabelRes),
-                    icon = ComicEyeOffIcon,
-                    onClick = {
-                        onMenuExpandedChange(false)
-                        onToggleHide()
-                    },
-                )
-            }
-        }
     }
 }
 
@@ -1086,7 +1044,6 @@ private fun ComicCardHiddenHoverMenu(
  * behind Tome 1 with inter-card shadows. Zero empty gray rectangles and zero black circle badge
  * obstructing cover logos.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComicSeriesStackTile(
     group: ComicSeriesGroup,
@@ -1095,17 +1052,11 @@ internal fun ComicSeriesStackTile(
     onClick: () -> Unit,
     semanticBadgeLabel: String? = null,
     isHidden: Boolean = group.isHidden,
-    onToggleHide: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    var menuExpanded by remember { mutableStateOf(false) }
+    val hoverState = rememberComicHoverState(interactionSource, enterDurationMs = 170, exitDurationMs = 140)
     val isOffline = group.isOfflineUnavailable
-    val liftYState = animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
-    val midOffsetYState = animateDpAsState(if (isHovered) (-7.5).dp else (-5.5).dp, animationSpec = tween(160))
-    val backOffsetYState = animateDpAsState(if (isHovered) (-14).dp else (-11).dp, animationSpec = tween(180))
-    val hoverFractionState = animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
 
     val favGold = Color(0xFFF59E0B)
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
@@ -1116,23 +1067,19 @@ internal fun ComicSeriesStackTile(
     val mid = stackCovers.getOrNull(1)
     val back = stackCovers.getOrNull(2)
     val coverShape = RoundedCornerShape(6.dp)
-    val frontBorderColor = if (isHovered) {
-        if (isOffline) colors.textMuted.copy(alpha = 0.50f) else colors.accent.copy(alpha = 0.65f)
-    } else {
-        colors.cardBorder.copy(alpha = 0.72f)
-    }
+    val idleBorderColor = colors.cardBorder.copy(alpha = 0.72f)
+    val hoverBorderColor = if (isOffline) colors.textMuted.copy(alpha = 0.50f) else colors.accent.copy(alpha = 0.65f)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = if (compact) 12.dp else 14.dp)
             .pointerHoverIcon(PointerIcon.Hand)
-            .combinedClickable(
+            .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
-                onLongClick = if (onToggleHide != null) { { menuExpanded = true } } else null,
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1147,7 +1094,7 @@ internal fun ComicSeriesStackTile(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp)
-                        .graphicsLayer { translationY = backOffsetYState.value.toPx() }
+                        .graphicsLayer { translationY = (-11f - 3f * hoverState.progress.value).dp.toPx() }
                         .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.7f),
                 ) {
                     ComicCoverArtBox(
@@ -1157,6 +1104,7 @@ internal fun ComicSeriesStackTile(
                         showFallbackTitle = false,
                         cornerRadius = 6.dp,
                         dimOverlayAlpha = if (colors.isDark) 0.34f else 0.22f,
+                        showPaperBevel = false,
                         isOffline = isOffline,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1169,7 +1117,7 @@ internal fun ComicSeriesStackTile(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 8.dp)
-                        .graphicsLayer { translationY = midOffsetYState.value.toPx() }
+                        .graphicsLayer { translationY = (-5.5f - 2f * hoverState.progress.value).dp.toPx() }
                         .softCardShadow(cornerRadius = 6.dp, isDark = colors.isDark, hoverFraction = 0f, alphaScale = 0.85f),
                 ) {
                     ComicCoverArtBox(
@@ -1179,6 +1127,7 @@ internal fun ComicSeriesStackTile(
                         showFallbackTitle = false,
                         cornerRadius = 6.dp,
                         dimOverlayAlpha = if (colors.isDark) 0.16f else 0.10f,
+                        showPaperBevel = false,
                         isOffline = isOffline,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1189,12 +1138,12 @@ internal fun ComicSeriesStackTile(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { translationY = liftYState.value.toPx() }
+                    .graphicsLayer { translationY = (-3f * hoverState.progress.value).dp.toPx() }
                     .softCardShadow(
                         cornerRadius = 6.dp,
                         isDark = colors.isDark,
                         hoverFractionProvider = {
-                            val hf = hoverFractionState.value
+                            val hf = hoverState.progress.value
                             if (isOffline) hf * 0.45f else hf
                         },
                     )
@@ -1244,66 +1193,23 @@ internal fun ComicSeriesStackTile(
                         )
                     }
                 }
-                if (onToggleHide != null || semanticBadgeLabel != null) {
+                if (semanticBadgeLabel != null) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(6.dp),
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                     ) {
-                        if (onToggleHide != null && !compact && (isHovered || menuExpanded)) {
-                            val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.62f))
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .semantics { contentDescription = menuDesc }
-                                    .clickable(role = Role.Button) { menuExpanded = true },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = ActionbarIconPack.Dots,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        } else if (semanticBadgeLabel != null) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(Color.Black.copy(alpha = 0.72f))
-                                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = semanticBadgeLabel,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
-                                )
-                            }
-                        }
-                        if (onToggleHide != null && menuExpanded) {
-                            NoteeDropdownMenu(
-                                expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false },
-                            ) {
-                                NoteeMenuItem(
-                                    label = stringResource(
-                                        if (isHidden) Res.string.comic_hidden_unhide
-                                        else Res.string.comic_hidden_hide_series,
-                                    ),
-                                    icon = ComicEyeOffIcon,
-                                    onClick = {
-                                        menuExpanded = false
-                                        onToggleHide()
-                                    },
-                                )
-                            }
-                        }
+                        Text(
+                            text = semanticBadgeLabel,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                        )
                     }
                 }
                 if (group.progressFraction > 0f) {
@@ -1322,10 +1228,22 @@ internal fun ComicSeriesStackTile(
                         )
                     }
                 }
-                Box(
+                Spacer(
                     modifier = Modifier
                         .matchParentSize()
-                        .border(if (isHovered) 1.5.dp else 1.dp, frontBorderColor, coverShape),
+                        .drawBehind {
+                            val hovered = hoverState.isHovered.value
+                            val strokePx = (if (hovered) 1.5.dp else 1.dp).toPx()
+                            val half = strokePx / 2f
+                            val corner = (6.dp.toPx() - half).coerceAtLeast(1f)
+                            drawRoundRect(
+                                color = if (hovered) hoverBorderColor else idleBorderColor,
+                                topLeft = Offset(half, half),
+                                size = Size(size.width - strokePx, size.height - strokePx),
+                                cornerRadius = CornerRadius(corner, corner),
+                                style = Stroke(width = strokePx),
+                            )
+                        },
                 )
             }
         }
@@ -1469,13 +1387,8 @@ internal fun ComicFolderReadingOrderBanner(
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val isHoveredState = interactionSource.collectIsHoveredAsState()
-    val hoverAnim = remember { Animatable(0f) }
-    LaunchedEffect(interactionSource) {
-        snapshotFlow { isHoveredState.value }.collectLatest { hovered ->
-            hoverAnim.animateTo(if (hovered) 1f else 0f, tween(220))
-        }
-    }
+    val hoverState = rememberComicHoverState(interactionSource, enterDurationMs = 220, exitDurationMs = 160)
+    val hoverAnim = hoverState.progress
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val isComplete = item.totalCount > 0 && item.readCount >= item.totalCount
     val progress = if (item.totalCount > 0) (item.readCount.toFloat() / item.totalCount.toFloat()).coerceIn(0f, 1f) else 0f
@@ -1968,10 +1881,8 @@ internal fun ComicCoverTile(
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
+    val hoverState = rememberComicHoverState(interactionSource, enterDurationMs = 160, exitDurationMs = 140)
     val isOffline = item.isOfflineUnavailable
-    val liftYState = animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-3).dp) else 0.dp, animationSpec = tween(140))
-    val hoverFractionState = animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
 
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
@@ -1980,11 +1891,8 @@ internal fun ComicCoverTile(
         if (item.isFavorite) Res.string.comic_library_favorite_remove else Res.string.comic_library_favorite_add,
     )
     val coverShape = RoundedCornerShape(6.dp)
-    val borderColor = if (isHovered) {
-        if (isOffline) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.65f)
-    } else {
-        colors.cardBorder.copy(alpha = 0.72f)
-    }
+    val idleBorderColor = colors.cardBorder.copy(alpha = 0.72f)
+    val hoverBorderColor = if (isOffline) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.65f)
 
     Column(
         modifier = Modifier
@@ -2009,12 +1917,15 @@ internal fun ComicCoverTile(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { translationY = liftYState.value.toPx() }
+                    .graphicsLayer {
+                        val liftDp = if (isOffline) -1f else -3f
+                        translationY = (liftDp * hoverState.progress.value).dp.toPx()
+                    }
                     .softCardShadow(
                         cornerRadius = 6.dp,
                         isDark = colors.isDark,
                         hoverFractionProvider = {
-                            val hf = hoverFractionState.value
+                            val hf = hoverState.progress.value
                             if (isOffline) hf * 0.35f else hf
                         },
                     )
@@ -2070,60 +1981,17 @@ internal fun ComicCoverTile(
                 }
             }
 
-            // Discreet hover-only ••• menu button on Desktop; read checkmark or cloud icon when idle
-            val topRightModifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-            when {
-                !compact && isHovered -> {
-                    Box(
-                        modifier = topRightModifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.62f))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .semantics { contentDescription = editDesc }
-                            .clickable(role = Role.Button, onClick = onEdit),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ActionbarIconPack.Dots,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
-                item.progress.isRead -> {
-                    Box(
-                        modifier = topRightModifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(readGreen),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ComicCheckIcon,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp),
-                        )
-                    }
-                }
-                item.isOnlineOnly || item.driveBackingState == ComicDriveBackingState.AVAILABLE -> {
-                    Box(
-                        modifier = topRightModifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color.Black.copy(alpha = 0.72f))
-                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                    ) {
-                        Icon(
-                            imageVector = ActionbarIconPack.Cloud,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(11.dp),
-                        )
-                    }
-                }
-            }
+            // Discreet hover-only ••• edit-metadata button on Desktop; read checkmark or cloud icon when idle
+            ComicCoverTileTopRightBadge(
+                isHoveredState = hoverState.isHovered,
+                compact = compact,
+                isRead = item.progress.isRead,
+                showCloud = item.isOnlineOnly || item.driveBackingState == ComicDriveBackingState.AVAILABLE,
+                readGreen = readGreen,
+                editDesc = editDesc,
+                onEdit = onEdit,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            )
 
             // Offline / Drive request badge when external volume is unreachable, or subtle semantic match badge
             if (item.driveBackingState == ComicDriveBackingState.UPLOADING) {
@@ -2242,10 +2110,22 @@ internal fun ComicCoverTile(
                 }
             }
 
-            Box(
+            Spacer(
                 modifier = Modifier
                     .matchParentSize()
-                    .border(if (isHovered) 1.5.dp else 1.dp, borderColor, coverShape),
+                    .drawBehind {
+                        val hovered = hoverState.isHovered.value
+                        val strokePx = (if (hovered) 1.5.dp else 1.dp).toPx()
+                        val half = strokePx / 2f
+                        val corner = (6.dp.toPx() - half).coerceAtLeast(1f)
+                        drawRoundRect(
+                            color = if (hovered) hoverBorderColor else idleBorderColor,
+                            topLeft = Offset(half, half),
+                            size = Size(size.width - strokePx, size.height - strokePx),
+                            cornerRadius = CornerRadius(corner, corner),
+                            style = Stroke(width = strokePx),
+                        )
+                    },
             )
         }
         }
@@ -2314,6 +2194,72 @@ internal fun ComicCoverTile(
                         modifier = Modifier.size(15.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComicCoverTileTopRightBadge(
+    isHoveredState: State<Boolean>,
+    compact: Boolean,
+    isRead: Boolean,
+    showCloud: Boolean,
+    readGreen: Color,
+    editDesc: String,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isHovered = isHoveredState.value
+    when {
+        !compact && isHovered -> {
+            Box(
+                modifier = modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = editDesc }
+                    .clickable(role = Role.Button, onClick = onEdit),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Dots,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        isRead -> {
+            Box(
+                modifier = modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(readGreen),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = ComicCheckIcon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
+        }
+        showCloud -> {
+            Box(
+                modifier = modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Cloud,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(11.dp),
+                )
             }
         }
     }

@@ -338,15 +338,15 @@ internal fun ComicCoverArtBox(
 
     val activeCover = cachedCover ?: renderedCover
 
-    LaunchedEffect(
-        item.uniqueKey,
-        item.path,
-        item.coverPosterPath,
-        item.isOfflineUnavailable,
-        widthPx,
-        coverCache,
-    ) {
-        if (activeCover == null && shouldTriggerComicCoverLoad(item)) {
+    if (activeCover == null && shouldTriggerComicCoverLoad(item)) {
+        LaunchedEffect(
+            item.uniqueKey,
+            item.path,
+            item.coverPosterPath,
+            item.isOfflineUnavailable,
+            widthPx,
+            coverCache,
+        ) {
             renderedCover = loadCoverDeduped(item, widthPx, loadCover, coverCache)
         }
     }

@@ -687,14 +687,15 @@ class ComicExternalLibraryStore(
             val entriesBySrc = snap.entries.groupBy { it.sourceId }
             val sourcesDto = ArrayList<ComicLanSourceDto>(accessibleSources.size)
             val entriesDto = ArrayList<ComicLanEntryDto>(snap.entries.size)
+            val hiddenBatch = activeHidden?.createBatchEvaluator()
             var maxUpdated = 0L
             for (src in accessibleSources) {
                 val rawEntries = entriesBySrc[src.id].orEmpty()
-                val sEntries = if (activeHidden == null) {
+                val sEntries = if (hiddenBatch == null) {
                     rawEntries
                 } else {
                     rawEntries.filterNot { e ->
-                        activeHidden.isExternalEntryHidden(e, src.displayName, comicStateProvider(e.key))
+                        hiddenBatch.isExternalEntryHidden(e, src.displayName, comicStateProvider(e.key))
                     }
                 }
                 if (sEntries.isEmpty()) continue

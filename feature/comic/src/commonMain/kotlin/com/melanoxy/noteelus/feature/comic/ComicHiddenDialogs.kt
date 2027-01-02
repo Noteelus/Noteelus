@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.designsystem.components.NoteeIconButton
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Eye
@@ -80,6 +81,7 @@ import com.melanoxy.noteelus.feature.shell.lock.buttonLabel
 import com.melanoxy.noteelus.feature.shell.lock.methodName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -100,12 +102,25 @@ internal fun ComicHiddenUnlockDialog(
     lock: ComicHiddenLock,
     onUnlocked: () -> Unit,
     onDismiss: () -> Unit,
+    preloadedSystemKind: SystemUnlockKind? = null,
+    isSystemKindKnown: Boolean = false,
 ) {
     val colors = Notee.colors
     val scope = rememberCoroutineScope()
     val state by lock.state.collectAsState()
-    val systemKind = remember(lock) { lock.availableSystemKind() }
-    val showSystemButton = systemKind != null && lock.isSystemUnlockActive
+    var systemKind by remember(lock, isSystemKindKnown, preloadedSystemKind) {
+        mutableStateOf(if (isSystemKindKnown) preloadedSystemKind else null)
+    }
+    var systemKindResolved by remember(lock, isSystemKindKnown) {
+        mutableStateOf(isSystemKindKnown)
+    }
+    LaunchedEffect(lock, isSystemKindKnown) {
+        if (!isSystemKindKnown) {
+            systemKind = withContext(IoDispatcher) { lock.availableSystemKind() }
+            systemKindResolved = true
+        }
+    }
+    val showSystemButton = systemKind != null && state.systemUnlockEnabled
     val reasonText = systemKind?.let { stringResource(it.hiddenReasonRes()) }.orEmpty()
 
     var password by remember { mutableStateOf("") }
@@ -130,8 +145,8 @@ internal fun ComicHiddenUnlockDialog(
         }
     }
 
-    LaunchedEffect(showSystemButton, reasonText) {
-        if (showSystemButton && !triedAutoBiometric) {
+    LaunchedEffect(systemKindResolved, showSystemButton, reasonText) {
+        if (systemKindResolved && showSystemButton && !triedAutoBiometric) {
             triedAutoBiometric = true
             isBusy = true
             val answer = lock.unlockWithSystem(reasonText)
@@ -193,7 +208,8 @@ internal fun ComicHiddenUnlockDialog(
                 style = NoteeStyle().copy(fontSize = 12.5.sp),
             )
 
-            if (showSystemButton && systemKind != null) {
+            val resolvedKind = systemKind
+            if (showSystemButton && resolvedKind != null) {
                 OutlinedButton(
                     onClick = {
                         if (!isBusy) {
@@ -213,7 +229,7 @@ internal fun ComicHiddenUnlockDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = stringResource(systemKind.buttonLabel),
+                        text = stringResource(resolvedKind.buttonLabel),
                         maxLines = 1,
                         softWrap = false,
                         style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
@@ -309,10 +325,19 @@ internal fun ComicHiddenPasswordDialog(
     lock: ComicHiddenLock,
     onSuccess: () -> Unit,
     onDismiss: () -> Unit,
+    preloadedSystemKind: SystemUnlockKind? = null,
+    isSystemKindKnown: Boolean = false,
 ) {
     val colors = Notee.colors
     val scope = rememberCoroutineScope()
-    val systemKind = remember(lock) { lock.availableSystemKind() }
+    var systemKind by remember(lock, isSystemKindKnown, preloadedSystemKind) {
+        mutableStateOf(if (isSystemKindKnown) preloadedSystemKind else null)
+    }
+    LaunchedEffect(lock, isSystemKindKnown) {
+        if (!isSystemKindKnown) {
+            systemKind = withContext(IoDispatcher) { lock.availableSystemKind() }
+        }
+    }
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -411,9 +436,10 @@ internal fun ComicHiddenPasswordDialog(
                     style = NoteeStyle().copy(fontSize = 12.5.sp),
                 )
                 ComicHiddenPasswordDialogMode.Remove -> {
-                    if (systemKind != null) {
+                    val resolvedKind = systemKind
+                    if (resolvedKind != null) {
                         Text(
-                            text = stringResource(Res.string.comic_hidden_remove_password_hint, stringResource(systemKind.methodName)),
+                            text = stringResource(Res.string.comic_hidden_remove_password_hint, stringResource(resolvedKind.methodName)),
                             color = colors.textMuted,
                             style = NoteeStyle().copy(fontSize = 12.5.sp),
                         )

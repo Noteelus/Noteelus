@@ -57,30 +57,35 @@ suspend fun searchComicsForQuickPalette(
     if (allEntries.isEmpty()) return emptyList()
     val sourcesById = externalStore.sources.value.associateBy { it.id }
     val activeHidden = hiddenMatcher?.takeIf { !it.isEmpty }
-    val entries = if (activeHidden == null) {
-        allEntries
-    } else {
-        allEntries.filterNot { entry ->
-            activeHidden.isExternalEntryHidden(
-                entry = entry,
-                sourceDisplayName = sourcesById[entry.sourceId]?.displayName ?: entry.parentFolderName.orEmpty(),
-                savedState = comicStates[entry.key],
+    val hiddenKeys = activeHidden?.activeKeys ?: emptySet()
+    val coverPaths = externalStore.coverPaths.value
+    val (entries, lexicalHits) = withContext(Dispatchers.Default) {
+        val visibleEntries = if (activeHidden == null) {
+            allEntries
+        } else {
+            val batch = activeHidden.createBatchEvaluator()
+            allEntries.filterNot { entry ->
+                batch.isExternalEntryHidden(
+                    entry = entry,
+                    sourceDisplayName = sourcesById[entry.sourceId]?.displayName ?: entry.parentFolderName.orEmpty(),
+                    savedState = comicStates[entry.key],
+                )
+            }
+        }
+        if (visibleEntries.isEmpty()) {
+            emptyList<ComicExternalIndexEntry>() to emptyList()
+        } else {
+            visibleEntries to rankExternalComicsForQuickSearch(
+                entries = visibleEntries,
+                sourcesById = sourcesById,
+                coverPaths = coverPaths,
+                comicStates = comicStates,
+                query = query,
+                limit = limit,
             )
         }
     }
     if (entries.isEmpty()) return emptyList()
-    val hiddenKeys = activeHidden?.activeKeys ?: emptySet()
-    val coverPaths = externalStore.coverPaths.value
-    val lexicalHits = withContext(Dispatchers.Default) {
-        rankExternalComicsForQuickSearch(
-            entries = entries,
-            sourcesById = sourcesById,
-            coverPaths = coverPaths,
-            comicStates = comicStates,
-            query = query,
-            limit = limit,
-        )
-    }
     if (lexicalHits.size >= limit || query.trim().length < 3) return lexicalHits
 
     val comicStats = SemanticSearchBridge.comicStatsFlow.value
@@ -91,8 +96,8 @@ suspend fun searchComicsForQuickPalette(
     val cachedIdx = cachedQuickSearchSeriesIndex
     val seriesIndex = if (
         cachedIdx != null &&
-        cachedIdx.entriesRef === entries &&
-        cachedIdx.entriesSize == entries.size &&
+        cachedIdx.entriesRef === allEntries &&
+        cachedIdx.entriesSize == allEntries.size &&
         cachedIdx.statesRef === comicStates &&
         cachedIdx.statesSize == comicStates.size &&
         cachedIdx.hiddenKeysRef == hiddenKeys
@@ -116,8 +121,8 @@ suspend fun searchComicsForQuickPalette(
                 }
             }
             QuickSearchSeriesIndex(
-                entriesRef = entries,
-                entriesSize = entries.size,
+                entriesRef = allEntries,
+                entriesSize = allEntries.size,
                 statesRef = comicStates,
                 statesSize = comicStates.size,
                 hiddenKeysRef = hiddenKeys,

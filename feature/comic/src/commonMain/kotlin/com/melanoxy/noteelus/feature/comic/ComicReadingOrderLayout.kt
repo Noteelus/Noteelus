@@ -112,7 +112,7 @@ internal fun formatReadingOrderDateShort(raw: String): String {
     }
 }
 
-private class LibraryMatchIndex(items: List<ComicLibraryItem>) {
+internal class LibraryMatchIndex(items: List<ComicLibraryItem>) {
     val byStoredName = HashMap<String, ComicLibraryItem>(items.size * 2)
     val bySeriesAndIssue = HashMap<String, ComicLibraryItem>(items.size * 2)
     val byNormalizedTitle = HashMap<String, ComicLibraryItem>(items.size * 2)

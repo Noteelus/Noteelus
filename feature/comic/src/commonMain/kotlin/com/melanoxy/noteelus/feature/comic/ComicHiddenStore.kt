@@ -1,14 +1,20 @@
 package com.melanoxy.noteelus.feature.comic
 
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.data.drive.ComicHiddenSyncBridge
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
 private const val PREFIX_SOURCE = "source|"
@@ -31,6 +37,8 @@ fun hiddenRuleKindOf(key: String): ComicHiddenRuleKind = when {
 }
 
 fun normalizeHiddenSegment(raw: String): String {
+    val norm = normalizeComicSearchText(raw)
+    if (norm.isNotEmpty()) return norm
     val cleaned = if (raw.any { it in '\u0300'..'\u036F' }) {
         buildString(raw.length) {
             for (ch in raw) {
@@ -40,8 +48,7 @@ fun normalizeHiddenSegment(raw: String): String {
     } else {
         raw
     }
-    val norm = normalizeComicSearchText(cleaned)
-    return norm.ifEmpty { cleaned.trim().lowercase() }
+    return cleaned.trim().lowercase()
 }
 
 fun hiddenSourceKey(sourceDisplayName: String): String =
@@ -93,13 +100,19 @@ fun resolveFolderHiddenRule(
     folderPath: List<String>,
     folderItems: List<ComicLibraryItem>,
     allItems: List<ComicLibraryItem>,
+    hasMultipleSources: Boolean? = null,
 ): Pair<String, String>? {
-    if (folderPath.isEmpty()) return null
-    val extItems = folderItems.filter { it.isExternal }
-    if (extItems.isEmpty()) return null
-    val sourceNames = extItems.map { it.originLabel }.distinct()
-    val sourceName = sourceNames.singleOrNull() ?: extItems.first().originLabel
-    val multiSource = hasMultipleSourcesIn(allItems)
+    if (folderPath.isEmpty() || folderItems.isEmpty()) return null
+    var sourceName: String? = null
+    for (i in folderItems.indices) {
+        val item = folderItems[i]
+        if (item.isExternal) {
+            sourceName = item.originLabel
+            break
+        }
+    }
+    if (sourceName == null) return null
+    val multiSource = hasMultipleSources ?: hasMultipleSourcesIn(allItems)
     val label = folderPath.joinToString(" / ")
     return if (multiSource && folderPath.first().equals(sourceName, ignoreCase = true)) {
         val relSegs = folderPath.drop(1)
@@ -116,7 +129,8 @@ fun resolveFolderHiddenRule(
 fun resolveFolderNodeHiddenRule(
     node: ComicFolderNode,
     allItems: List<ComicLibraryItem>,
-): Pair<String, String>? = resolveFolderHiddenRule(node.path, node.items, allItems)
+    hasMultipleSources: Boolean? = null,
+): Pair<String, String>? = resolveFolderHiddenRule(node.path, node.items, allItems, hasMultipleSources)
 
 /**
  * Resolves a portable `(ruleKey, displayLabel)` for a series or leaf folder.
@@ -127,9 +141,10 @@ fun resolveSeriesHiddenRule(
     group: ComicSeriesGroup,
     folderPath: List<String>?,
     allItems: List<ComicLibraryItem>,
+    hasMultipleSources: Boolean? = null,
 ): Pair<String, String> {
     if (!folderPath.isNullOrEmpty() && group.items.any { it.isExternal }) {
-        resolveFolderHiddenRule(folderPath, group.items, allItems)?.let { return it }
+        resolveFolderHiddenRule(folderPath, group.items, allItems, hasMultipleSources)?.let { return it }
     }
     return hiddenSeriesKey(group.seriesName) to group.seriesName
 }
@@ -212,22 +227,6 @@ class ComicHiddenMatcher(
         return false
     }
 
-    private fun isFolderPathHidden(sourceDisplayName: String, folderSegments: List<String>): Boolean {
-        if (sourceKeys.isEmpty() && folderPathsBySource.isEmpty()) return false
-        val normSource = normalizeHiddenSegment(sourceDisplayName)
-        if (normSource in sourceKeys) return true
-        val hiddenFolders = folderPathsBySource[normSource] ?: return false
-        val prefix = StringBuilder()
-        for (rawSeg in folderSegments) {
-            val seg = normalizeHiddenSegment(rawSeg)
-            if (seg.isEmpty()) continue
-            if (prefix.isNotEmpty()) prefix.append('/')
-            prefix.append(seg)
-            if (prefix.toString() in hiddenFolders) return true
-        }
-        return false
-    }
-
     fun isItemHidden(item: ComicLibraryItem): Boolean {
         if (isEmpty) return false
         if (item.storedName in comicKeys) return true
@@ -298,6 +297,25 @@ class ComicHiddenMatcher(
                 false
             }
         }
+        fun isExternalEntryHidden(
+            entry: ComicExternalIndexEntry,
+            sourceDisplayName: String,
+            savedState: ComicReadingStateEntity?,
+        ): Boolean {
+            if (this@ComicHiddenMatcher.isEmpty) return false
+            if (entry.key in comicKeys) return true
+            if (isFolderHiddenCached(sourceDisplayName, entry.relativePath)) return true
+            if (seriesKeys.isNotEmpty()) {
+                val series = savedState?.seriesOverride?.takeIf { it.isNotBlank() }
+                    ?: entry.metadata?.series?.takeIf { it.isNotBlank() }
+                    ?: inferComicSeriesAndIssue(entry.fileName).first
+                    ?: entry.parentFolderName?.takeIf { it.isNotBlank() }
+                if (!series.isNullOrBlank() && normalizeHiddenSegment(series) in seriesKeys) {
+                    return true
+                }
+            }
+            return false
+        }
     }
 
     fun createBatchEvaluator(): BatchEvaluator = BatchEvaluator()
@@ -338,12 +356,19 @@ class ComicHiddenMatcher(
         allItems: List<ComicLibraryItem>,
     ): Boolean {
         if (isEmpty || order.entries.isEmpty()) return false
+        val batch = createBatchEvaluator()
+        val byStoredName = HashMap<String, ComicLibraryItem>(allItems.size * 2)
+        for (item in allItems) {
+            if (item.storedName !in byStoredName) byStoredName[item.storedName] = item
+        }
+        val matchIndex = lazy(LazyThreadSafetyMode.NONE) { LibraryMatchIndex(allItems) }
         var resolvedAny = false
         var allHidden = true
         for (entry in order.entries) {
-            val item = resolveReadingOrderEntryItem(entry, allItems) ?: continue
+            val key = entry.comicKey?.takeIf { it.isNotBlank() }
+            val item = (key?.let { byStoredName[it] }) ?: matchIndex.value.match(entry) ?: continue
             resolvedAny = true
-            if (!isItemHidden(item)) {
+            if (!batch.isItemHidden(item)) {
                 allHidden = false
                 break
             }
@@ -351,42 +376,44 @@ class ComicHiddenMatcher(
         return resolvedAny && allHidden
     }
 
-    private fun resolveReadingOrderEntryItem(
-        entry: com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto,
-        allItems: List<ComicLibraryItem>,
-    ): ComicLibraryItem? {
-        val key = entry.comicKey?.takeIf { it.isNotBlank() }
-        if (key != null) {
-            allItems.firstOrNull { it.storedName == key }?.let { return it }
-        }
-        return findLibraryItemForReadingOrderEntry(
-            seriesName = entry.seriesName,
-            tomeNumber = entry.tomeNumber,
-            title = entry.title,
-            libraryItems = allItems,
-        )
-    }
-
     fun filterReadingOrders(
         orders: List<ComicReadingOrderDto>,
         allItems: List<ComicLibraryItem>,
     ): List<ComicReadingOrderDto> {
         if (isEmpty || orders.isEmpty()) return orders
-        val hiddenKeys = allItems.asSequence()
-            .filter { isItemHidden(it) }
-            .mapTo(HashSet()) { it.uniqueKey }
+        val batch = createBatchEvaluator()
+        val byStoredName = HashMap<String, ComicLibraryItem>(allItems.size * 2)
+        val hiddenKeys = HashSet<String>()
+        for (item in allItems) {
+            if (item.storedName !in byStoredName) byStoredName[item.storedName] = item
+            if (batch.isItemHidden(item)) hiddenKeys.add(item.uniqueKey)
+        }
+        if (hiddenKeys.isEmpty()) return orders
+        val matchIndex = lazy(LazyThreadSafetyMode.NONE) { LibraryMatchIndex(allItems) }
         val result = ArrayList<ComicReadingOrderDto>(orders.size)
         for (order in orders) {
-            if (isReadingOrderHidden(order, allItems)) continue
-            if (hiddenKeys.isEmpty() || order.entries.isEmpty()) {
+            if (order.entries.isEmpty()) {
                 result += order
                 continue
             }
-            val visibleEntries = order.entries.filter { entry ->
-                val resolved = resolveReadingOrderEntryItem(entry, allItems)
-                resolved == null || resolved.uniqueKey !in hiddenKeys
+            var resolvedAny = false
+            var allHidden = true
+            val visibleEntries = ArrayList<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto>(order.entries.size)
+            for (entry in order.entries) {
+                val key = entry.comicKey?.takeIf { it.isNotBlank() }
+                val resolved = (key?.let { byStoredName[it] }) ?: matchIndex.value.match(entry)
+                if (resolved == null) {
+                    visibleEntries += entry
+                } else {
+                    resolvedAny = true
+                    if (resolved.uniqueKey !in hiddenKeys) {
+                        allHidden = false
+                        visibleEntries += entry
+                    }
+                }
             }
-            if (visibleEntries.isEmpty() && order.entries.isNotEmpty()) continue
+            if (resolvedAny && allHidden) continue
+            if (visibleEntries.isEmpty()) continue
             result += if (visibleEntries.size == order.entries.size) order else order.copy(entries = visibleEntries)
         }
         return result
@@ -445,12 +472,16 @@ class ComicHiddenStore(
     private val preferences: ComicReaderPreferences?,
     private val clock: Clock = Clock.System,
     private val onChanged: () -> Unit = {},
+    private val persistScope: CoroutineScope? = null,
 ) : ComicHiddenSyncBridge {
 
     private val entriesState = MutableStateFlow(loadInitialEntries())
     private val activeRulesState = MutableStateFlow(activeRulesOf(entriesState.value))
     private val activeKeysState = MutableStateFlow(activeKeysOf(entriesState.value))
     private val matcherState = MutableStateFlow(ComicHiddenMatcher(activeKeysState.value))
+    private val persistMutex = Mutex()
+    @Volatile
+    private var pendingPersistSnapshot: Map<String, ComicHiddenRuleDto>? = null
 
     val entries: StateFlow<Map<String, ComicHiddenRuleDto>> = entriesState.asStateFlow()
     val activeRules: StateFlow<List<ComicHiddenRuleDto>> = activeRulesState.asStateFlow()
@@ -489,15 +520,32 @@ class ComicHiddenStore(
         val keys = activeKeysOf(next)
         activeKeysState.value = keys
         matcherState.value = if (keys.isEmpty()) ComicHiddenMatcher.EMPTY else ComicHiddenMatcher(keys)
+        schedulePersist(next)
         if (persistAndNotify) {
-            persist(next)
             onChanged()
-        } else {
-            persist(next)
         }
     }
 
-    private fun persist(map: Map<String, ComicHiddenRuleDto>) {
+    private fun schedulePersist(map: Map<String, ComicHiddenRuleDto>) {
+        if (preferences == null) return
+        val scope = persistScope
+        if (scope == null) {
+            persistSync(map)
+            return
+        }
+        pendingPersistSnapshot = map
+        scope.launch(IoDispatcher) {
+            persistMutex.withLock {
+                while (true) {
+                    val snap = pendingPersistSnapshot ?: break
+                    pendingPersistSnapshot = null
+                    persistSync(snap)
+                }
+            }
+        }
+    }
+
+    private fun persistSync(map: Map<String, ComicHiddenRuleDto>) {
         val prefs = preferences ?: return
         val encoded = runCatching {
             comicHiddenRulesJson.encodeToString(

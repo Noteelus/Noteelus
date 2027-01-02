@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -2018,56 +2020,27 @@ internal fun ComicSourcesDialog(
                                     color = colors.textMuted,
                                     style = NoteeStyle().copy(fontSize = 11.5.sp),
                                 )
-                            } else {
+                            } else if (hiddenRules.size <= 8) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     for (rule in hiddenRules) {
-                                        val kindLabel = stringResource(
-                                            when (hiddenRuleKindOf(rule.key)) {
-                                                ComicHiddenRuleKind.SOURCE, ComicHiddenRuleKind.FOLDER ->
-                                                    Res.string.comic_hidden_kind_collection
-                                                ComicHiddenRuleKind.SERIES ->
-                                                    Res.string.comic_hidden_kind_series
-                                                ComicHiddenRuleKind.COMIC ->
-                                                    Res.string.comic_hidden_kind_comic
-                                            },
+                                        ComicHiddenRuleRow(
+                                            rule = rule,
+                                            onUnhide = onUnhideRule?.let { fn -> { fn(rule.key) } },
                                         )
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(colors.cardBg)
-                                                .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
-                                                .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = rule.label.ifBlank { rule.key },
-                                                    color = colors.text,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                                                )
-                                                Text(
-                                                    text = kindLabel,
-                                                    color = colors.textMuted,
-                                                    maxLines = 1,
-                                                    style = NoteeStyle().copy(fontSize = 10.5.sp),
-                                                )
-                                            }
-                                            if (onUnhideRule != null) {
-                                                TextButton(onClick = { onUnhideRule(rule.key) }) {
-                                                    Text(
-                                                        text = stringResource(Res.string.comic_hidden_unhide),
-                                                        color = colors.accent,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
-                                                    )
-                                                }
-                                            }
-                                        }
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(260.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    items(hiddenRules, key = { it.key }) { rule ->
+                                        ComicHiddenRuleRow(
+                                            rule = rule,
+                                            onUnhide = onUnhideRule?.let { fn -> { fn(rule.key) } },
+                                        )
                                     }
                                 }
                             }
@@ -2192,6 +2165,62 @@ internal fun ComicSourcesDialog(
                         softWrap = false,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComicHiddenRuleRow(
+    rule: ComicHiddenRuleDto,
+    onUnhide: (() -> Unit)?,
+) {
+    val colors = Notee.colors
+    val kindLabel = stringResource(
+        when (hiddenRuleKindOf(rule.key)) {
+            ComicHiddenRuleKind.SOURCE, ComicHiddenRuleKind.FOLDER ->
+                Res.string.comic_hidden_kind_collection
+            ComicHiddenRuleKind.SERIES ->
+                Res.string.comic_hidden_kind_series
+            ComicHiddenRuleKind.COMIC ->
+                Res.string.comic_hidden_kind_comic
+        },
+    )
+    val rowShape = RoundedCornerShape(8.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(rowShape)
+            .background(colors.cardBg)
+            .border(1.dp, colors.cardBorder, rowShape)
+            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = rule.label.ifBlank { rule.key },
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            )
+            Text(
+                text = kindLabel,
+                color = colors.textMuted,
+                maxLines = 1,
+                style = NoteeStyle().copy(fontSize = 10.5.sp),
+            )
+        }
+        if (onUnhide != null) {
+            TextButton(onClick = onUnhide) {
+                Text(
+                    text = stringResource(Res.string.comic_hidden_unhide),
+                    color = colors.accent,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                )
             }
         }
     }

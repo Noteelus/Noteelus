@@ -10,6 +10,10 @@ import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingO
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicHiddenRuleDtos
 import com.melanoxy.noteelus.testing.core.FolderFileStorageManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import kotlin.test.Test
@@ -322,5 +326,261 @@ class ComicHiddenStoreTest {
         assertEquals(listOf("k_vis"), patched.visibleItems.map { it.storedName })
         assertEquals("/tmp/cover.jpg", patched.visibleItems.first().coverPosterPath)
         assertEquals("/tmp/cover.jpg", patched.items.first { it.storedName == "k_vis" }.coverPosterPath)
+    }
+
+    @Test
+    fun patchSnapshotHiddenFlagsPreservesUntouchedReferencesAndUpdatesVisibleItems() {
+        val src = ComicExternalSource(id = "src-1", displayName = "BD", path = "/tmp/bd", isAccessible = true)
+        val visEntry = ComicExternalIndexEntry(
+            key = "k_vis",
+            sourceId = "src-1",
+            relativePath = "Fantasy/Thorgal T01.cbz",
+            uriOrPath = "/tmp/bd/Fantasy/Thorgal T01.cbz",
+            fileName = "Thorgal T01.cbz",
+            formatName = "CBZ",
+            parentFolderName = "Fantasy",
+        )
+        val hidEntry = ComicExternalIndexEntry(
+            key = "k_hid",
+            sourceId = "src-1",
+            relativePath = "Adulte/Secret.cbz",
+            uriOrPath = "/tmp/bd/Adulte/Secret.cbz",
+            fileName = "Secret.cbz",
+            formatName = "CBZ",
+            parentFolderName = "Adulte",
+        )
+        val initial = buildLibraryWorkspaceSnapshot(
+            libraryFiles = emptyList(),
+            externalEntries = listOf(visEntry, hidEntry),
+            externalSourceById = mapOf(src.id to src),
+            externalCoverPaths = emptyMap(),
+            comicStates = emptyMap(),
+            comicPosterPaths = emptyMap(),
+            standaloneOriginLabel = "Autonome",
+            hiddenMatcher = ComicHiddenMatcher.EMPTY,
+        )
+        val origVis = initial.items.first { it.storedName == "k_vis" }
+        val origHid = initial.items.first { it.storedName == "k_hid" }
+
+        // Hide Adulte -> untouched visible item keeps exact object identity
+        val hiddenMatcher = ComicHiddenMatcher(setOf(hiddenFolderKey("BD", listOf("Adulte"))))
+        val afterHide = patchSnapshotHiddenFlags(initial, hiddenMatcher)
+        assertTrue(afterHide.items.first { it.storedName == "k_vis" } === origVis)
+        assertFalse(afterHide.items.first { it.storedName == "k_hid" } === origHid)
+        assertTrue(afterHide.items.first { it.storedName == "k_hid" }.isHidden)
+        assertEquals(listOf("k_vis"), afterHide.visibleItems.map { it.storedName })
+
+        // Re-patching with identical matcher returns exact same snapshot instance
+        val idempotent = patchSnapshotHiddenFlags(afterHide, hiddenMatcher)
+        assertTrue(idempotent === afterHide)
+
+        // Unhide all -> visibleItems aliases items again and untouched vis item keeps reference
+        val afterClear = patchSnapshotHiddenFlags(afterHide, ComicHiddenMatcher.EMPTY)
+        assertTrue(afterClear.items.first { it.storedName == "k_vis" } === origVis)
+        assertFalse(afterClear.items.first { it.storedName == "k_hid" }.isHidden)
+        assertTrue(afterClear.visibleItems === afterClear.items)
+        assertEquals(2, afterClear.visibleItems.size)
+    }
+
+    @Test
+    fun filterReadingOrdersHandlesMissingEntriesAndScalesWith17kItemsAnd53Orders() {
+        val visible = comicItem("k1", "Elfes T01", series = "Elfes", originLabel = "Main", relativePath = "Arran/Elfes T01.cbz")
+        val hidden = comicItem("k2", "Secret T01", series = "Secret", originLabel = "Main", relativePath = "Prive/Secret T01.cbz")
+        val matcher = ComicHiddenMatcher(setOf(hiddenFolderKey("Main", listOf("Prive"))))
+
+        // Edge case: hidden owned entry + unresolved missing entry -> entire order must be hidden
+        val hiddenPlusMissing = ComicReadingOrderDto(
+            id = "o_hid_miss",
+            title = "Prive with Missing",
+            entries = listOf(
+                ComicReadingOrderEntryDto(uid = "e1", comicKey = "k2", seriesName = "Secret", title = "Secret T01"),
+                ComicReadingOrderEntryDto(uid = "e2", comicKey = null, seriesName = "GhostSeries", tomeNumber = "99", title = "Missing"),
+            ),
+        )
+        // Edge case: only unresolved missing entries -> kept
+        val onlyMissing = ComicReadingOrderDto(
+            id = "o_only_miss",
+            title = "Wishlist",
+            entries = listOf(
+                ComicReadingOrderEntryDto(uid = "e3", comicKey = null, seriesName = "GhostSeries", tomeNumber = "1", title = "Wishlist 1"),
+            ),
+        )
+        // Edge case: mixed visible + hidden + missing -> keeps visible + missing
+        val mixedWithMissing = ComicReadingOrderDto(
+            id = "o_mixed",
+            title = "Mixed",
+            entries = listOf(
+                ComicReadingOrderEntryDto(uid = "e4", comicKey = "k1", seriesName = "Elfes", title = "Elfes T01"),
+                ComicReadingOrderEntryDto(uid = "e5", comicKey = "k2", seriesName = "Secret", title = "Secret T01"),
+                ComicReadingOrderEntryDto(uid = "e6", comicKey = null, seriesName = "GhostSeries", tomeNumber = "2", title = "Missing 2"),
+            ),
+        )
+        val filteredSmall = matcher.filterReadingOrders(
+            listOf(hiddenPlusMissing, onlyMissing, mixedWithMissing),
+            listOf(visible, hidden),
+        )
+        assertEquals(listOf("o_only_miss", "o_mixed"), filteredSmall.map { it.id })
+        assertEquals(listOf("e4", "e6"), filteredSmall.first { it.id == "o_mixed" }.entries.map { it.uid })
+
+        // Scale regression: 17,000 items, 153 hidden rules (98 folders + 55 comics), 53 reading orders / 1,572 entries (81 missing keys)
+        val totalItems = 17_000
+        val allItems = ArrayList<ComicLibraryItem>(totalItems)
+        for (i in 0 until totalItems) {
+            val folderIdx = i % 500
+            val folder = "Folder_${folderIdx.toString().padStart(3, '0')}"
+            allItems += comicItem(
+                storedName = "fp_${i.toString().padStart(16, '0')}",
+                title = "Serie_$folderIdx T${(i / 500) + 1}",
+                series = "Serie_$folderIdx",
+                originLabel = "BD",
+                relativePath = "$folder/T${(i / 500) + 1}.cbz",
+            )
+        }
+        val hiddenRuleKeys = buildSet {
+            for (f in 0 until 98) add(hiddenFolderKey("BD", listOf("Folder_${f.toString().padStart(3, '0')}")))
+            for (c in 0 until 55) add(hiddenComicKey("fp_${(5_000 + c).toString().padStart(16, '0')}"))
+        }
+        val scaleMatcher = ComicHiddenMatcher(hiddenRuleKeys)
+        val orders = (0 until 53).map { oIdx ->
+            val count = if (oIdx < 35) 30 else 29 // 1,572 entries total
+            val entries = (0 until count).map { eIdx ->
+                val isNullKey = (oIdx * 30 + eIdx) % 19 == 0 // ~83 null-key entries
+                val targetIdx = if (oIdx < 5) (eIdx % 98) else (100 + ((oIdx * 31 + eIdx) % 400))
+                ComicReadingOrderEntryDto(
+                    uid = "ro_${oIdx}_$eIdx",
+                    comicKey = if (isNullKey) null else allItems[targetIdx].storedName,
+                    seriesName = if (isNullKey && eIdx % 2 == 0) "UnmatchedSeries_$oIdx" else "Serie_$targetIdx",
+                    tomeNumber = "${(eIdx % 5) + 1}",
+                    title = "Title $oIdx $eIdx",
+                )
+            }
+            ComicReadingOrderDto(id = "order_$oIdx", title = "Order $oIdx", entries = entries)
+        }
+
+        val startNs = System.nanoTime()
+        val filteredScale = scaleMatcher.filterReadingOrders(orders, allItems)
+        val elapsedMs = (System.nanoTime() - startNs) / 1_000_000.0
+        println("[BENCH] hidden_filter_reading_orders_17k_53orders_ms=$elapsedMs (kept=${filteredScale.size})")
+        assertEquals(48, filteredScale.size)
+        assertTrue(elapsedMs < 1_500.0, "filterReadingOrders took too long: ${elapsedMs}ms")
+    }
+
+    @Test
+    fun asyncPersistScopeCoalescesAndPersistsLatestHiddenRules() = runBlocking {
+        val settings = InMemoryDeviceSettings()
+        val prefs = ComicReaderPreferences(settings)
+        val clock = FakeClock(10_000L)
+        val persistScope = CoroutineScope(SupervisorJob())
+        try {
+            val store = ComicHiddenStore(prefs, clock = clock, persistScope = persistScope)
+            store.hide(hiddenSeriesKey("Alpha"), "Alpha")
+            store.hide(hiddenSeriesKey("Beta"), "Beta")
+            store.unhide(hiddenSeriesKey("Alpha"))
+            repeat(50) {
+                val probe = ComicHiddenStore(prefs, clock = clock)
+                if (!probe.matcher.value.isDirectlyHidden(hiddenSeriesKey("Alpha")) &&
+                    probe.matcher.value.isDirectlyHidden(hiddenSeriesKey("Beta"))
+                ) {
+                    return@repeat
+                }
+                delay(20L)
+            }
+            val reloaded = ComicHiddenStore(prefs, clock = clock)
+            assertFalse(reloaded.matcher.value.isDirectlyHidden(hiddenSeriesKey("Alpha")))
+            assertTrue(reloaded.matcher.value.isDirectlyHidden(hiddenSeriesKey("Beta")))
+        } finally {
+            persistScope.cancel()
+        }
+    }
+
+    @Test
+    fun nfdCombiningDiacriticsMatchHiddenSeriesAndSearch() {
+        val nfcSeries = "Été Indien"
+        val nfdSeries = "E\u0301te\u0301 Indien"
+        val nfdItem = comicItem(
+            storedName = "k_nfd_series",
+            title = "E\u0301te\u0301 Indien T01",
+            series = nfdSeries,
+            originLabel = "BD",
+            relativePath = "E\u0301te\u0301/T01.cbz",
+        )
+        val matcher = ComicHiddenMatcher(setOf(hiddenSeriesKey(nfcSeries)))
+        assertTrue(matcher.isItemHidden(nfdItem), "NFC hidden series rule must match NFD item.normalizedSeries")
+        assertTrue(matcher.createBatchEvaluator().isItemHidden(nfdItem))
+        assertEquals("ete indien", nfdItem.normalizedSeries)
+        val searchHits = searchComicLibrary(listOf(nfdItem), ComicLibraryFilter.ALL, "ete").items
+        assertEquals(listOf("k_nfd_series"), searchHits.map { it.storedName })
+    }
+
+    @Test
+    fun resolveFolderHiddenRuleMatchesWithPrecomputedMultiSourceFlag() {
+        val s1a = comicItem("a1", "Book 1", originLabel = "USB", relativePath = "Manga/OnePiece/T01.cbz")
+            .copy(externalSourceId = "src-1")
+        val s2a = comicItem("b1", "Book 2", originLabel = "NAS", relativePath = "Manga/Naruto/T01.cbz")
+            .copy(externalSourceId = "src-2")
+        val singleAll = listOf(s1a)
+        val multiAll = listOf(s1a, s2a)
+
+        assertEquals(
+            resolveFolderHiddenRule(listOf("Manga"), listOf(s1a), singleAll),
+            resolveFolderHiddenRule(listOf("Manga"), listOf(s1a), singleAll, hasMultipleSources = false),
+        )
+        assertEquals(
+            resolveFolderHiddenRule(listOf("USB", "Manga"), listOf(s1a), multiAll),
+            resolveFolderHiddenRule(listOf("USB", "Manga"), listOf(s1a), multiAll, hasMultipleSources = true),
+        )
+        assertEquals(
+            hiddenSourceKey("USB") to "USB",
+            resolveFolderHiddenRule(listOf("USB"), listOf(s1a), multiAll, hasMultipleSources = true),
+        )
+    }
+
+    @Test
+    fun buildComicFolderViewPrecomputedNodeStatsMatchLazyEvaluation() {
+        val items = listOf(
+            comicItem("c1", "A1", series = "Alpha", originLabel = "BD", relativePath = "Mega/Alpha/T01.cbz")
+                .copy(coverPosterPath = null, isHidden = true, isOfflineUnavailable = true, lastReadAt = 50L, updatedAtMillis = 100L),
+            comicItem("c2", "A2", series = "Alpha", originLabel = "BD", relativePath = "Mega/Alpha/T02.cbz")
+                .copy(
+                    coverPosterPath = "/cov/2.jpg",
+                    isHidden = true,
+                    isOfflineUnavailable = true,
+                    lastReadAt = 250L,
+                    updatedAtMillis = 500L,
+                    progress = ComicCardProgress(currentPage = 49, pageCount = 50, isRead = true, isFavorite = true),
+                ),
+            comicItem("c3", "B1", series = "Beta", originLabel = "BD", relativePath = "Mega/Beta/T01.cbz")
+                .copy(coverPosterPath = "/cov/3.jpg", isHidden = true, isOfflineUnavailable = true, lastReadAt = 100L, updatedAtMillis = 300L),
+            comicItem("c4", "B2", series = "Beta", originLabel = "BD", relativePath = "Mega/Beta/T02.cbz")
+                .copy(coverPosterPath = null, isHidden = true, isOfflineUnavailable = true, lastReadAt = 0L, updatedAtMillis = 200L),
+        )
+        val entries = buildComicFolderView(items, emptyList(), ComicLibrarySort.RECENT)
+        val precomputedNode = (entries.single() as ComicBrowseEntry.Subfolder).node
+        val lazyNode = ComicFolderNode(
+            path = precomputedNode.path,
+            name = precomputedNode.name,
+            directSubfolderCount = precomputedNode.directSubfolderCount,
+            items = precomputedNode.items,
+        )
+        assertEquals(lazyNode, precomputedNode)
+        assertEquals(lazyNode.leadItems.map { it.storedName }, precomputedNode.leadItems.map { it.storedName })
+        assertEquals(lazyNode.readCount, precomputedNode.readCount)
+        assertEquals(lazyNode.isFavorite, precomputedNode.isFavorite)
+        assertEquals(lazyNode.isHidden, precomputedNode.isHidden)
+        assertEquals(lazyNode.isOfflineUnavailable, precomputedNode.isOfflineUnavailable)
+        assertEquals(lazyNode.lastReadAt, precomputedNode.lastReadAt)
+        assertEquals(lazyNode.latestUpdatedAtMillis, precomputedNode.latestUpdatedAtMillis)
+        assertEquals(lazyNode.progressFraction, precomputedNode.progressFraction)
+    }
+
+    @Test
+    fun hasItemInsideComicFolderMatchesItemsInsideComicFolder() {
+        val a = comicItem("k1", "Book 1", originLabel = "BD", relativePath = "Univers/Sub/Book 1.cbz")
+        val b = comicItem("k2", "Book 2", originLabel = "BD", relativePath = "Other/Book 2.cbz")
+        val items = listOf(a, b)
+        assertTrue(hasItemInsideComicFolder(items, listOf("Univers")))
+        assertTrue(hasItemInsideComicFolder(items, listOf("univers", "sub")))
+        assertFalse(hasItemInsideComicFolder(items, listOf("Missing")))
+        assertFalse(hasItemInsideComicFolder(items, emptyList()))
     }
 }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +54,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -936,6 +940,37 @@ internal fun ComicSeriesDetailView(
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
+                                if (onToggleHideSeries != null) {
+                                    val compactHideDesc = stringResource(
+                                        if (isSeriesHidden) Res.string.comic_hidden_unhide
+                                        else Res.string.comic_hidden_hide_series,
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(infoShape)
+                                            .background(
+                                                if (isSeriesHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                                                else innerCardBg.copy(alpha = 0.92f),
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (isSeriesHidden) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
+                                                infoShape,
+                                            )
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .semantics { contentDescription = compactHideDesc }
+                                            .clickable(role = Role.Button, onClick = onToggleHideSeries),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = ComicEyeOffIcon,
+                                            contentDescription = null,
+                                            tint = if (isSeriesHidden) colors.accent else colors.icon,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1164,6 +1199,13 @@ internal fun ComicSeriesDetailView(
                     items(
                         items = volumeEntries,
                         key = { entry -> entry.uniqueKey },
+                        contentType = { entry ->
+                            val modeTag = if (seriesContentMode == SeriesDetailContentMode.GRID) "grid" else "list"
+                            when (entry) {
+                                is ComicSeriesVolumeEntry.Owned -> "owned_$modeTag"
+                                is ComicSeriesVolumeEntry.Missing -> "missing_$modeTag"
+                            }
+                        },
                     ) { entry ->
                         when (entry) {
                             is ComicSeriesVolumeEntry.Owned -> {
@@ -1693,23 +1735,15 @@ private fun ComicSeriesVolumeTile(
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
+    val hoverState = rememberComicHoverState(interactionSource, enterDurationMs = 160, exitDurationMs = 140)
     val isOffline = issue.isOfflineUnavailable
-    val liftYState = animateDpAsState(if (isHovered) (if (isOffline) (-1).dp else (-4).dp) else 0.dp, animationSpec = tween(140))
-    val hoverFractionState = animateFloatAsState(if (isHovered) 1f else 0f, animationSpec = tween(160))
-    val readOverlayAlphaState = animateFloatAsState(
-        targetValue = if (issue.progress.isRead && !isHovered) 1f else 0f,
-        animationSpec = tween(160),
-        label = "volReadOverlay",
-    )
 
     val coverShape = RoundedCornerShape(6.dp)
-    val borderWidth = if (isHovered || isActiveReading) 1.5.dp else 1.dp
-    val borderColor = when {
+    val idleBorderColor = if (isActiveReading) colors.accent.copy(alpha = 0.78f) else colors.cardBorder.copy(alpha = 0.72f)
+    val hoverBorderColor = when {
         isActiveReading -> colors.accent.copy(alpha = 0.78f)
-        isHovered && isOffline -> colors.textMuted.copy(alpha = 0.45f)
-        isHovered -> colors.accent.copy(alpha = 0.78f)
-        else -> colors.cardBorder.copy(alpha = 0.72f)
+        isOffline -> colors.textMuted.copy(alpha = 0.45f)
+        else -> colors.accent.copy(alpha = 0.78f)
     }
     val editDesc = stringResource(Res.string.comic_library_edit_metadata)
     val favDesc = stringResource(
@@ -1738,12 +1772,15 @@ private fun ComicSeriesVolumeTile(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { translationY = liftYState.value.toPx() }
+                    .graphicsLayer {
+                        val liftDp = if (isOffline) -1f else -4f
+                        translationY = (liftDp * hoverState.progress.value).dp.toPx()
+                    }
                     .softCardShadow(
                         cornerRadius = 6.dp,
                         isDark = colors.isDark,
                         hoverFractionProvider = {
-                            val hf = hoverFractionState.value
+                            val hf = hoverState.progress.value
                             if (isOffline) hf * 0.35f else hf
                         },
                     )
@@ -1758,11 +1795,13 @@ private fun ComicSeriesVolumeTile(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            ComicReadFiligreeOverlay(
-                alphaProvider = { readOverlayAlphaState.value },
-                ringSize = 44.dp,
-                strokeWidth = 1.6.dp,
-            )
+            if (issue.progress.isRead) {
+                ComicReadFiligreeOverlay(
+                    alphaProvider = { 1f - hoverState.progress.value },
+                    ringSize = 44.dp,
+                    strokeWidth = 1.6.dp,
+                )
+            }
 
             // Top-left frosted dark #N badge
             issue.effectiveIssueNumber?.let { num ->
@@ -1789,94 +1828,19 @@ private fun ComicSeriesVolumeTile(
                 }
             }
 
-            // Top-right state / hover action badges
-            val topRightMod = Modifier.align(Alignment.TopEnd).padding(6.dp)
-            when {
-                !isCompact && isHovered -> {
-                    val browseDesc = stringResource(Res.string.comic_browse_heading)
-                    Row(
-                        modifier = topRightMod,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (onBrowse != null) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.70f))
-                                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .semantics { contentDescription = browseDesc }
-                                    .clickable(role = Role.Button, onClick = onBrowse),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = ComicBrowseMosaicIcon,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(12.dp),
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.70f))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .semantics { contentDescription = favDesc }
-                                .clickable(role = Role.Button, onClick = onToggleFavorite),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (issue.isFavorite) ComicStarFilledIcon else ComicStarIcon,
-                                contentDescription = null,
-                                tint = if (issue.isFavorite) favGold else Color.White,
-                                modifier = Modifier.size(12.dp),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.70f))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .semantics { contentDescription = editDesc }
-                                .clickable(role = Role.Button, onClick = onEdit),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Dots,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp),
-                            )
-                        }
-                    }
-                }
-                issue.isFavorite -> {
-                    Box(
-                        modifier = topRightMod
-                            .size(22.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.72f))
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .semantics { contentDescription = favDesc }
-                            .clickable(role = Role.Button, onClick = onToggleFavorite),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ComicStarFilledIcon,
-                            contentDescription = null,
-                            tint = favGold,
-                            modifier = Modifier.size(12.dp),
-                        )
-                    }
-                }
-            }
+            // Top-right state / hover action badges (isolated scope so hover never recomposes cover art)
+            SeriesVolumeTopRightBadges(
+                isHoveredState = hoverState.isHovered,
+                isCompact = isCompact,
+                isFavorite = issue.isFavorite,
+                favGold = favGold,
+                favDesc = favDesc,
+                editDesc = editDesc,
+                onBrowse = onBrowse,
+                onToggleFavorite = onToggleFavorite,
+                onEdit = onEdit,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            )
 
             // Offline / Drive backing badge
             if (issue.driveBackingState == ComicDriveBackingState.UPLOADING) {
@@ -2002,10 +1966,22 @@ private fun ComicSeriesVolumeTile(
                 }
             }
 
-            Box(
+            Spacer(
                 modifier = Modifier
                     .matchParentSize()
-                    .border(borderWidth, borderColor, coverShape),
+                    .drawBehind {
+                        val hovered = hoverState.isHovered.value
+                        val strokePx = (if (hovered || isActiveReading) 1.5.dp else 1.dp).toPx()
+                        val half = strokePx / 2f
+                        val corner = (6.dp.toPx() - half).coerceAtLeast(1f)
+                        drawRoundRect(
+                            color = if (hovered) hoverBorderColor else idleBorderColor,
+                            topLeft = Offset(half, half),
+                            size = Size(size.width - strokePx, size.height - strokePx),
+                            cornerRadius = CornerRadius(corner, corner),
+                            style = Stroke(width = strokePx),
+                        )
+                    },
             )
         }
         }
@@ -2108,14 +2084,11 @@ private fun ComicSeriesVolumeListCard(
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
+    val hoverState = rememberComicHoverState(interactionSource, enterDurationMs = 120, exitDurationMs = 100)
     val isOffline = issue.isOfflineUnavailable
     val cardShape = RoundedCornerShape(10.dp)
-    val borderColor = if (isHovered) {
-        if (isOffline) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.55f)
-    } else {
-        colors.cardBorder
-    }
+    val idleBorderColor = colors.cardBorder
+    val hoveredBorderColor = if (isOffline) colors.textMuted.copy(alpha = 0.45f) else colors.accent.copy(alpha = 0.55f)
     val editDesc = stringResource(Res.string.comic_library_edit_metadata)
     val favDesc = stringResource(
         if (issue.isFavorite) Res.string.comic_library_favorite_remove else Res.string.comic_library_favorite_add,
@@ -2126,7 +2099,19 @@ private fun ComicSeriesVolumeListCard(
             .fillMaxWidth()
             .clip(cardShape)
             .background(innerCardBg)
-            .border(1.dp, borderColor, cardShape)
+            .drawWithContent {
+                drawContent()
+                val strokePx = 1.dp.toPx()
+                val half = strokePx / 2f
+                val corner = (10.dp.toPx() - half).coerceAtLeast(1f)
+                drawRoundRect(
+                    color = if (hoverState.isHovered.value) hoveredBorderColor else idleBorderColor,
+                    topLeft = Offset(half, half),
+                    size = Size(size.width - strokePx, size.height - strokePx),
+                    cornerRadius = CornerRadius(corner, corner),
+                    style = Stroke(width = strokePx),
+                )
+            }
             .pointerHoverIcon(if (isOffline) PointerIcon.Default else PointerIcon.Hand)
             .clickable(
                 interactionSource = interactionSource,
@@ -2443,6 +2428,108 @@ private fun ComicSeriesMissingVolumeListCard(
                 softWrap = false,
                 style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
             )
+        }
+    }
+}
+
+@Composable
+private fun SeriesVolumeTopRightBadges(
+    isHoveredState: State<Boolean>,
+    isCompact: Boolean,
+    isFavorite: Boolean,
+    favGold: Color,
+    favDesc: String,
+    editDesc: String,
+    onBrowse: (() -> Unit)?,
+    onToggleFavorite: () -> Unit,
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isHovered = isHoveredState.value
+    when {
+        !isCompact && isHovered -> {
+            val browseDesc = stringResource(Res.string.comic_browse_heading)
+            Row(
+                modifier = modifier,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onBrowse != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.70f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics { contentDescription = browseDesc }
+                            .clickable(role = Role.Button, onClick = onBrowse),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ComicBrowseMosaicIcon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.70f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics { contentDescription = favDesc }
+                        .clickable(role = Role.Button, onClick = onToggleFavorite),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) ComicStarFilledIcon else ComicStarIcon,
+                        contentDescription = null,
+                        tint = if (isFavorite) favGold else Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.70f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics { contentDescription = editDesc }
+                        .clickable(role = Role.Button, onClick = onEdit),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = ActionbarIconPack.Dots,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
+        }
+        isFavorite -> {
+            Box(
+                modifier = modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = favDesc }
+                    .clickable(role = Role.Button, onClick = onToggleFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = ComicStarFilledIcon,
+                    contentDescription = null,
+                    tint = favGold,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
         }
     }
 }

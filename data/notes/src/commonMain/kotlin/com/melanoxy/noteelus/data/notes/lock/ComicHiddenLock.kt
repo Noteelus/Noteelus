@@ -1,5 +1,6 @@
 package com.melanoxy.noteelus.data.notes.lock
 
+import com.melanoxy.noteelus.core.common.IoDispatcher
 import com.melanoxy.noteelus.core.crypto.lock.LOCK_ITERATIONS
 import com.melanoxy.noteelus.core.crypto.lock.PasswordHash
 import com.melanoxy.noteelus.core.notee.NoteeKey
@@ -102,7 +103,7 @@ class ComicHiddenLock(
     }
 
     suspend fun unlockWithSystem(reason: String): SystemAnswer {
-        if (!isSystemUnlockActive) return SystemAnswer.Unavailable
+        if (!withContext(IoDispatcher) { isSystemUnlockActive }) return SystemAnswer.Unavailable
         val answer = system.verify(reason)
         if (answer == SystemAnswer.Verified) {
             checking.withLock {
@@ -114,7 +115,11 @@ class ComicHiddenLock(
     }
 
     suspend fun checkPassword(password: String): PasswordCheck = checking.withLock {
-        val kept = hash ?: return if (isSystemUnlockActive) PasswordCheck.Wrong(0) else PasswordCheck.Right
+        val kept = hash ?: return if (withContext(IoDispatcher) { isSystemUnlockActive }) {
+            PasswordCheck.Wrong(0)
+        } else {
+            PasswordCheck.Right
+        }
         val retryAt = stateFlow.value.retryAtMillis
         if (now() < retryAt) return PasswordCheck.Waiting(retryAt)
         if (withContext(Dispatchers.Default) { kept.matches(password) }) {
@@ -138,11 +143,12 @@ class ComicHiddenLock(
     }
 
     suspend fun setPassword(password: String): Boolean {
-        if (!canStorePassword || hash != null || password.isEmpty()) return false
+        if (hash != null || password.isEmpty()) return false
+        if (!withContext(IoDispatcher) { canStorePassword }) return false
         val made = withContext(Dispatchers.Default) { PasswordHash.of(password, iterations) }
         hash = made
         val next = stateFlow.value.copy(hasPassword = true)
-        if (!persist(next)) {
+        if (!withContext(IoDispatcher) { persist(next) }) {
             hash = null
             return false
         }
@@ -157,7 +163,7 @@ class ComicHiddenLock(
         val before = hash
         val made = withContext(Dispatchers.Default) { PasswordHash.of(nextPassword, iterations) }
         hash = made
-        if (!persist(stateFlow.value)) {
+        if (!withContext(IoDispatcher) { persist(stateFlow.value) }) {
             hash = before
             return PasswordCheck.Wrong(0)
         }
@@ -169,17 +175,18 @@ class ComicHiddenLock(
         if (result != PasswordCheck.Right) return result
         val beforeHash = hash
         val beforeState = stateFlow.value
+        val systemAvailable = withContext(IoDispatcher) { canUseSystemUnlock }
         hash = null
         val nextState = beforeState.copy(
             hasPassword = false,
-            systemUnlockEnabled = if (canUseSystemUnlock) true else beforeState.systemUnlockEnabled,
+            systemUnlockEnabled = if (systemAvailable) true else beforeState.systemUnlockEnabled,
         )
-        if (nextState.systemUnlockEnabled && hash == null && !canUseSystemUnlock) {
-            store.delete(COMIC_HIDDEN_ITEM)
+        if (nextState.systemUnlockEnabled && hash == null && !systemAvailable) {
+            withContext(IoDispatcher) { store.delete(COMIC_HIDDEN_ITEM) }
             stateFlow.value = nextState
             return PasswordCheck.Right
         }
-        if (!persist(nextState)) {
+        if (!withContext(IoDispatcher) { persist(nextState) }) {
             hash = beforeHash
             return PasswordCheck.Wrong(0)
         }
@@ -191,15 +198,15 @@ class ComicHiddenLock(
         if (!enabled) {
             if (!stateFlow.value.hasPassword) return SystemAnswer.Unavailable
             val next = stateFlow.value.copy(systemUnlockEnabled = false)
-            if (!persist(next)) return SystemAnswer.Unavailable
+            if (!withContext(IoDispatcher) { persist(next) }) return SystemAnswer.Unavailable
             stateFlow.value = next
             return SystemAnswer.Verified
         }
-        if (!canUseSystemUnlock) return SystemAnswer.Unavailable
+        if (!withContext(IoDispatcher) { canUseSystemUnlock }) return SystemAnswer.Unavailable
         val answer = system.verify(reason)
         if (answer == SystemAnswer.Verified) {
             val next = stateFlow.value.copy(systemUnlockEnabled = true)
-            if (!persist(next)) return SystemAnswer.Unavailable
+            if (!withContext(IoDispatcher) { persist(next) }) return SystemAnswer.Unavailable
             stateFlow.value = next
         }
         return answer

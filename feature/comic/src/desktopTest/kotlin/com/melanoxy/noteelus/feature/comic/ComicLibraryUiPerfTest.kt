@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
@@ -30,6 +33,7 @@ import com.melanoxy.noteelus.core.platform.ComicPageEntry
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.ComicPageType
 import com.melanoxy.noteelus.core.platform.decodeComicImageBitmap
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto
 import com.melanoxy.noteelus.testing.core.TestScene
@@ -539,6 +543,600 @@ class ComicLibraryUiPerfTest {
 
             val diff = abs(avgLuminance(preBlurredPng) - avgLuminance(liveBlurPng))
             assertTrue(diff < 18.0, "Expected pre-blurred backdrop luminance parity within 18.0, got diff=$diff ($tag)")
+        }
+    }
+
+    @Test
+    fun seriesStackFolderAndListCardsHoverWithZeroRecompositionsAndNoDotsMenu() {
+        val covers = (0 until 6).map { createCoverImage(it) }
+        val items = (1..6).map { idx -> fakeItem(idx, series = "Elfes", isRead = idx <= 2) }
+        val seriesGroup = ComicSeriesGroup(seriesName = "Elfes", isStandaloneBucket = false, items = items)
+        val folderNode = ComicFolderNode(
+            path = listOf("Terres d'Arran"),
+            name = "Terres d'Arran",
+            directSubfolderCount = 2,
+            items = items,
+        )
+        val loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage? = { item, _ ->
+            val idx = item.storedName.removePrefix("fp_").toIntOrNull() ?: 0
+            covers[idx % covers.size]
+        }
+
+        for (themeMode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
+            val tag = if (themeMode == ThemeMode.Dark) "dark" else "light"
+
+            // 1. ComicSeriesStackTile hover -> 0 parent recompositions and no extra hover button (no 3-dots menu)
+            var seriesRecomp = 0
+            TestScene(width = 300, height = 360, isDrawnByTheTestOnlyAtFirst = true) {
+                NoteeTheme(themeMode = themeMode) {
+                    val coverCache = remember { ComicCoverMemoryCache() }
+                    CompositionLocalProvider(LocalComicCoverMemoryCache provides coverCache) {
+                        Box(Modifier.width(220.dp).padding(16.dp)) {
+                            SideEffect { seriesRecomp++ }
+                            ComicSeriesStackTile(
+                                group = seriesGroup,
+                                compact = false,
+                                loadCover = loadCover,
+                                onClick = {},
+                                isHidden = false,
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                repeat(4) { Thread.sleep(10L); scene.clockMillis += 16L; scene.renderFrame() }
+                val before = seriesRecomp
+                scene.hoverAt(110f, 150f)
+                val ms = stepFramesAndMeasureMs(scene, 40)
+                assertEquals(0, seriesRecomp - before, "Series stack hover must not trigger parent recompositions ($tag)")
+                // Only 1 Role.Button (the card itself) — no 3-dots hover button!
+                val extraButtons = scene.boundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                        node.boundsInRoot.width < 40f &&
+                        node.boundsInRoot.height < 40f
+                }
+                assertEquals(null, extraButtons, "Series stack tile must not show a 3-dots hover menu button ($tag)")
+                assertNonBlankPng(scene.pngAtTheClock(), "series_stack_$tag")
+                println("[BENCH] ui_series_stack_hover_${tag}_40_frames_ms=$ms")
+            }
+
+            // 2. ComicSubfolderCollectorTile hover -> no 3-dots hover button
+            TestScene(width = 300, height = 360, isDrawnByTheTestOnlyAtFirst = true) {
+                NoteeTheme(themeMode = themeMode) {
+                    val coverCache = remember { ComicCoverMemoryCache() }
+                    CompositionLocalProvider(LocalComicCoverMemoryCache provides coverCache) {
+                        Box(Modifier.width(220.dp).padding(16.dp)) {
+                            ComicSubfolderCollectorTile(
+                                node = folderNode,
+                                compact = false,
+                                loadCover = loadCover,
+                                onClick = {},
+                                isHidden = false,
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                repeat(4) { Thread.sleep(10L); scene.clockMillis += 16L; scene.renderFrame() }
+                scene.hoverAt(110f, 150f)
+                stepFramesAndMeasureMs(scene, 20)
+                val extraButtons = scene.boundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                        node.boundsInRoot.width < 40f &&
+                        node.boundsInRoot.height < 40f
+                }
+                assertEquals(null, extraButtons, "Folder collector tile must not show a 3-dots hover menu button ($tag)")
+            }
+
+            // 3. ComicEditorialListCard hover -> 0 parent recompositions
+            var listRecomp = 0
+            TestScene(width = 500, height = 140, isDrawnByTheTestOnlyAtFirst = true) {
+                NoteeTheme(themeMode = themeMode) {
+                    val coverCache = remember { ComicCoverMemoryCache() }
+                    CompositionLocalProvider(LocalComicCoverMemoryCache provides coverCache) {
+                        Box(Modifier.fillMaxSize().padding(12.dp)) {
+                            SideEffect { listRecomp++ }
+                            ComicEditorialListCard(
+                                item = items.first(),
+                                seriesGroup = seriesGroup,
+                                loadCover = loadCover,
+                                onClick = {},
+                                onToggleFavorite = null,
+                                onEdit = null,
+                                isHidden = false,
+                            )
+                        }
+                    }
+                }
+            }.use { scene ->
+                repeat(4) { Thread.sleep(10L); scene.clockMillis += 16L; scene.renderFrame() }
+                val before = listRecomp
+                scene.hoverAt(240f, 60f)
+                stepFramesAndMeasureMs(scene, 20)
+                assertEquals(0, listRecomp - before, "Editorial list card hover must not trigger parent recompositions ($tag)")
+                assertNonBlankPng(scene.pngAtTheClock(), "list_card_$tag")
+            }
+        }
+    }
+
+    @Test
+    fun hiddenFilterChipTransitionAndLockReturnCleanlyToAllAtAsyncThreshold() {
+        val covers = (0 until 4).map { createCoverImage(it) }
+        val allItems = (0 until 360).map { i ->
+            val isHidden = i < 40
+            val folder = if (isHidden) "Prive_${i % 4}" else "Public_${i % 8}"
+            fakeItem(i, series = "Serie_${i % 20}", isRead = i % 5 == 0).copy(
+                isExternal = true,
+                externalSourceId = "src-1",
+                externalRelativePath = "$folder/Serie_${i % 20}/T${(i % 10) + 1}.cbz",
+                isHidden = isHidden,
+            )
+        }
+        val visibleItems = allItems.filterNot { it.isHidden }
+        val sessionCache = ComicLibrarySessionCache()
+        val backOwner = object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = NavigationEventDispatcher()
+        }
+        val toggledFolderPaths = mutableListOf<List<String>>()
+
+        TestScene(width = 1100, height = 760, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                var unlocked by remember { mutableStateOf(true) }
+                var query by remember { mutableStateOf("") }
+                val displayedItems = if (unlocked) allItems else visibleItems
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner) {
+                    ComicLibraryScreen(
+                        items = displayedItems,
+                        isLoading = false,
+                        sessionCache = sessionCache,
+                        searchQuery = query,
+                        onSearchQueryChange = { query = it },
+                        loadCover = { item, _ -> covers[(item.storedName.hashCode() and 0x7FFFFFFF) % covers.size] },
+                        onOpenComic = { _, _ -> },
+                        onEditMetadata = { _, _ -> },
+                        onToggleRead = { _, _ -> },
+                        onRemovePdfFromLibrary = {},
+                        isHiddenUnlocked = unlocked,
+                        onLockHidden = { unlocked = false },
+                        onToggleHideFolderPath = { path, _ -> toggledFolderPaths += path },
+                    )
+                }
+            }
+        }.use { scene ->
+            repeat(10) { Thread.sleep(20L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
+
+            // Click the Hidden / Masqués filter chip ("Hidden · 40" / "Masqués · 40" in the filter bar below the header)
+            val hiddenChip = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top >= 60f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        (it.text.contains("Hidden", ignoreCase = true) || it.text.contains("Masqu", ignoreCase = true)) &&
+                            it.text.contains("40")
+                    } == true
+            }
+            assertTrue(hiddenChip != null, "Expected Hidden/Masqués filter chip when unlocked")
+            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
+            assertEquals(40, sessionCache.derivedState?.filtered?.size)
+            assertNonBlankPng(scene.pngAtTheClock(), "screen_hidden_filter")
+
+            // Click the header Lock / Re-masquer button while on Hidden filter -> cleanly transitions back to ALL
+            val lockBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 70f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Hide again", ignoreCase = true) || it.text.contains("Re-masquer", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(lockBtn != null, "Expected header Hide again / Re-masquer lock button when unlocked")
+            scene.clickAt(lockBtn.center.x, lockBtn.center.y)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
+            assertEquals(320, sessionCache.derivedState?.filtered?.size)
+            assertNonBlankPng(scene.pngAtTheClock(), "screen_after_lock")
+
+            // Open a folder -> verify inside-folder hide toggle button is present and invokes onToggleHideFolderPath
+            val publicFolder = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Public_0" } == true
+            }
+            assertTrue(publicFolder != null, "Expected Public_0 folder tile")
+            scene.clickAt(publicFolder.center.x, publicFolder.center.y)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(listOf("Public_0"), sessionCache.derivedFolderPath)
+            val hideFolderBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top >= 55f &&
+                    node.boundsInRoot.top < 140f &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any {
+                        it.contains("collection", ignoreCase = true) || it.contains("Masquer", ignoreCase = true) || it.contains("Hide", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(hideFolderBtn != null, "Expected inside-folder hide button in breadcrumb bar")
+            scene.clickAt(hideFolderBtn.center.x, hideFolderBtn.center.y)
+            repeat(4) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(listOf(listOf("Public_0")), toggledFolderPaths)
+        }
+    }
+
+    @Test
+    fun hiddenFilterFromPublicFolderShowsHiddenItemsAndLockClearsStaleDetailState() {
+        val covers = (0 until 4).map { createCoverImage(it) }
+        val allItems = (0 until 360).map { i ->
+            val isHidden = i < 40
+            val folder = if (isHidden) "Prive_${i % 4}" else "Public_${i % 8}"
+            val series = if (isHidden) "SecretSerie_${i % 4}" else "PublicSerie_${i % 16}"
+            fakeItem(i, series = series, isRead = i % 5 == 0).copy(
+                isExternal = true,
+                externalSourceId = "src-1",
+                externalRelativePath = "$folder/$series/T${(i % 10) + 1}.cbz",
+                isHidden = isHidden,
+                progress = ComicCardProgress(
+                    currentPage = if (i % 5 == 0) 47 else 0,
+                    pageCount = 48,
+                    isRead = i % 5 == 0,
+                    isFavorite = i == 0, // only inside Prive_0, NOT inside Public_0
+                    seriesOverride = series,
+                    issueNumberOverride = "${(i % 10) + 1}",
+                ),
+            )
+        }
+        val visibleItems = allItems.filterNot { it.isHidden }
+        val sessionCache = ComicLibrarySessionCache()
+        val backOwner = object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = NavigationEventDispatcher()
+        }
+
+        var toggleUnlocked: ((Boolean) -> Unit)? = null
+        TestScene(width = 1100, height = 760, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                var unlocked by remember { mutableStateOf(true) }
+                toggleUnlocked = { unlocked = it }
+                var query by remember { mutableStateOf("") }
+                val displayedItems = if (unlocked) allItems else visibleItems
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner) {
+                    ComicLibraryScreen(
+                        items = displayedItems,
+                        isLoading = false,
+                        sessionCache = sessionCache,
+                        searchQuery = query,
+                        onSearchQueryChange = { query = it },
+                        loadCover = { item, _ -> covers[(item.storedName.hashCode() and 0x7FFFFFFF) % covers.size] },
+                        onOpenComic = { _, _ -> },
+                        onEditMetadata = { _, _ -> },
+                        onToggleRead = { _, _ -> },
+                        onRemovePdfFromLibrary = {},
+                        isHiddenUnlocked = unlocked,
+                        onLockHidden = { unlocked = false },
+                    )
+                }
+            }
+        }.use { scene ->
+            repeat(10) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+
+            // 1. Open Public_0 (contains 0 favorites & 0 hidden items)
+            val publicFolder = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Public_0" } == true
+            }
+            assertTrue(publicFolder != null, "Expected Public_0 folder tile")
+            scene.clickAt(publicFolder.center.x, publicFolder.center.y)
+            repeat(10) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(listOf("Public_0"), sessionCache.derivedFolderPath)
+
+            // 2. Click Favorites inside Public_0 -> must show NO_RESULTS (reset button visible), NOT a blank screen
+            val favChip = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top >= 60f &&
+                    node.boundsInRoot.top < 140f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Favori", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(favChip != null, "Expected Favorites filter chip")
+            scene.clickAt(favChip.center.x, favChip.center.y)
+            repeat(10) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            val resetBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top >= 200f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Show all", ignoreCase = true) || it.text.contains("Tout afficher", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(resetBtn != null, "Empty folder under active filter must show NO_RESULTS Show all / Tout afficher button, not a blank screen")
+
+            // 3. Click Hidden/Masqués while still inside Public_0 (0 hidden items) -> auto-exits to root and shows hidden items
+            val hiddenChip = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top >= 60f &&
+                    node.boundsInRoot.top < 140f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        (it.text.contains("Hidden", ignoreCase = true) || it.text.contains("Masqu", ignoreCase = true)) &&
+                            it.text.contains("40")
+                    } == true
+            }
+            assertTrue(hiddenChip != null, "Expected Hidden/Masqués filter chip")
+            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(emptyList(), sessionCache.derivedFolderPath)
+            assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
+            val priveTile = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Prive_0" } == true
+            }
+            assertTrue(priveTile != null, "Clicking Masqués from a public folder must show Prive_0 hidden collection")
+
+            // 4. Open Prive_0 -> SecretSerie_0 detail view -> lock -> unlock -> old detail view must NOT pop back open!
+            scene.clickAt(priveTile.center.x, priveTile.center.y)
+            repeat(10) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            val secretSeries = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "SecretSerie_0" } == true
+            }
+            assertTrue(secretSeries != null, "Expected SecretSerie_0 inside Prive_0")
+            scene.clickAt(secretSeries.center.x, secretSeries.center.y)
+            repeat(8) { Thread.sleep(10L); scene.clockMillis += 16L; scene.renderFrame() }
+            val backBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Library", ignoreCase = true) || it.text.contains("Bibliothèque", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(backBtn != null, "Expected Series Detail back button")
+
+            // Lock via shortcut/state while inside hidden series detail view
+            toggleUnlocked?.invoke(false)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(emptyList(), sessionCache.derivedFolderPath)
+
+            // Unlock again -> must stay on library root, NOT re-open SecretSerie_0 detail view!
+            toggleUnlocked?.invoke(true)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            val publicStillAtRoot = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Public_0" } == true
+            }
+            assertTrue(publicStillAtRoot != null, "Re-unlocking after locking inside a hidden series must stay on library root")
+        }
+    }
+
+    @Test
+    fun sourcesDialogWith153HiddenRulesRendersScrollsAndUnhidesSmoothly() {
+        val initialRules = (0 until 153).map { i ->
+            val key = if (i < 98) hiddenFolderKey("BD", listOf("Prive_${i.toString().padStart(3, '0')}"))
+            else hiddenComicKey("fp_hidden_$i")
+            ComicHiddenRuleDto(
+                key = key,
+                label = if (i < 98) "Collection Privee $i" else "Titre Secret $i",
+                hidden = true,
+                updatedAt = 1_000L + i,
+            )
+        }
+        val unhiddenKeys = mutableListOf<String>()
+
+        TestScene(width = 760, height = 720, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                var rules by remember { mutableStateOf(initialRules) }
+                ComicSourcesDialog(
+                    sources = emptyList(),
+                    isSupported = true,
+                    indexingProgress = null,
+                    formatDisplayPath = { it.path },
+                    onAddFolder = {},
+                    onRescanSource = {},
+                    onRescanAll = {},
+                    onRemoveSource = {},
+                    isHiddenUnlocked = true,
+                    hiddenRules = rules,
+                    onRequestRevealHidden = {},
+                    onLockHidden = {},
+                    onUnhideRule = { key ->
+                        unhiddenKeys += key
+                        rules = rules.filterNot { it.key == key }
+                    },
+                    onDismiss = {},
+                )
+            }
+        }.use { scene ->
+            val startNs = System.nanoTime()
+            repeat(6) { scene.clockMillis += 16L; scene.renderFrame() }
+            val openMs = (System.nanoTime() - startNs) / 1_000_000.0
+            println("[BENCH] ui_sources_dialog_153_hidden_rules_open_ms=$openMs")
+            assertNonBlankPng(scene.pngAtTheClock(), "sources_dialog_153_rules")
+
+            // Scroll dialog down so the Hidden section + virtualized LazyColumn are in view
+            repeat(8) {
+                scene.wheelAt(380f, 360f, deltaY = 5f)
+                scene.clockMillis += 16L
+                scene.renderFrame()
+            }
+            val unhideBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Unhide", ignoreCase = true) || it.text.contains("Ne plus masquer", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(unhideBtn != null, "Expected virtualized Unhide/Ne plus masquer button in ComicSourcesDialog")
+            scene.clickAt(unhideBtn.center.x, unhideBtn.center.y)
+            repeat(4) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(1, unhiddenKeys.size, "Clicking Unhide must invoke onUnhideRule once")
+        }
+    }
+
+    @Test
+    fun realScale17kLibraryHiddenFilterAndLockTransitionsStaySmooth() {
+        val covers = (0 until 4).map { createCoverImage(it) }
+        val totalItems = 17_062
+        val allItems = ArrayList<ComicLibraryItem>(totalItems)
+        for (i in 0 until totalItems) {
+            val folderIdx = when {
+                i < 5_287 -> 0
+                i < 5_287 + 2_723 -> 1
+                i < 5_287 + 2_723 + 2_106 -> 2
+                else -> 3 + ((i - 10_116) % 502)
+            }
+            val isHidden = folderIdx in 3 until 101 || (i in 12_000 until 12_055)
+            val folderName = if (folderIdx in 3 until 101) "Prive_${folderIdx.toString().padStart(3, '0')}"
+            else "Univers_${folderIdx.toString().padStart(3, '0')}"
+            val seriesIdx = (i % 1_200)
+            val relPath = "$folderName/Serie_$seriesIdx/T${(i / 1_200) + 1}.cbz"
+            allItems += ComicLibraryItem(
+                storedName = "fp_17k_${i.toString().padStart(8, '0')}",
+                path = "/Volumes/BD/$relPath",
+                fileName = "T${(i / 1_200) + 1}.cbz",
+                displayCaption = null,
+                format = ComicFormat.CBZ,
+                sizeBytes = 12_000_000L,
+                isOnlineOnly = false,
+                isSealed = false,
+                sealedContainerUuid = null,
+                originLabel = "BD",
+                noteTitleForGrouping = null,
+                coverPosterPath = null,
+                progress = ComicCardProgress(
+                    currentPage = if (i % 25 == 0) 47 else if (i % 1200 == 7) 10 else 0,
+                    pageCount = 48,
+                    isRead = i % 25 == 0,
+                    isFavorite = i % 200 == 0,
+                    seriesOverride = "Serie_$seriesIdx",
+                    issueNumberOverride = "${(i / 1_200) + 1}",
+                ),
+                lastReadAt = if (i % 25 == 0 || i % 1200 == 7) 1_700_000_000_000L + i else 0L,
+                updatedAtMillis = 1_700_000_000_000L + i,
+                isExternal = true,
+                externalSourceId = "src-bd",
+                externalRelativePath = relPath,
+                isHidden = isHidden,
+            )
+        }
+        val visibleItems = allItems.filterNot { it.isHidden }
+        val sessionCache = ComicLibrarySessionCache()
+        val backOwner = object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = NavigationEventDispatcher()
+        }
+
+        TestScene(width = 1100, height = 760, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                var unlocked by remember { mutableStateOf(true) }
+                var query by remember { mutableStateOf("") }
+                val displayed = if (unlocked) allItems else visibleItems
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner) {
+                    ComicLibraryScreen(
+                        items = displayed,
+                        isLoading = false,
+                        sessionCache = sessionCache,
+                        searchQuery = query,
+                        onSearchQueryChange = { query = it },
+                        loadCover = { item, _ -> covers[(item.storedName.hashCode() and 0x7FFFFFFF) % covers.size] },
+                        onOpenComic = { _, _ -> },
+                        onEditMetadata = { _, _ -> },
+                        onToggleRead = { _, _ -> },
+                        onRemovePdfFromLibrary = {},
+                        isHiddenUnlocked = unlocked,
+                        onLockHidden = { unlocked = false },
+                    )
+                }
+            }
+        }.use { scene ->
+            for (step in 0 until 40) {
+                Thread.sleep(5L)
+                scene.clockMillis += 16L
+                scene.renderFrame()
+                if (sessionCache.derivedState != null && sessionCache.derivedItems === allItems) break
+            }
+            assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
+
+            val hiddenChip = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top >= 60f &&
+                    node.boundsInRoot.top < 140f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Hidden", ignoreCase = true) || it.text.contains("Masqu", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(hiddenChip != null, "Expected Hidden/Masqués chip on 17k library")
+
+            // 1. First click on Masqués (cold derive)
+            val t1 = System.nanoTime()
+            var firstHiddenFrames = 0
+            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
+            for (step in 0 until 40) {
+                Thread.sleep(2L)
+                scene.clockMillis += 16L
+                scene.renderFrame()
+                firstHiddenFrames++
+                if (sessionCache.derivedFilter == ComicLibraryFilter.HIDDEN) break
+            }
+            val firstHiddenMs = (System.nanoTime() - t1) / 1_000_000.0
+            assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
+            println("[BENCH] ui_17k_first_click_hidden_ms=$firstHiddenMs (frames=$firstHiddenFrames)")
+
+            // 2. Click Tous (synchronous LRU cache hit!)
+            val allChip = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top >= 60f &&
+                    node.boundsInRoot.top < 140f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.equals("All", ignoreCase = true) || it.text.equals("Tous", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(allChip != null, "Expected All/Tous chip")
+            val t2 = System.nanoTime()
+            scene.clickAt(allChip.center.x, allChip.center.y)
+            scene.clockMillis += 16L
+            scene.renderFrame()
+            val lruBackToAllFrameMs = (System.nanoTime() - t2) / 1_000_000.0
+            // Also animate transition to completion
+            repeat(12) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
+            println("[BENCH] ui_17k_lru_back_to_all_frame0_ms=$lruBackToAllFrameMs")
+
+            // 3. Second click on Masqués (synchronous LRU cache hit!)
+            val t3 = System.nanoTime()
+            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
+            scene.clockMillis += 16L
+            scene.renderFrame()
+            val lruSecondHiddenFrameMs = (System.nanoTime() - t3) / 1_000_000.0
+            repeat(12) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
+            println("[BENCH] ui_17k_lru_second_hidden_frame0_ms=$lruSecondHiddenFrameMs")
+
+            // 4. Scroll the 17k library grid (precomputed mega-folders!)
+            val tScroll = System.nanoTime()
+            repeat(15) {
+                scene.wheelAt(550f, 400f, deltaY = 4f)
+                scene.clockMillis += 16L
+                scene.renderFrame()
+            }
+            val scrollMs = (System.nanoTime() - tScroll) / 1_000_000.0
+            println("[BENCH] ui_17k_scroll_15_frames_ms=$scrollMs")
+
+            // 5. Click Re-masquer (lock) from Hidden filter
+            val lockBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 70f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Hide again", ignoreCase = true) || it.text.contains("Re-masquer", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(lockBtn != null, "Expected Re-masquer lock button")
+            val tLock = System.nanoTime()
+            var lockFrames = 0
+            scene.clickAt(lockBtn.center.x, lockBtn.center.y)
+            for (step in 0 until 40) {
+                Thread.sleep(2L)
+                scene.clockMillis += 16L
+                scene.renderFrame()
+                lockFrames++
+                if (sessionCache.derivedItems === visibleItems) break
+            }
+            val lockMs = (System.nanoTime() - tLock) / 1_000_000.0
+            assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
+            assertEquals(visibleItems.size, sessionCache.derivedState?.filtered?.size)
+            println("[BENCH] ui_17k_lock_from_hidden_ms=$lockMs (frames=$lockFrames)")
+            assertNonBlankPng(scene.pngAtTheClock(), "screen_17k_after_lock")
         }
     }
 }

@@ -339,8 +339,9 @@ val repositoryModule = module {
             preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
             onChanged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
-                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.notifyLocalCatalogChanged()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.notifyLocalCatalogChangedAsync()
             },
+            persistScope = get(),
         )
     }
     single {
@@ -437,7 +438,7 @@ val repositoryModule = module {
                 hiddenLock.state.collect { st ->
                     if (st.isUnlocked != prevUnlocked) {
                         prevUnlocked = st.isUnlocked
-                        manager.notifyLocalCatalogChanged()
+                        manager.notifyLocalCatalogChangedAsync()
                     }
                 }
             }
