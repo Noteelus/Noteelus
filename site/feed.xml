@@ -5,8 +5,15 @@
   <id>https://noteelus.github.io/release-notes/</id>
   <link rel="alternate" href="https://noteelus.github.io/release-notes/"/>
   <link rel="self" type="application/atom+xml" href="https://noteelus.github.io/feed.xml"/>
-  <updated>2026-12-31T00:00:00Z</updated>
+  <updated>2027-01-02T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
+  <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.371</id>
+    <title>Noteelus v1.0.371</title>
+    <updated>2027-01-02T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.371"/>
+    <summary type="text">- Per-comic manual reader framing &amp; ephemeral pinch-zoom: lock custom zoom and framing per comic across page turns while keeping temporary per-page pinch-to-zoom, one-finger pan, and double-tap zoom that reset on page turn, plus zero-freeze page-turn swipes. - Continue Reading details &amp; Library scroll preservation: added a direct Details CTA on the active Continue Reading card, moved Mark Read / Put away / Ignore into a top-right overflow menu, preserved per-folder scroll position when returning to the Library, and reset scroll cleanly on search, filter, sort, and layout changes. - External di</summary>
+  </entry>
   <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.363</id>
     <title>Noteelus v1.0.363</title>
@@ -174,12 +181,5 @@
     <updated>2026-12-26T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.315"/>
     <summary type="text">- List crash fix (#8): fixed an IllegalStateException that could occur when scrolling or removing list items containing clickable links by reading FirstBaseline strictly during layout instead of after layout or during disposal (also fixed the same latent read on block frames).</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.314</id>
-    <title>Noteelus v1.0.314</title>
-    <updated>2026-12-26T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.314"/>
-    <summary type="text">- Mobile Explorer pull-to-refresh: pulling down in the Explorer list (including in the empty space below the last container) now triggers a Google Drive sync with a themed refresh indicator.</summary>
   </entry>
 </feed>

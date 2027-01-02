@@ -2,6 +2,12 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.371] - 2027-01-02
+- **Per-comic manual reader framing & ephemeral pinch-zoom**: lock custom zoom and framing per comic across page turns while keeping temporary per-page pinch-to-zoom, one-finger pan, and double-tap zoom that reset on page turn, plus zero-freeze page-turn swipes.
+- **Continue Reading details & Library scroll preservation**: added a direct **Details** CTA on the active Continue Reading card, moved Mark Read / Put away / Ignore into a top-right overflow menu, preserved per-folder scroll position when returning to the Library, and reset scroll cleanly on search, filter, sort, and layout changes.
+- **External disk / LAN resilience & lower iPad thermal load**: dynamic external comic drive disconnect/reconnect handling with live LAN updates, incremental state-only Drive sync while reading, paused UDP discovery/watchdog during reading, individual metadata enrichment for one-shots, and accent-tinted Reading Order buttons when a saved order exists.
+- **iOS encrypted containers, resizable Markdown tables, and Comic MCP tools**: enabled encrypted containers on iOS via CryptoKit/CommonCrypto, added column and row resizing in rendered Markdown tables, and exposed Comic Library MCP tools.
+
 ## [1.0.363] - 2026-12-31
 - **Google Drive Comic Cover sync fix & live status**: cached local comic covers now sync to Drive (`Noteelus/ComicCovers`) even when the external drive is unplugged, prioritizing ongoing and recent readings in a fast initial 2 MiB pack, with HTTP error logging and a dedicated **Thumbnails** progress and manual sync section in **Sources → Google Drive backing**.
 - **Transparent Drive comic backing queue & dismissed-item exclusion**: comics dismissed from *Continue reading* are excluded from automatic Drive backing (and removed from Drive if previously backed, while manual requests still take precedence). **Sources → Google Drive backing** now lists every backed, uploading, queued, waiting-for-disk, or failed volume with live status and one-click cancellation for manual requests.
