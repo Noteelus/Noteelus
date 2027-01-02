@@ -31,6 +31,15 @@ Noteelus `.cbz`, `.cbr`, `.cb7`, `.cbt` ve `.pdf` dosyalarını açar.
 - **Masaüstü klavye gezintisi**: Sol/Sağ ok tuşları veya Boşluk ile sayfa çevirin, Home/End ile başa/sona gidin ve Esc ile kapatın.
 - **Yakınlaştırma, yer imleri ve görüntü**: Sayfaya, genişliğe, yüksekliğe sığdır, orijinal boyut ve büyüteç. Yer imleri, arka plan, parlaklık, kontrast, gama ve döndürme. 1. sayfaya dönmek Okundu durumunu korur.
 
+## Yerel Çevrimdışı Çeviri (Masaüstü)
+
+Çizgi roman, BD, manga ve webtoon sayfalarını hiçbir uzak sunucuya göndermeden doğrudan bilgisayarınızda çevirin.
+
+- **Paket kurulumu**: Latin alfabeli metin ve çeviri için **Çizgi Roman ve BD** paketini, dikey Japonca, Korece ve Çince için isteğe bağlı **Manga ve Manhwa** paketini **Ayarlar > Yerel çıkarım** bölümünden veya okuyucudaki **VO/VF** düğmesinden yükleyin.
+- **Sayfa veya cilt çevirme**: **VO/VF** panelini (`Shift+V`) açın, kaynak ve hedef dilleri seçip geçerli sayfayı ya da tüm cildi çevirin. Balon içi metinler, çizilmiş kenarlıklar ve logolar korunarak temizlenir.
+- **Geçiş, önizleme, rötuş ve silme**: Orijinal ile çeviri katmanı arasında geçiş için `V` tuşuna basın, orijinali görmek için `O` tuşunu basılı tutun, yazı stilini değiştirin, balonları düzenleyin veya kayıtlı çeviriyi tek tıkla silin.
+- **Dışa aktarma ve mobil görüntüleme**: Okuyucudan bağımsız bir çevrilmiş `.cbz` kopyası dışa aktarın. Telefon ve tabletler, model çalıştırmadan Google Drive veya yerel Wi-Fi (LAN) üzerinden eşitlenen çeviri katmanlarını görüntüler.
+
 ## Drive Eşitleme, LAN Akışı ve Yedekler
 
 - **Google Drive eşitleme**: Okuma ilerlemesi, yer imleri, favoriler ve üstveriler (`comics-state.json`), harici klasör katalogları (`comics-catalog.json`) ve anlamsal vektörler (`comic-semantic-index.nidx`) otomatik eşitlenir.

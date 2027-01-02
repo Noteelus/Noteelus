@@ -69,7 +69,7 @@
     "gal.p1": "Filtra por fotos, vídeos, GIF, audios o PDF",
     "gal.p2": "Mira al instante en qué notas aparece cada archivo",
     "lib.title": "Lee y organiza tus cómics sin conexión.",
-    "lib.lede": "Explora archivos CBZ, CBR, CB7, CBT y PDF en una biblioteca a panel completo con carrusel Seguir leyendo, carpetas y series 3D, metadatos multilingües, recomendaciones semánticas, sincronización Drive y streaming Wi-Fi local.",
+    "lib.lede": "Explora archivos CBZ, CBR, CB7, CBT y PDF en una biblioteca a panel completo con carrusel Seguir leyendo, carpetas y series 3D, metadatos multilingües, recomendaciones semánticas, traducción local sin conexión VO/VF, sincronización Drive y streaming Wi-Fi local.",
     "lib.link": "Ver guía de la Biblioteca",
     "priv.eyebrow": "Privacidad",
     "priv.title": "Privado por defecto. Bloquea lo importante.",

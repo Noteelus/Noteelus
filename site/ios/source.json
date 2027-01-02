@@ -15,6 +15,16 @@
       "iconURL": "https://noteelus.github.io/assets/icon-256.png",
       "versions": [
         {
+          "version": "1.0.376",
+          "buildVersion": "377",
+          "date": "2027-01-02",
+          "localizedDescription": "• Built-in local comic & manga translation (Desktop ONNX): translate comic books, BD, manga, and webtoons offline directly in the Comic Reader (V to toggle VO/VF, Shift+V popover, hold O to peek VO). Install one of two simple ONNX packs under Settings → Local inference (Comics & BD, plus optional Manga & Manhwa) or directly from the reader popover. Uses Qwen3-1.7B INT4 ONNX for contextual translation, Apple Vision OCR on macOS (PP-OCRv5 / Manga-OCR fallback), pixel-exact bubble interior cleaning that preserves hand-drawn outlines and drawn logos, bundled SIL OFL lettering fonts (Comic Neue, Patrick Hand, Patrick Hand SC), single-page or whole-volume translation, one-click Delete translation, inline retouch mode, standalone translated .cbz export, AES-256-GCM encryption in locked containers, and zero-ML viewing on mobile over LAN or Google Drive.\n• Settings → Local inference: unified local semantic indexing and offline comic translation into a dedicated Local inference section with a clearer microchip icon, simplified pack selection, and hardware-adapted execution.\n• Graduating from Beta (since 1.0.363): per-comic manual reader framing with ephemeral pinch-zoom, Continue Reading Details CTA and preserved folder scroll, resilient external disk / LAN handling with incremental state-only Drive sync, iOS encrypted containers, resizable Markdown tables, and Comic Library MCP tools.",
+          "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.376/Noteelus-1.0.376-ios-unsigned.ipa",
+          "size": 46738557,
+          "sha256": "72af3f70192ab50ce91fd8cdad98687d9fbfc7bbf8cf43d0c85bff1862b74bd5",
+          "minOSVersion": "15.3"
+        },
+        {
           "version": "1.0.363",
           "buildVersion": "364",
           "date": "2026-12-31",
@@ -53,21 +63,12 @@
           "size": 44964741,
           "sha256": "3c30ed90098b1a1da914be15d38beacac0500b04736e6a800ca3a42335a57cee",
           "minOSVersion": "15.3"
-        },
-        {
-          "version": "1.0.344",
-          "buildVersion": "345",
-          "date": "2026-12-30",
-          "localizedDescription": "• LAN Comic Library streaming: host an external Comic Library over local Wi-Fi/LAN with a 6-digit access code so iPad, Android, and secondary desktop devices can browse covers and stream pages.\n• Multi-language comic metadata lookup and batch enrichment adapted to your app language.\n• Multimodal comic semantic search, debounced Google Drive sync, immediate semantic pull on opening Library, and synced manual Explorer order.\n• Infinite Continue Reading carousel, standalone album detail view, desktop keyboard navigation, refined 3D collector folder tiles, duplicate detector, and preserving read status when returning to page 1.",
-          "downloadURL": "https://github.com/Noteelus/noteelus.github.io/releases/download/v1.0.344/Noteelus-1.0.344-ios-unsigned.ipa",
-          "size": 44891320,
-          "sha256": "3b9dc0abdd8ef880a046f8a567205bf4bac9bef1bf22bfa2bcc623a5d87ecf7a",
-          "minOSVersion": "15.3"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {
+          "NSFaceIDUsageDescription": "Noteelus uses Face ID to unlock your app and your encrypted containers.",
           "NSLocalNetworkUsageDescription": "Noteelus uses the local network to connect to your comic library hosted on another device on the same Wi-Fi.",
           "NSPhotoLibraryAddUsageDescription": "Noteelus saves the pictures and videos you share from a note to your photo library."
         }

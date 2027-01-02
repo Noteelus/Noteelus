@@ -31,6 +31,15 @@ O Noteelus lê arquivos `.cbz`, `.cbr`, `.cb7`, `.cbt` e `.pdf`.
 - **Navegação por teclado (desktop)**: vire páginas com as setas Esquerda/Direita ou Espaço, vá ao início ou fim com Home/End e feche com Esc.
 - **Zoom, marcadores e ajustes**: Ajustar página, largura, altura, Tamanho original e lupa ajustável. Salve marcadores, escolha o fundo e ajuste brilho, contraste, gama ou rotação. Voltar à página 1 mantém o status Lido.
 
+## Tradução local offline (desktop)
+
+Traduza quadrinhos, BD, mangás e webtoons diretamente no computador sem enviar páginas para serviços externos.
+
+- **Instalar um pacote**: abra **Ajustes > Inferência local** ou clique no botão **VO/VF** no leitor para instalar **Quadrinhos e BD** (necessário para texto latino e tradução) e o pacote opcional **Mangá e Manhwa** para japonês vertical, coreano e chinês.
+- **Traduzir uma página ou um volume**: abra o painel **VO/VF** (`Shift+V`), escolha os idiomas e traduza a página atual ou o volume inteiro. O interior dos balões é limpo preservando os contornos e logotipos desenhados.
+- **Alternar, espiar, retocar ou excluir**: pressione `V` para alternar entre original e tradução, segure `O` para ver o original, troque o estilo de letreiramento, retoque balões ou exclua uma tradução salva com um clique.
+- **Exportação e uso no celular**: exporte uma cópia `.cbz` traduzida pelo leitor. Celulares e tablets exibem as camadas traduzidas via Google Drive ou Wi-Fi local (LAN) sem rodar modelos no aparelho.
+
 ## Sincronização Drive, streaming LAN e backups
 
 - **Sincronização com Google Drive**: progresso, marcadores, favoritos e metadados (`comics-state.json`), catálogos externos (`comics-catalog.json`) e vetores semânticos (`comic-semantic-index.nidx`) sincronizam automaticamente.

@@ -59,7 +59,7 @@
         {
           "slug": "comic-library",
           "title": "Biblioteca de quadrinhos e leitor",
-          "description": "Organize e leia quadrinhos CBZ, CBR, CB7, CBT e PDF com pastas 3D, séries, metadados, sincronização Drive e streaming LAN.",
+          "description": "Organize e leia quadrinhos CBZ, CBR, CB7, CBT e PDF com pastas 3D, séries, metadados, tradução local offline, sincronização Drive e streaming LAN.",
           "file": "comic-library.md"
         },
         {

@@ -69,7 +69,7 @@
     "gal.p1": "Fotoğraf, video, GIF, ses veya PDF olarak filtreleyin",
     "gal.p2": "Her dosyanın hangi notlarda kullanıldığını anında görün",
     "lib.title": "Çizgi romanlarınızı çevrimdışı okuyun ve düzenleyin.",
-    "lib.lede": "CBZ, CBR, CB7, CBT ve PDF dosyalarını sonsuz Okumaya Devam Et karuseli, 3B klasör ve seri yığınları, çok dilli üstveri, anlamsal öneriler, Drive eşitleme ve yerel Wi-Fi akışıyla tam panel kütüphanede görüntüleyin.",
+    "lib.lede": "CBZ, CBR, CB7, CBT ve PDF dosyalarını sonsuz Okumaya Devam Et karuseli, 3B klasör ve seri yığınları, çok dilli üstveri, anlamsal öneriler, çevrimdışı yerel çeviri katmanları, Drive eşitleme ve yerel Wi-Fi akışıyla tam panel kütüphanede görüntüleyin.",
     "lib.link": "Kütüphane rehberini inceleyin",
     "priv.eyebrow": "Gizlilik",
     "priv.title": "Varsayılan olarak gizli. Önemli olanı kilitleyin.",

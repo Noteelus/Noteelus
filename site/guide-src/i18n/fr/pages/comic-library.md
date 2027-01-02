@@ -31,6 +31,15 @@ Noteelus lit les fichiers `.cbz`, `.cbr`, `.cb7`, `.cbt` et `.pdf`.
 - **Navigation clavier (ordinateur)** : changez de page avec les flèches Gauche/Droite ou Espace, allez au début ou à la fin avec Début/Fin et fermez le lecteur avec Échap.
 - **Zoom, signets et réglages d'image** : Ajuster à la page, À la largeur, À la hauteur, Taille originale et loupe réglable. Enregistrez des signets, choisissez un fond et ajustez luminosité, contraste, gamma ou rotation. Revenir à la page 1 conserve le statut Lu.
 
+## Traduction locale hors ligne (ordinateur)
+
+Traduisez vos BD, comics, mangas et webtoons directement sur votre ordinateur sans envoyer aucune page vers un service distant.
+
+- **Installer un pack** : ouvrez **Réglages > Inférence locale** ou cliquez sur le bouton **VO/VF** dans le lecteur pour installer **BD et Comics** (nécessaire pour l'écriture latine et la traduction), ainsi que le pack optionnel **Manga et Manhwa** pour le japonais vertical, le coréen et le chinois.
+- **Traduire une page ou un tome** : ouvrez le panneau **VO/VF** (`Shift+V`) pour choisir les langues source et cible, puis traduisez la page en cours ou tout le tome. L'intérieur des bulles est nettoyé tout en conservant les contours dessinés et les logos.
+- **Basculer, apercevoir, retoucher ou supprimer** : appuyez sur `V` pour alterner entre la VO et le calque traduit, maintenez `O` pour apercevoir la VO, changez le style de lettrage, retouchez une bulle ou supprimez une traduction enregistrée en un clic.
+- **Export et lecture sur mobile** : exportez une copie `.cbz` traduite depuis le panneau du lecteur. Vos téléphones et tablettes affichent les calques traduits synchronisés via Google Drive ou Wi-Fi local (LAN) sans installer de modèle sur mobile.
+
 ## Synchronisation Drive, diffusion LAN et sauvegardes
 
 - **Synchronisation Google Drive** : la progression, les signets, les favoris et les métadonnées (`comics-state.json`), le catalogue des dossiers externes (`comics-catalog.json`) et les vecteurs sémantiques (`comic-semantic-index.nidx`) se synchronisent automatiquement entre vos appareils.

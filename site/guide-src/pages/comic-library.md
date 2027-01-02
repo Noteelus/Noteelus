@@ -31,6 +31,15 @@ Noteelus reads `.cbz`, `.cbr`, `.cb7`, `.cbt`, and `.pdf` files.
 - **Desktop keyboard navigation**: Turn pages with Left/Right Arrow keys or Space, jump to the first or last page with Home/End, and close the reader with Escape.
 - **Zoom, bookmarks & image controls**: Use Fit Page, Fit Width, Fit Height, Original size, or the adjustable magnifying loupe. Save page bookmarks, pick a backdrop preset, and adjust brightness, contrast, gamma, or rotation. Returning a finished comic to page 1 keeps its Read status.
 
+## Local Offline Translation (Desktop)
+
+Translate comic books, BD, manga, and webtoons directly on your computer without sending pages to any remote service.
+
+- **Install a pack**: Open **Settings > Local inference** or click the **VO/VF** button inside the reader to install **Comics & BD** (required for Latin scripts and translation), plus the optional **Manga & Manhwa** pack for vertical Japanese, Korean, and Chinese text.
+- **Translate a page or a volume**: Open the **VO/VF** popover (`Shift+V`) to pick source and target languages, then translate the current page or the whole volume. Bubble interiors are cleaned while keeping hand-drawn outlines and drawn logos intact.
+- **Switch, peek, retouch, or delete**: Press `V` to toggle between the original page and the translated layer, hold `O` to peek at the original, switch lettering styles, edit or retouch individual bubbles, or delete a saved translation with one click.
+- **Export & mobile viewing**: Export a standalone translated `.cbz` copy from the reader popover. Phones and tablets display saved translation layers synced through Google Drive or local Wi-Fi (LAN) without running any translation models on mobile.
+
 ## Google Drive Sync, LAN Streaming & Backups
 
 - **Google Drive sync**: Reading progress, bookmarks, favorites, and metadata edits (`comics-state.json`), anchored external folder catalogs (`comics-catalog.json`), and semantic vectors (`comic-semantic-index.nidx`) sync automatically across your signed-in devices.

@@ -59,7 +59,7 @@
         {
           "slug": "comic-library",
           "title": "漫画库与阅读器",
-          "description": "整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持 3D 文件夹、系列叠层、多语言元数据、Drive 同步与局域网流式阅读。",
+          "description": "整理和阅读 CBZ、CBR、CB7、CBT 与 PDF 漫画，支持 3D 文件夹、系列叠层、多语言元数据、离线翻译、Drive 同步与局域网流式阅读。",
           "file": "comic-library.md"
         },
         {

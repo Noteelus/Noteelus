@@ -69,7 +69,7 @@
     "gal.p1": "Filtrez par photos, vidéos, GIF, sons ou PDF",
     "gal.p2": "Voyez tout de suite quelles notes utilisent chaque fichier",
     "lib.title": "Lisez et organisez vos BD hors ligne.",
-    "lib.lede": "Parcourez vos fichiers CBZ, CBR, CB7, CBT et PDF dans une bibliothèque plein panneau avec carrousel Continuer la lecture, dossiers et séries 3D, métadonnées multilingues, recommandations sémantiques, synchro Drive et diffusion Wi-Fi local.",
+    "lib.lede": "Parcourez vos fichiers CBZ, CBR, CB7, CBT et PDF dans une bibliothèque plein panneau avec carrousel Continuer la lecture, dossiers et séries 3D, métadonnées multilingues, recommandations sémantiques, traduction locale hors ligne VO/VF, synchro Drive et diffusion Wi-Fi local.",
     "lib.link": "Découvrir le guide de la Bibliothèque",
     "priv.eyebrow": "Confidentialité",
     "priv.title": "Privé par nature. Verrouillé à la demande.",

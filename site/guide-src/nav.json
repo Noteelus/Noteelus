@@ -59,7 +59,7 @@
         {
           "slug": "comic-library",
           "title": "Comic Library & Reader",
-          "description": "Organize and read CBZ, CBR, CB7, CBT, and PDF comics with 3D folders, series stacks, metadata lookup, Drive sync, and LAN streaming.",
+          "description": "Organize and read CBZ, CBR, CB7, CBT, and PDF comics with 3D folders, series stacks, metadata lookup, offline translation, Drive sync, and LAN streaming.",
           "file": "comic-library.md"
         },
         {

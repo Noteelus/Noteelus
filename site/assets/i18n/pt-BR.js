@@ -69,7 +69,7 @@
     "gal.p1": "Filtre por fotos, vídeos, GIFs, áudios ou PDFs",
     "gal.p2": "Veja na hora em quais notas cada arquivo aparece",
     "lib.title": "Leia e organize seus quadrinhos offline.",
-    "lib.lede": "Navegue por arquivos CBZ, CBR, CB7, CBT e PDF em uma biblioteca em painel completo com carrossel Continuar lendo, pastas e séries 3D, metadados multilíngues, recomendações semânticas, sincronização Drive e streaming Wi-Fi local.",
+    "lib.lede": "Navegue por arquivos CBZ, CBR, CB7, CBT e PDF em uma biblioteca em painel completo com carrossel Continuar lendo, pastas e séries 3D, metadados multilíngues, recomendações semânticas, tradução local offline VO/VF, sincronização Drive e streaming Wi-Fi local.",
     "lib.link": "Explorar o guia da Biblioteca",
     "priv.eyebrow": "Privacidade",
     "priv.title": "Privado por padrão. Proteja o que importa.",

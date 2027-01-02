@@ -8,6 +8,13 @@
   <updated>2027-01-02T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.376</id>
+    <title>Noteelus v1.0.376</title>
+    <updated>2027-01-02T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.376"/>
+    <summary type="text">- Built-in local comic &amp; manga translation (Desktop ONNX): translate comic books, BD, manga, and webtoons offline directly in the Comic Reader (V to toggle VO/VF, Shift+V popover, hold O to peek VO). Install one of two simple ONNX packs under Settings → Local inference (Comics &amp; BD, plus optional Manga &amp; Manhwa) or directly from the reader popover. Uses Qwen3-1.7B INT4 ONNX for contextual translation, Apple Vision OCR on macOS (PP-OCRv5 / Manga-OCR fallback), pixel-exact bubble interior cleaning that preserves hand-drawn outlines and drawn logos, bundled SIL OFL lettering fonts (Comic Neue, Pa</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.373</id>
     <title>Noteelus v1.0.373</title>
     <updated>2027-01-02T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-30T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.319"/>
     <summary type="text">- Library external folders: PDFs are now indexed automatically alongside .cbz, .cbr, .cb7, and .cbt files without needing a per-folder toggle, and rescans are now truly incremental (no progress bar or re-work on unchanged files, moved/renamed files reuse cached info and covers via fp_ fingerprints, unreadable files are not retried until modified, and external cover pruning preserves internal comic covers). - Library performance and reliability (10,000+ comics): single-open archive indexing with bounded parallelism (4 concurrent workers), persistent app-scoped external library store so closing </summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.316</id>
-    <title>Noteelus v1.0.316</title>
-    <updated>2026-12-28T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.316"/>
-    <summary type="text">- Mobile Explorer Space swipe fix: moved pull-to-refresh inside each vertical list and only onto the active HorizontalPager page (plus deferred drift-snapping with collectLatest), restoring smooth left/right touch Space switching without interfering with Drive pull-to-sync.</summary>
   </entry>
 </feed>
