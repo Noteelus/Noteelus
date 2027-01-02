@@ -2,8 +2,10 @@ package com.melanoxy.noteelus.data.comictranslation
 
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -93,9 +95,15 @@ internal class LazyOrtSession(
                 }
                 activeRuns += runOpts
             }
+            val cancelHook = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                if (cause is CancellationException) {
+                    runCatching { runOpts.setTerminate(true) }
+                }
+            }
             try {
                 block(env, active, runOpts)
             } finally {
+                cancelHook?.dispose()
                 synchronized(activeRuns) { activeRuns.remove(runOpts) }
                 runCatching { runOpts.close() }
                 touchIdleTimer()

@@ -12,6 +12,7 @@ kotlin {
             implementation(projects.core.crypto)
             implementation(projects.core.platform)
             implementation(projects.data.notes)
+            implementation(projects.data.localai)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.core)

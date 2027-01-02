@@ -1,17 +1,27 @@
 package com.melanoxy.noteelus.data.comictranslation
 
+import com.melanoxy.noteelus.data.localai.ThinkingTagFilter
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -180,6 +190,89 @@ class LocalLlmTranslationClient(
                 ?: throw IllegalStateException("Local LLM returned invalid JSON payload")
         }
     }
+
+    /**
+     * Streams a general-purpose chat completion from an OpenAI-compatible local LLM server
+     * (Ollama / LM Studio), strictly enforcing loopback unless [allowNonLoopback] is true.
+     */
+    fun chatCompletionStream(
+        endpoint: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        allowNonLoopback: Boolean = false,
+        maxTokens: Int = 768,
+    ): Flow<String> = flow {
+        if (!isAllowedLocalLlmEndpoint(endpoint, allowNonLoopback)) {
+            throw SecurityException("Blocked non-loopback LLM endpoint: $endpoint")
+        }
+        if (model.isBlank()) {
+            throw IllegalStateException("No local LLM model selected.")
+        }
+        val body = """
+            {
+              "model": ${llmJson.encodeToString(kotlinx.serialization.serializer<String>(), model)},
+              "temperature": 0.25,
+              "max_tokens": ${maxTokens.coerceIn(32, 2048)},
+              "stream": true,
+              "messages": [
+                {"role": "system", "content": ${llmJson.encodeToString(kotlinx.serialization.serializer<String>(), systemPrompt)}},
+                {"role": "user", "content": ${llmJson.encodeToString(kotlinx.serialization.serializer<String>(), userPrompt)}}
+              ]
+            }
+        """.trimIndent()
+        val base = normalizeOpenAiBaseUrl(endpoint)
+        val thinkFilter = ThinkingTagFilter()
+        var sawSse = false
+        val rawFallback = StringBuilder()
+
+        httpClient.preparePost("$base/chat/completions") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }.execute { response ->
+            if (!response.status.isSuccess()) {
+                throw IllegalStateException("Local LLM request failed (HTTP ${response.status.value})")
+            }
+            val channel = response.bodyAsChannel()
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val line = channel.readUTF8Line() ?: break
+                val trimmed = line.trim()
+                if (trimmed.isEmpty()) continue
+                if (trimmed.startsWith("data:")) {
+                    sawSse = true
+                    val payload = trimmed.removePrefix("data:").trim()
+                    if (payload == "[DONE]") break
+                    val delta = runCatching {
+                        val obj = llmJson.parseToJsonElement(payload).jsonObject
+                        val choice = obj["choices"]?.jsonArray?.firstOrNull()?.jsonObject
+                        choice?.get("delta")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
+                            ?: choice?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    if (!delta.isNullOrEmpty()) {
+                        val clean = thinkFilter.push(delta)
+                        if (clean.isNotEmpty()) emit(clean)
+                    }
+                } else if (!sawSse) {
+                    rawFallback.append(line)
+                }
+            }
+        }
+        if (!sawSse && rawFallback.isNotEmpty()) {
+            val content = runCatching {
+                val parsed = llmJson.parseToJsonElement(rawFallback.toString()).jsonObject
+                parsed["choices"]?.jsonArray?.firstOrNull()?.jsonObject
+                    ?.get("message")?.jsonObject
+                    ?.get("content")?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
+            if (!content.isNullOrEmpty()) {
+                val clean = thinkFilter.push(content)
+                if (clean.isNotEmpty()) emit(clean)
+            }
+        }
+        val tail = thinkFilter.finish()
+        if (tail.isNotEmpty()) emit(tail)
+    }.flowOn(Dispatchers.IO)
 
     override fun close() {
         runCatching { httpClient.close() }

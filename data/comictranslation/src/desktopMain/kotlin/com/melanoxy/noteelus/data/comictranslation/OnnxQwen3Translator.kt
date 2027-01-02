@@ -4,8 +4,15 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OnnxValue
 import ai.onnxruntime.TensorInfo
+import com.melanoxy.noteelus.data.localai.ThinkingTagFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -21,11 +28,13 @@ import java.io.File
 import java.nio.LongBuffer
 import java.nio.FloatBuffer
 import java.nio.ShortBuffer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 private const val QWEN_EOS_IM_END = 151645L
 private const val QWEN_EOS_ENDOFTEXT = 151643L
 private const val QWEN_MAX_PROMPT_TOKENS = 1536
+private const val QWEN_GENERAL_MAX_PROMPT_TOKENS = 2560
 
 private val qwenJson = Json { ignoreUnknownKeys = true }
 
@@ -65,7 +74,7 @@ class Qwen3BpeTokenizer(
     }
     private val specialIds: Set<Int> = addedTokens.values.toSet()
     private val sortedAdded: List<String> = addedTokens.keys.sortedByDescending { it.length }
-    private val bpeCache = HashMap<String, List<String>>()
+    private val bpeCache = ConcurrentHashMap<String, List<String>>()
 
     private val byteEncoder: Map<Int, Char> = buildGpt2ByteEncoder()
     private val byteDecoder: Map<Char, Int> = byteEncoder.entries.associate { (b, c) -> c to b }
@@ -153,19 +162,30 @@ class Qwen3BpeTokenizer(
     fun decode(ids: List<Long>, skipSpecialTokens: Boolean = true): String {
         val baos = ByteArrayOutputStream(ids.size * 3)
         for (rawId in ids) {
-            val id = rawId.toInt()
-            if (skipSpecialTokens && (id in specialIds || id >= 151643)) continue
-            val tok = idToToken[id] ?: continue
-            if (id in specialIds) {
-                baos.write(tok.toByteArray(Charsets.UTF_8))
-            } else {
-                for (ch in tok) {
-                    val b = byteDecoder[ch]
-                    if (b != null) baos.write(b)
-                }
-            }
+            val bytes = decodeTokenBytes(rawId, skipSpecialTokens)
+            if (bytes.isNotEmpty()) baos.write(bytes)
         }
         return baos.toString(Charsets.UTF_8.name())
+    }
+
+    /**
+     * Decodes a single token ID into raw UTF-8 bytes so incremental streaming can assemble
+     * multi-byte characters (accented letters, CJK, emojis) without emitting replacement chars.
+     */
+    fun decodeTokenBytes(rawId: Long, skipSpecialTokens: Boolean = true): ByteArray {
+        val id = rawId.toInt()
+        if (skipSpecialTokens && (id in specialIds || id >= 151643)) return ByteArray(0)
+        val tok = idToToken[id] ?: return ByteArray(0)
+        if (id in specialIds) {
+            return tok.toByteArray(Charsets.UTF_8)
+        }
+        val out = ByteArray(tok.length)
+        var written = 0
+        for (ch in tok) {
+            val b = byteDecoder[ch]
+            if (b != null) out[written++] = b.toByte()
+        }
+        return if (written == out.size) out else out.copyOf(written)
     }
 
     companion object {
@@ -328,6 +348,147 @@ class OnnxQwen3Translator(
         )
         return out.firstOrNull { it.id == "r00" }?.translation?.takeIf(String::isNotBlank) ?: clean
     }
+
+    /**
+     * Streams general-purpose ChatML responses token-by-token from the built-in Qwen3-1.7B INT4
+     * ONNX model (reusing the shared KV-cache session). Safely buffers partial UTF-8 sequences
+     * across BPE token boundaries and strips `<think>...</think>` tags incrementally.
+     */
+    fun generateStream(
+        systemPrompt: String,
+        userPrompt: String,
+        maxNewTokens: Int = 512,
+    ): Flow<String> = channelFlow {
+        val tok = ensureTokenizer()
+        val safeUserPrompt = userPrompt
+            .replace("<|im_start|>", "<|im_start\u200B|>")
+            .replace("<|im_end|>", "<|im_end\u200B|>")
+        val prompt = buildString {
+            append("<|im_start|>system\n")
+            append(systemPrompt.trim())
+            append("<|im_end|>\n")
+            append("<|im_start|>user\n")
+            append(safeUserPrompt)
+            append("<|im_end|>\n")
+            append("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+        }
+        val promptIdsRaw = tok.encode(prompt)
+        val promptIds = if (promptIdsRaw.size > QWEN_GENERAL_MAX_PROMPT_TOKENS) {
+            // Keep system header prefix + tail of user prompt so instructions are never truncated away.
+            val headKeep = min(256, QWEN_GENERAL_MAX_PROMPT_TOKENS / 4)
+            val tailKeep = QWEN_GENERAL_MAX_PROMPT_TOKENS - headKeep
+            LongArray(QWEN_GENERAL_MAX_PROMPT_TOKENS).also { dst ->
+                System.arraycopy(promptIdsRaw, 0, dst, 0, headKeep)
+                System.arraycopy(promptIdsRaw, promptIdsRaw.size - tailKeep, dst, headKeep, tailKeep)
+            }
+        } else {
+            promptIdsRaw
+        }
+        val clampedMax = maxNewTokens.coerceIn(16, 1024)
+        val thinkFilter = ThinkingTagFilter()
+        val utf8Buf = ByteArrayOutputStream(32)
+
+        session.withSession { env, ortSession, runOpts ->
+            val inputNames = ortSession.inputNames.toList()
+            val pastNames = inputNames.filter { it.startsWith("past_key_values.") }
+            val hasPositionIds = "position_ids" in inputNames
+            val firstKvInfo = pastNames.firstOrNull()?.let { ortSession.inputInfo[it]?.info as? TensorInfo }
+            val kvType = firstKvInfo?.type ?: OnnxJavaType.FLOAT
+            val kvHeads = firstKvInfo?.shape?.getOrNull(1)?.takeIf { it > 0L } ?: 8L
+            val headDim = firstKvInfo?.shape?.getOrNull(3)?.takeIf { it > 0L } ?: 128L
+
+            var currentKv = HashMap<String, OnnxTensor>()
+            var totalSeqLen = promptIds.size.toLong()
+            var currentIds = promptIds
+
+            val initialEmpties = ArrayList<OnnxTensor>(pastNames.size)
+            for (pName in pastNames) {
+                val emptyShape = longArrayOf(1L, kvHeads, 0L, headDim)
+                val emptyT = if (kvType == OnnxJavaType.FLOAT16) {
+                    OnnxTensor.createTensor(env, ShortBuffer.allocate(0), emptyShape, OnnxJavaType.FLOAT16)
+                } else {
+                    OnnxTensor.createTensor(env, FloatBuffer.allocate(0), emptyShape)
+                }
+                initialEmpties += emptyT
+                currentKv[pName] = emptyT
+            }
+
+            val presentOutputPairs = ortSession.outputNames
+                .filter { it.startsWith("present.") }
+                .map { outName -> outName to outName.replaceFirst("present.", "past_key_values.") }
+
+            var lastResult: ai.onnxruntime.OrtSession.Result? = null
+            try {
+                for (step in 0 until clampedMax) {
+                    if (!isActive) break
+                    val seqLen = currentIds.size.toLong()
+                    val maskArr = LongArray(totalSeqLen.toInt()) { 1L }
+                    val idsTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(currentIds), longArrayOf(1L, seqLen))
+                    val maskTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(maskArr), longArrayOf(1L, totalSeqLen))
+                    val posTensor = if (hasPositionIds) {
+                        val startPos = totalSeqLen - seqLen
+                        val posArr = LongArray(seqLen.toInt()) { startPos + it }
+                        OnnxTensor.createTensor(env, LongBuffer.wrap(posArr), longArrayOf(1L, seqLen))
+                    } else null
+
+                    val feeds = HashMap<String, OnnxTensor>(currentKv.size + 3)
+                    feeds["input_ids"] = idsTensor
+                    feeds["attention_mask"] = maskTensor
+                    if (posTensor != null) feeds["position_ids"] = posTensor
+                    feeds.putAll(currentKv)
+
+                    val prevResult = lastResult
+                    val result = try {
+                        ortSession.run(feeds, runOpts)
+                    } finally {
+                        idsTensor.close()
+                        maskTensor.close()
+                        posTensor?.close()
+                    }
+                    if (step == 0) {
+                        for (t in initialEmpties) runCatching { t.close() }
+                        initialEmpties.clear()
+                    } else {
+                        prevResult?.close()
+                    }
+                    lastResult = result
+
+                    val logitsVal: OnnxValue = result.get("logits").orElseGet { result[0] }
+                    val nextId = argmaxLastLogit(logitsVal as OnnxTensor)
+                    if (nextId == QWEN_EOS_IM_END || nextId == QWEN_EOS_ENDOFTEXT) break
+
+                    val rawBytes = tok.decodeTokenBytes(nextId, skipSpecialTokens = true)
+                    if (rawBytes.isNotEmpty()) {
+                        utf8Buf.write(rawBytes)
+                        val chunk = flushCompleteUtf8(utf8Buf)
+                        if (chunk.isNotEmpty()) {
+                            val clean = thinkFilter.push(chunk)
+                            if (clean.isNotEmpty()) trySend(clean)
+                        }
+                    }
+
+                    val nextKv = HashMap<String, OnnxTensor>(presentOutputPairs.size)
+                    for ((outName, inName) in presentOutputPairs) {
+                        val t = result.get(outName).orElse(null) as? OnnxTensor ?: continue
+                        nextKv[inName] = t
+                    }
+                    currentKv = nextKv
+                    currentIds = longArrayOf(nextId)
+                    totalSeqLen += 1L
+                }
+            } finally {
+                for (t in initialEmpties) runCatching { t.close() }
+                lastResult?.close()
+            }
+        }
+
+        if (utf8Buf.size() > 0) {
+            val tail = thinkFilter.push(utf8Buf.toString(Charsets.UTF_8.name()))
+            if (tail.isNotEmpty()) send(tail)
+        }
+        val fin = thinkFilter.finish()
+        if (fin.isNotEmpty()) send(fin)
+    }.buffer(Channel.UNLIMITED).flowOn(Dispatchers.Default)
 
     private suspend fun generate(
         promptIds: LongArray,
@@ -494,6 +655,48 @@ class OnnxQwen3Translator(
         session.close()
         tokenizer = null
     }
+}
+
+/**
+ * Extracts all complete leading UTF-8 codepoint bytes from [buf], leaving any trailing incomplete
+ * multi-byte sequence inside [buf] for the next token.
+ */
+internal fun flushCompleteUtf8(buf: ByteArrayOutputStream): String {
+    val bytes = buf.toByteArray()
+    if (bytes.isEmpty()) return ""
+    var completeLen = bytes.size
+    // Walk backwards at most 3 bytes to check if the tail starts an incomplete UTF-8 sequence.
+    val checkStart = (bytes.size - 3).coerceAtLeast(0)
+    var i = bytes.size - 1
+    while (i >= checkStart) {
+        val b = bytes[i].toInt() and 0xFF
+        if ((b and 0x80) == 0) {
+            // ASCII byte: everything up to here is complete.
+            break
+        }
+        if ((b and 0xC0) == 0xC0) {
+            // Leading byte of multi-byte sequence.
+            val expectedLen = when {
+                (b and 0xF8) == 0xF0 -> 4
+                (b and 0xF0) == 0xE0 -> 3
+                (b and 0xE0) == 0xC0 -> 2
+                else -> 1
+            }
+            val avail = bytes.size - i
+            if (avail < expectedLen) {
+                completeLen = i
+            }
+            break
+        }
+        i--
+    }
+    if (completeLen <= 0) return ""
+    val out = String(bytes, 0, completeLen, Charsets.UTF_8)
+    buf.reset()
+    if (completeLen < bytes.size) {
+        buf.write(bytes, completeLen, bytes.size - completeLen)
+    }
+    return out
 }
 
 private val TAGGED_LINE_REGEX = Regex("""^\s*(r\d+)\s*[:：]\s*(.+?)\s*$""")

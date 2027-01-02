@@ -17,6 +17,7 @@ import org.jetbrains.skia.SamplingMode
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 
@@ -152,10 +153,59 @@ class ComicTextOcrEngine(
     )
 
     private val nativeReader by lazy { DesktopImageTextReader() }
-    private val dictCache = HashMap<String, List<String>>()
+    private val dictCache = ConcurrentHashMap<String, List<String>>()
 
     private fun isMacOs(): Boolean =
         System.getProperty("os.name").orEmpty().lowercase().contains("mac")
+
+    fun isUniversalOcrReady(): Boolean =
+        nativeReader.isAvailable ||
+            modelManager.isPackInstalled(ComicTranslationPackKind.OCR_LATIN) ||
+            modelManager.isPackInstalled(ComicTranslationPackKind.OCR_CJK)
+
+    /**
+     * Universal OCR for arbitrary images / screenshots / note attachments.
+     * Routes to Manga-OCR / PP-OCRv5 CJK when requested & installed, Apple Vision on macOS, or
+     * PP-OCRv5 DBNet + Latin recognition / native fallback on Windows & Linux.
+     */
+    suspend fun recognizeImageBytes(
+        imageBytes: ByteArray,
+        languageHint: String = "auto",
+    ): String = withContext(Dispatchers.Default) {
+        if (imageBytes.isEmpty()) return@withContext ""
+        val normLang = normalizeTranslationLangCode(languageHint)
+        // Fast path on macOS for auto/Latin languages: Apple Vision handles multi-column & multi-line natively.
+        if (normLang !in setOf("ja", "ko", "zh") && isMacOs() && nativeReader.isAvailable) {
+            val native = runCatching { nativeReader.read(imageBytes).trim() }.getOrDefault("")
+            if (native.isNotBlank()) return@withContext native
+        }
+        val img = runCatching { Image.makeFromEncoded(imageBytes) }.getOrNull()
+            ?: return@withContext if (nativeReader.isAvailable) runCatching { nativeReader.read(imageBytes).trim() }.getOrDefault("") else ""
+        img.use { decoded ->
+            val fullBox = NormRect(0f, 0f, 1f, 1f)
+            when {
+                normLang == "ja" && modelManager.isPackInstalled(ComicTranslationPackKind.OCR_CJK) -> {
+                    val lineRects = runCatching { detectTextLines(decoded, fullBox) }.getOrNull().orEmpty()
+                    if (lineRects.size in 1..40) {
+                        lineRects.mapNotNull { rect ->
+                            runCatching { recognizeMangaOcr(decoded, rect) }.getOrNull()?.takeIf(String::isNotBlank)
+                        }.joinToString("\n")
+                    } else {
+                        recognizeMangaOcr(decoded, fullBox)
+                    }
+                }
+                normLang == "ko" && modelManager.isPackInstalled(ComicTranslationPackKind.OCR_CJK) ->
+                    recognizePaddleMultiLine(decoded, fullBox, koreanRecSession, "korean_dict.txt", ComicTranslationPackKind.OCR_CJK, "\n")
+                normLang == "zh" && modelManager.isPackInstalled(ComicTranslationPackKind.OCR_CJK) ->
+                    recognizePaddleMultiLine(decoded, fullBox, chineseRecSession, "chinese_dict.txt", ComicTranslationPackKind.OCR_CJK, "\n")
+                modelManager.isPackInstalled(ComicTranslationPackKind.OCR_LATIN) ->
+                    recognizePaddleMultiLine(decoded, fullBox, latinRecSession, "latin_dict.txt", ComicTranslationPackKind.OCR_LATIN, "\n")
+                nativeReader.isAvailable ->
+                    runCatching { nativeReader.read(imageBytes).trim() }.getOrDefault("")
+                else -> ""
+            }
+        }
+    }
 
     suspend fun recognizeRegion(
         pageImage: Image,
@@ -197,6 +247,7 @@ class ComicTextOcrEngine(
         recSession: LazyOrtSession,
         dictName: String,
         dictPack: ComicTranslationPackKind,
+        separator: String = " ",
     ): String {
         val lineRects = runCatching { detectTextLines(pageImage, regionBox) }.getOrNull().orEmpty()
         val targets = if (lineRects.isNotEmpty()) {
@@ -218,7 +269,7 @@ class ComicTextOcrEngine(
             val txt = runCatching { runPaddleRec(pageImage, rect, recSession, vocab) }.getOrDefault("")
             if (txt.isNotBlank()) lines += txt
         }
-        return if (lines.isEmpty()) recognizeWithNativeFallback(pageImage, regionBox) else lines.joinToString(" ")
+        return if (lines.isEmpty()) recognizeWithNativeFallback(pageImage, regionBox) else lines.joinToString(separator)
     }
 
     private suspend fun detectTextLines(pageImage: Image, regionBox: NormRect): List<NormRect> {

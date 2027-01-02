@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.data.comictranslation
 
 import ai.onnxruntime.OnnxTensor
+import com.melanoxy.noteelus.data.localai.InpaintBrushStroke
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -714,6 +715,9 @@ class LamaInpainter(
         preferCoreMl = false,
     )
 
+    fun isReady(): Boolean =
+        modelManager.resolveFile(ComicTranslationPackKind.VISION_CORE, "lama_fp32.onnx")?.isFile == true
+
     fun needsTier2Inpaint(kind: RegionKind, style: RegionStyle, forceInpaint: Boolean): Boolean {
         if (forceInpaint) return true
         if (kind == RegionKind.SFX_DRAWN) return false
@@ -785,11 +789,7 @@ class LamaInpainter(
         }
 
         // Scale LaMa output back to original crop dimensions with soft feathered alpha.
-        var maxVal = 0f
-        for (i in 0 until min(4096, inpainted512.size)) {
-            if (inpainted512[i] > maxVal) maxVal = inpainted512[i]
-        }
-        val scale = if (maxVal <= 1.5f) 255f else 1f
+        val scale = inferLamaOutputScale(inpainted512)
         val outRgba = ByteArray(crop.width * crop.height * 4)
         val feather = max(2, min(crop.width, crop.height) / 14).toFloat()
         for (y in 0 until crop.height) {
@@ -814,9 +814,259 @@ class LamaInpainter(
         patchRect to pngBytes
     }
 
+    /**
+     * Magic Eraser: inpaints arbitrary user-painted brush strokes on any image using LaMa
+     * (`lama_fp32.onnx`). Runs LaMa on a generously padded ROI around the brushed mask and blends
+     * only the brushed region back into the full-resolution image so untouched pixels stay sharp.
+     */
+    suspend fun inpaintImageWithStrokes(
+        imageBytes: ByteArray,
+        strokes: List<InpaintBrushStroke>,
+    ): ByteArray = withContext(Dispatchers.Default) {
+        val modelFile = modelManager.resolveFile(ComicTranslationPackKind.VISION_CORE, "lama_fp32.onnx")
+            ?: throw IllegalStateException("LaMa inpainting model (Vision Core pack) is not installed.")
+        if (!modelFile.isFile) {
+            throw IllegalStateException("LaMa inpainting model file is missing.")
+        }
+        if (strokes.isEmpty() || strokes.all { it.points.isEmpty() }) return@withContext imageBytes
+
+        // Skia's Image.makeFromEncoded already applies EXIF orientation to upright display pixels.
+        val decoded = Image.makeFromEncoded(imageBytes)
+        decoded.use { img ->
+            val fullW = img.width
+            val fullH = img.height
+            if (fullW < 4 || fullH < 4) return@withContext imageBytes
+
+            // Read full-resolution RGBA pixels.
+            val fullCrop = cropImageRgba(img, NormRect(0f, 0f, 1f, 1f))
+            val fullMask = rasterizeBrushMask(fullW, fullH, strokes)
+
+            // Find tight bounding box of painted mask.
+            var minX = fullW
+            var minY = fullH
+            var maxX = -1
+            var maxY = -1
+            for (y in 0 until fullH) {
+                val row = y * fullW
+                for (x in 0 until fullW) {
+                    if (fullMask[row + x]) {
+                        if (x < minX) minX = x
+                        if (x > maxX) maxX = x
+                        if (y < minY) minY = y
+                        if (y > maxY) maxY = y
+                    }
+                }
+            }
+            if (maxX < minX || maxY < minY) return@withContext imageBytes
+
+            // Pad ROI generously so LaMa has ample surrounding texture context.
+            val maskW = maxX - minX + 1
+            val maskH = maxY - minY + 1
+            val padX = max(64, (maskW * 0.65f).toInt())
+            val padY = max(64, (maskH * 0.65f).toInt())
+            val roiX0 = (minX - padX).coerceIn(0, fullW - 1)
+            val roiY0 = (minY - padY).coerceIn(0, fullH - 1)
+            val roiX1 = (maxX + padX + 1).coerceIn(roiX0 + 1, fullW)
+            val roiY1 = (maxY + padY + 1).coerceIn(roiY0 + 1, fullH)
+            val roiW = roiX1 - roiX0
+            val roiH = roiY1 - roiY0
+
+            val plane = LAMA_SIZE * LAMA_SIZE
+            val imgTensor = FloatArray(3 * plane)
+            val maskTensor = FloatArray(plane)
+            for (dy in 0 until LAMA_SIZE) {
+                val sy0 = roiY0 + (dy * roiH / LAMA_SIZE).coerceIn(0, roiH - 1)
+                val sy1 = roiY0 + (((dy + 1) * roiH + LAMA_SIZE - 1) / LAMA_SIZE).coerceIn(1, roiH)
+                val syCenter = ((sy0 + sy1 - 1) / 2).coerceIn(roiY0, roiY1 - 1)
+                val centerRowOffset = syCenter * fullW
+                for (dx in 0 until LAMA_SIZE) {
+                    val sx0 = roiX0 + (dx * roiW / LAMA_SIZE).coerceIn(0, roiW - 1)
+                    val sx1 = roiX0 + (((dx + 1) * roiW + LAMA_SIZE - 1) / LAMA_SIZE).coerceIn(1, roiW)
+                    val sxCenter = ((sx0 + sx1 - 1) / 2).coerceIn(roiX0, roiX1 - 1)
+                    val di = dy * LAMA_SIZE + dx
+                    // Max-pool mask across the mapped ROI cell so thin strokes on large photos are never skipped.
+                    var cellMasked = false
+                    maskLoop@ for (my in sy0 until sy1) {
+                        val mRow = my * fullW
+                        for (mx in sx0 until sx1) {
+                            if (fullMask[mRow + mx]) {
+                                cellMasked = true
+                                break@maskLoop
+                            }
+                        }
+                    }
+                    maskTensor[di] = if (cellMasked) 1f else 0f
+                    val si = (centerRowOffset + sxCenter) * 4
+                    imgTensor[di] = (fullCrop.rgba[si].toInt() and 0xFF) / 255f
+                    imgTensor[plane + di] = (fullCrop.rgba[si + 1].toInt() and 0xFF) / 255f
+                    imgTensor[2 * plane + di] = (fullCrop.rgba[si + 2].toInt() and 0xFF) / 255f
+                }
+            }
+
+            val inpainted512: FloatArray = lamaSession.withSession { env, session, runOpts ->
+                val names = session.inputNames.toList()
+                val imgName = names.firstOrNull { it.contains("image", true) } ?: names[0]
+                val maskName = names.firstOrNull { it.contains("mask", true) } ?: names.getOrElse(1) { names[0] }
+                OnnxTensor.createTensor(env, FloatBuffer.wrap(imgTensor), longArrayOf(1L, 3L, LAMA_SIZE.toLong(), LAMA_SIZE.toLong())).use { iT ->
+                    OnnxTensor.createTensor(env, FloatBuffer.wrap(maskTensor), longArrayOf(1L, 1L, LAMA_SIZE.toLong(), LAMA_SIZE.toLong())).use { mT ->
+                        session.run(mapOf(imgName to iT, maskName to mT), runOpts).use { result ->
+                            val arr = result[0].value as Array<*>
+                            val chArr = arr[0] as Array<*>
+                            val flat = FloatArray(3 * plane)
+                            for (c in 0 until 3) {
+                                val rows = chArr[c] as Array<*>
+                                for (y in 0 until LAMA_SIZE) {
+                                    val row = rows[y] as FloatArray
+                                    System.arraycopy(row, 0, flat, c * plane + y * LAMA_SIZE, LAMA_SIZE)
+                                }
+                            }
+                            flat
+                        }
+                    }
+                }
+            }
+
+            val scale = inferLamaOutputScale(inpainted512)
+
+            // Build feathered blend alpha strictly around painted pixels so outside pixels remain lossless.
+            val blend = computeFeatheredMaskAlpha(fullMask, fullW, fullH, roiX0, roiY0, roiX1, roiY1, featherPx = 4)
+            val outRgba = fullCrop.rgba.copyOf()
+            for (y in roiY0 until roiY1) {
+                val fy = ((y - roiY0).toFloat() / roiH) * (LAMA_SIZE - 1)
+                val sy0 = fy.toInt().coerceIn(0, LAMA_SIZE - 1)
+                val sy1 = (sy0 + 1).coerceAtMost(LAMA_SIZE - 1)
+                val wy = fy - sy0
+                for (x in roiX0 until roiX1) {
+                    val alpha = blend[(y - roiY0) * roiW + (x - roiX0)]
+                    if (alpha <= 0.001f) continue
+                    val fx = ((x - roiX0).toFloat() / roiW) * (LAMA_SIZE - 1)
+                    val sx0 = fx.toInt().coerceIn(0, LAMA_SIZE - 1)
+                    val sx1 = (sx0 + 1).coerceAtMost(LAMA_SIZE - 1)
+                    val wx = fx - sx0
+
+                    fun sampleChannel(cOffset: Int): Float {
+                        val v00 = inpainted512[cOffset + sy0 * LAMA_SIZE + sx0]
+                        val v10 = inpainted512[cOffset + sy0 * LAMA_SIZE + sx1]
+                        val v01 = inpainted512[cOffset + sy1 * LAMA_SIZE + sx0]
+                        val v11 = inpainted512[cOffset + sy1 * LAMA_SIZE + sx1]
+                        val top = v00 + (v10 - v00) * wx
+                        val bot = v01 + (v11 - v01) * wx
+                        return (top + (bot - top) * wy) * scale
+                    }
+
+                    val oi = (y * fullW + x) * 4
+                    val origR = outRgba[oi].toInt() and 0xFF
+                    val origG = outRgba[oi + 1].toInt() and 0xFF
+                    val origB = outRgba[oi + 2].toInt() and 0xFF
+                    val inv = 1f - alpha
+                    outRgba[oi] = (origR * inv + sampleChannel(0) * alpha).toInt().coerceIn(0, 255).toByte()
+                    outRgba[oi + 1] = (origG * inv + sampleChannel(plane) * alpha).toInt().coerceIn(0, 255).toByte()
+                    outRgba[oi + 2] = (origB * inv + sampleChannel(2 * plane) * alpha).toInt().coerceIn(0, 255).toByte()
+                }
+            }
+            encodeRgbaPng(fullW, fullH, outRgba) ?: imageBytes
+        }
+    }
+
     override fun close() {
         lamaSession.close()
     }
+}
+
+internal fun rasterizeBrushMask(
+    width: Int,
+    height: Int,
+    strokes: List<InpaintBrushStroke>,
+): BooleanArray {
+    val mask = BooleanArray(width * height)
+    val baseDim = max(width, height).toFloat()
+    for (stroke in strokes) {
+        if (stroke.points.isEmpty()) continue
+        val radius = (stroke.radiusNorm * baseDim).coerceAtLeast(3f)
+        val rSq = radius * radius
+        fun stampDisk(cx: Float, cy: Float) {
+            val x0 = (cx - radius).toInt().coerceIn(0, width - 1)
+            val x1 = (cx + radius).toInt().coerceIn(0, width - 1)
+            val y0 = (cy - radius).toInt().coerceIn(0, height - 1)
+            val y1 = (cy + radius).toInt().coerceIn(0, height - 1)
+            for (y in y0..y1) {
+                val dy = y - cy
+                val row = y * width
+                for (x in x0..x1) {
+                    val dx = x - cx
+                    if (dx * dx + dy * dy <= rSq) {
+                        mask[row + x] = true
+                    }
+                }
+            }
+        }
+        val pts = stroke.points
+        if (pts.size == 1) {
+            stampDisk(pts[0].xNorm.coerceIn(0f, 1f) * width, pts[0].yNorm.coerceIn(0f, 1f) * height)
+        } else {
+            for (i in 0 until pts.size - 1) {
+                val xA = pts[i].xNorm.coerceIn(0f, 1f) * width
+                val yA = pts[i].yNorm.coerceIn(0f, 1f) * height
+                val xB = pts[i + 1].xNorm.coerceIn(0f, 1f) * width
+                val yB = pts[i + 1].yNorm.coerceIn(0f, 1f) * height
+                val dist = hypot((xB - xA).toDouble(), (yB - yA).toDouble()).toFloat()
+                val steps = max(1, (dist / (radius * 0.35f).coerceAtLeast(1f)).toInt())
+                for (s in 0..steps) {
+                    val t = s.toFloat() / steps
+                    stampDisk(xA + (xB - xA) * t, yA + (yB - yA) * t)
+                }
+            }
+        }
+    }
+    return mask
+}
+
+private fun computeFeatheredMaskAlpha(
+    fullMask: BooleanArray,
+    fullW: Int,
+    fullH: Int,
+    roiX0: Int,
+    roiY0: Int,
+    roiX1: Int,
+    roiY1: Int,
+    featherPx: Int,
+): FloatArray {
+    val roiW = roiX1 - roiX0
+    val roiH = roiY1 - roiY0
+    val alpha = FloatArray(roiW * roiH)
+    for (y in roiY0 until roiY1) {
+        val ry = y - roiY0
+        for (x in roiX0 until roiX1) {
+            val rx = x - roiX0
+            if (fullMask[y * fullW + x]) {
+                alpha[ry * roiW + rx] = 1f
+            } else {
+                var minDistSq = Float.MAX_VALUE
+                val yMin = max(0, y - featherPx)
+                val yMax = min(fullH - 1, y + featherPx)
+                val xMin = max(0, x - featherPx)
+                val xMax = min(fullW - 1, x + featherPx)
+                for (ny in yMin..yMax) {
+                    val dy = (ny - y).toFloat()
+                    val row = ny * fullW
+                    for (nx in xMin..xMax) {
+                        if (fullMask[row + nx]) {
+                            val dx = (nx - x).toFloat()
+                            val dSq = dx * dx + dy * dy
+                            if (dSq < minDistSq) minDistSq = dSq
+                        }
+                    }
+                }
+                if (minDistSq < Float.MAX_VALUE) {
+                    val d = sqrt(minDistSq)
+                    if (d <= featherPx) {
+                        alpha[ry * roiW + rx] = (1f - d / (featherPx + 1f)).coerceIn(0f, 1f)
+                    }
+                }
+            }
+        }
+    }
+    return alpha
 }
 
 private fun encodeRgbaPng(width: Int, height: Int, rgba: ByteArray): ByteArray? {
@@ -831,6 +1081,17 @@ private fun encodeRgbaPng(width: Int, height: Int, rgba: ByteArray): ByteArray? 
     } finally {
         bmp.close()
     }
+}
+
+private fun inferLamaOutputScale(inpainted512: FloatArray): Float {
+    var maxVal = 0f
+    var i = 0
+    while (i < inpainted512.size) {
+        val v = inpainted512[i]
+        if (v > maxVal) maxVal = v
+        i += 32
+    }
+    return if (maxVal <= 1.5f) 255f else 1f
 }
 
 private fun medianInt(values: List<Int>, fallback: Int): Int {

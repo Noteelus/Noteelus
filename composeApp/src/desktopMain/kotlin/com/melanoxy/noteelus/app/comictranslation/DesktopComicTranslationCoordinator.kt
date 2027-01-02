@@ -72,11 +72,11 @@ class DesktopComicTranslationCoordinator(
     private val vault: ContainerVault? = koin.getOrNull()
     private val appLock: AppLock? = koin.getOrNull()
 
-    private val modelManager = TranslationModelManager(
+    internal val modelManager = TranslationModelManager(
         modelsRootDir = File(appDataDirectory(), "translation-models"),
         settingsStore = settingsStore,
     )
-    private val pipeline = DesktopComicTranslationPipeline(
+    internal val pipeline = DesktopComicTranslationPipeline(
         modelManager = modelManager,
         settingsStore = settingsStore,
         store = store,

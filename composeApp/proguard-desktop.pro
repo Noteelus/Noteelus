@@ -117,6 +117,7 @@
 -dontwarn ai.onnxruntime.**
 
 # Local comic translation models and serialization contracts
+-keep class com.melanoxy.noteelus.data.localai.** { *; }
 -keep class com.melanoxy.noteelus.data.comictranslation.** { *; }
 
 # Apache PDFBox (in-app PDF page rendering on Desktop)
