@@ -199,8 +199,15 @@ fun extractRegionStyle(crop: PixelCrop, sourceText: String): RegionStyle {
     val medG = medianInt(bgG, 255)
     val medB = medianInt(bgB, 255)
     val bgMeanL = if (bgL.isEmpty()) 255f else bgL.average().toFloat()
-    val bgVariance = if (bgL.isEmpty()) 0f else {
-        sqrt(bgL.sumOf { ((it - bgMeanL) * (it - bgMeanL)).toDouble() } / bgL.size).toFloat()
+    // Robust MAD-based spread (1.4826 * median(|l - medL|)) so a few dark bubble-outline pixels
+    // in the rectangular corners do not inflate variance on flat white/tinted speech bubbles.
+    val bgVariance = if (bgL.isEmpty()) {
+        0f
+    } else {
+        val sortedL = bgL.sorted()
+        val medL = sortedL[sortedL.size / 2]
+        val deviations = sortedL.map { abs(it - medL) }.sorted()
+        deviations[deviations.size / 2] * 1.4826f
     }
 
     // 2. Sample foreground ink pixels inside central 70% box that strongly contrast with bg.
@@ -368,7 +375,7 @@ class LamaInpainter(
     private val lamaSession = LazyOrtSession(
         modelFileProvider = { modelManager.resolveFile(ComicTranslationPackKind.VISION_CORE, "lama_fp32.onnx") },
         scope = scope,
-        preferCoreMl = true,
+        preferCoreMl = false,
     )
 
     fun needsTier2Inpaint(kind: RegionKind, style: RegionStyle, forceInpaint: Boolean): Boolean {

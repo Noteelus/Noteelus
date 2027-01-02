@@ -96,19 +96,25 @@ object SettingsSectionIcons {
         }
     }
 
-    val Semantic: ImageVector by lazy {
-        strokeIcon("SettingsSemantic") {
-            // 4-point semantic sparkle + secondary star
-            moveTo(11f, 3.8f)
-            quadTo(11.4f, 10.6f, 18.2f, 11f)
-            quadTo(11.4f, 11.4f, 11f, 18.2f)
-            quadTo(10.6f, 11.4f, 3.8f, 11f)
-            quadTo(10.6f, 10.6f, 11f, 3.8f)
-            close()
-            moveTo(18.5f, 16f); verticalLineTo(20f)
-            moveTo(16.5f, 18f); horizontalLineTo(20.5f)
+    val LocalInference: ImageVector by lazy {
+        strokeIcon("SettingsLocalInference") {
+            // Outer chip package + inner compute die
+            roundedRect(6.5f, 6.5f, 11f, 11f, 2f)
+            roundedRect(9.8f, 9.8f, 4.4f, 4.4f, 0.8f)
+            // Top & bottom pins
+            moveTo(9.5f, 3.5f); verticalLineTo(6.5f)
+            moveTo(14.5f, 3.5f); verticalLineTo(6.5f)
+            moveTo(9.5f, 17.5f); verticalLineTo(20.5f)
+            moveTo(14.5f, 17.5f); verticalLineTo(20.5f)
+            // Left & right pins
+            moveTo(3.5f, 9.5f); horizontalLineTo(6.5f)
+            moveTo(3.5f, 14.5f); horizontalLineTo(6.5f)
+            moveTo(17.5f, 9.5f); horizontalLineTo(20.5f)
+            moveTo(17.5f, 14.5f); horizontalLineTo(20.5f)
         }
     }
+
+    val Semantic: ImageVector get() = LocalInference
 
     val Appearance: ImageVector by lazy {
         strokeIcon("SettingsAppearance") {

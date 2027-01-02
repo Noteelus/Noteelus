@@ -237,6 +237,25 @@ class ComicTranslationCoreTest {
         assertEquals("ko", detectScriptLanguage("안녕하세요"))
         assertEquals("zh", detectScriptLanguage("你好世界"))
         assertEquals("en", detectScriptLanguage("Hello there"))
+
+        assertEquals(128022L, M2M100_LANG_TOKEN_IDS["en"])
+        assertEquals(128028L, M2M100_LANG_TOKEN_IDS["fr"])
+        assertEquals(128046L, M2M100_LANG_TOKEN_IDS["ja"])
+        assertEquals(128052L, M2M100_LANG_TOKEN_IDS["ko"])
+        assertEquals(128102L, M2M100_LANG_TOKEN_IDS["zh"])
+        assertEquals(128028L, M2M100Tokenizer(emptyMap()).langTokenId("fr"))
+        assertEquals(
+            "Uh... Hello, there! Welcome to my story, okay?",
+            normalizeAllCapsForMt("UH... HELLO, THERE! WELCOME TO MY STORY, OKAY?", "en"),
+        )
+        assertEquals(
+            "So, um... Enjoy, I guess...?",
+            normalizeAllCapsForMt("SO, UM... ENJOY, I GUESS...?", "en"),
+        )
+        assertEquals(
+            "Mixed case stays intact.",
+            normalizeAllCapsForMt("Mixed case stays intact.", "en"),
+        )
     }
 
     @Test

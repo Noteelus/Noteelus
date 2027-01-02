@@ -1240,7 +1240,7 @@ fun SettingsScreen(
                                 section = SettingsSection.LOCAL_AI,
                                 title = stringResource(Res.string.settings_section_local_ai),
                                 subtitle = stringResource(Res.string.settings_subtitle_local_ai),
-                                icon = SettingsSectionIcons.Semantic,
+                                icon = SettingsSectionIcons.LocalInference,
                                 badgeDotColor = localAiBadgeColor,
                                 showDivider = false,
                             ) {
@@ -2804,7 +2804,7 @@ private fun iconForSettingsSection(section: SettingsSection) = when (section) {
     SettingsSection.KEYCHAIN -> SettingsSectionIcons.Keychain
     SettingsSection.CAPTURE -> SettingsSectionIcons.Capture
     SettingsSection.MCP -> SettingsSectionIcons.Mcp
-    SettingsSection.LOCAL_AI -> SettingsSectionIcons.Semantic
+    SettingsSection.LOCAL_AI -> SettingsSectionIcons.LocalInference
     SettingsSection.APPEARANCE -> SettingsSectionIcons.Appearance
     SettingsSection.EDITOR -> SettingsSectionIcons.Editor
     SettingsSection.WINDOW -> SettingsSectionIcons.Window

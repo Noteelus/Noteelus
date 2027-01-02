@@ -123,7 +123,7 @@ class ComicTextOcrEngine(
     private val dbDetSession = LazyOrtSession(
         modelFileProvider = { modelManager.resolveFile(ComicTranslationPackKind.VISION_CORE, "ppocrv5_det.onnx") },
         scope = scope,
-        preferCoreMl = true,
+        preferCoreMl = false,
     )
     private val latinRecSession = LazyOrtSession(
         modelFileProvider = { modelManager.resolveFile(ComicTranslationPackKind.OCR_LATIN, "latin_rec.onnx") },

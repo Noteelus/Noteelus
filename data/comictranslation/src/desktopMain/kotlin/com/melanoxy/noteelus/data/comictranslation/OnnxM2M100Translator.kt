@@ -18,6 +18,22 @@ private const val M2M_UNK_ID = 3L
 private const val M2M_DECODER_START_ID = 2L
 private const val M2M_MAX_DECODE_TOKENS = 128
 
+private val M2M100_LANG_CODES = listOf(
+    "af", "am", "ar", "ast", "az", "ba", "be", "bg", "bn", "br",
+    "bs", "ca", "ceb", "cs", "cy", "da", "de", "el", "en", "es",
+    "et", "fa", "ff", "fi", "fr", "fy", "ga", "gd", "gl", "gu",
+    "ha", "he", "hi", "hr", "ht", "hu", "hy", "id", "ig", "ilo",
+    "is", "it", "ja", "jv", "ka", "kk", "km", "kn", "ko", "lb",
+    "lg", "ln", "lo", "lt", "lv", "mg", "mk", "ml", "mn", "mr",
+    "ms", "my", "ne", "nl", "no", "ns", "oc", "or", "pa", "pl",
+    "ps", "pt", "ro", "ru", "sd", "si", "sk", "sl", "so", "sq",
+    "sr", "ss", "su", "sv", "sw", "ta", "th", "tl", "tn", "tr",
+    "uk", "ur", "uz", "vi", "wo", "xh", "yi", "yo", "zh", "zu",
+)
+
+val M2M100_LANG_TOKEN_IDS: Map<String, Long> =
+    M2M100_LANG_CODES.mapIndexed { idx, code -> code to (128004L + idx) }.toMap()
+
 private val m2mJson = Json { ignoreUnknownKeys = true }
 
 /**
@@ -38,7 +54,7 @@ class M2M100Tokenizer(
 
     fun langTokenId(langCode: String): Long? {
         val norm = normalizeTranslationLangCode(langCode)
-        return tokenToId["__${norm}__"]?.toLong()
+        return tokenToId["__${norm}__"]?.toLong() ?: M2M100_LANG_TOKEN_IDS[norm]
     }
 
     fun encode(text: String, sourceLang: String): LongArray {
@@ -72,7 +88,7 @@ class M2M100Tokenizer(
     fun decode(ids: List<Long>): String {
         val sb = StringBuilder()
         for (id in ids) {
-            if (id == M2M_EOS_ID || id <= 1L) continue
+            if (id == M2M_EOS_ID || id <= 3L || id >= 128004L) continue
             val tok = idToToken.getOrNull(id.toInt()) ?: continue
             if (tok.startsWith("__") && tok.endsWith("__")) continue
             sb.append(tok)
@@ -126,7 +142,8 @@ class OnnxM2M100Translator(
         val tok = ensureTokenizer()
         val tgtLangId = tok.langTokenId(normTgt)
             ?: throw IllegalStateException("Unsupported M2M100 target language: $normTgt")
-        val inputIds = tok.encode(clean, normSrc)
+        val normalizedForMt = normalizeAllCapsForMt(clean, normSrc)
+        val inputIds = tok.encode(normalizedForMt, normSrc)
         val attentionMask = LongArray(inputIds.size) { 1L }
 
         val encOut: Pair<FloatArray, LongArray> = encoderSession.withSession { env, session, runOpts ->
@@ -223,6 +240,38 @@ class OnnxM2M100Translator(
         encoderSession.close()
         decoderSession.close()
         tokenizer = null
+    }
+}
+
+/**
+ * Converts ALL CAPS comic lettering into sentence case before M2M100 tokenization so SentencePiece
+ * produces standard subwords and higher-quality translations. Style extraction still reads the
+ * original OCR casing so bubble rendering preserves authentic ALL CAPS.
+ */
+fun normalizeAllCapsForMt(text: String, sourceLang: String = "en"): String {
+    val letters = text.filter { it.isLetter() }
+    if (letters.length < 4) return text
+    val upperCount = letters.count { it.isUpperCase() }
+    if (upperCount.toFloat() / letters.length <= 0.85f) return text
+    val lower = text.lowercase()
+    val sb = StringBuilder(lower.length)
+    var capNext = true
+    for (ch in lower) {
+        if (capNext && ch.isLetter()) {
+            sb.append(ch.uppercaseChar())
+            capNext = false
+        } else {
+            sb.append(ch)
+            if (ch == '.' || ch == '!' || ch == '?') {
+                capNext = true
+            }
+        }
+    }
+    val sentence = sb.toString()
+    return if (normalizeTranslationLangCode(sourceLang) == "en") {
+        sentence.replace(Regex("\\bi\\b")) { "I" }
+    } else {
+        sentence
     }
 }
 

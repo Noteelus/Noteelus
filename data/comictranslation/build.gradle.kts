@@ -42,4 +42,7 @@ tasks.withType<Test>().configureEach {
     System.getProperty("noteelus.comicTranslation.liveBenchmark")?.let {
         systemProperty("noteelus.comicTranslation.liveBenchmark", it)
     }
+    System.getProperty("noteelus.comicTranslation.liveE2e")?.let {
+        systemProperty("noteelus.comicTranslation.liveE2e", it)
+    }
 }

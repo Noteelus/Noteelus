@@ -277,4 +277,103 @@ class OnnxComicTranslationLiveBenchmarkTest {
             bmp.close()
         }
     }
+
+    @Test
+    fun endToEndLocalModelsSmokeTest() = runTest {
+        if (System.getProperty("noteelus.comicTranslation.liveE2e") != "true") {
+            return@runTest
+        }
+        val modelsRoot = File(System.getProperty("user.home"), "Library/Application Support/Noteelus/translation-models")
+        assertTrue(modelsRoot.isDirectory, "Installed models dir not found: $modelsRoot")
+        val settingsStore = ComicTranslationSettingsStore(InMemoryDeviceSettings())
+        val manager = TranslationModelManager(modelsRoot, settingsStore)
+        manager.refreshLocalStates()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            println("=== LIVE E2E CHECK ===")
+            println("  VISION_CORE installed=${manager.isPackInstalled(ComicTranslationPackKind.VISION_CORE)}")
+            println("  OCR_LATIN   installed=${manager.isPackInstalled(ComicTranslationPackKind.OCR_LATIN)}")
+            println("  MT_LITE     installed=${manager.isPackInstalled(ComicTranslationPackKind.MT_LITE)}")
+
+            // 1. Real M2M100 ONNX translation check on actual comic lines
+            OnnxM2M100Translator(manager, scope).use { mt ->
+                val samples = listOf(
+                    "UH... HELLO, THERE!",
+                    "WELCOME TO MY STORY, OKAY?",
+                    "IT'S A STORY ABOUT-- WELL, YOU'LL SEE WHAT IT'S ABOUT.",
+                    "SO, UM... ENJOY, I GUESS...?",
+                )
+                for (s in samples) {
+                    val t0 = System.nanoTime()
+                    val fr = mt.translate(s, "en", "fr")
+                    val ms = (System.nanoTime() - t0) / 1_000_000.0
+                    println("  [MT ${"%.0f".format(ms)}ms] '$s' -> '$fr'")
+                    assertTrue(fr.isNotBlank(), "Empty translation for '$s'")
+                }
+            }
+
+            // 2. Full Vision + OCR + Style + Polygon + LaMa check
+            val screenshotFile = File("/Users/maguillaud/.gemini/antigravity/brain/3c22c3c6-24ff-42e1-a915-5a2504308ef4/.user_uploaded/media_1798876987632_6ce0f6c9.png")
+            val pageImg = if (screenshotFile.isFile) {
+                Image.makeFromEncoded(screenshotFile.readBytes()).use { full ->
+                    val cw = (full.width * 0.45f).toInt()
+                    val cx = (full.width * 0.275f).toInt()
+                    val info = ImageInfo(cw, full.height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+                    val bmp = Bitmap().apply { allocPixels(info) }
+                    try {
+                        Canvas(bmp).drawImageRect(
+                            image = full,
+                            src = Rect.makeXYWH(cx.toFloat(), 0f, cw.toFloat(), full.height.toFloat()),
+                            dst = Rect.makeWH(cw.toFloat(), full.height.toFloat()),
+                            samplingMode = org.jetbrains.skia.SamplingMode.LINEAR,
+                            paint = null,
+                            strict = true,
+                        )
+                        Image.makeFromBitmap(bmp)
+                    } finally {
+                        bmp.close()
+                    }
+                }
+            } else {
+                buildSyntheticComicPage(800, 1100)
+            }
+
+            pageImg.use { img ->
+                ComicVisionDetector(manager, scope).use { det ->
+                    ComicTextOcrEngine(manager, scope).use { ocr ->
+                        LamaInpainter(manager, scope).use { lama ->
+                            val t0 = System.nanoTime()
+                            val regions = det.detectRegions(
+                                pageImage = img,
+                                readingOrder = ComicTranslationReadingOrder.LTR,
+                                isLikelySfx = { box -> isLikelyDrawnSfx(cropImageRgba(img, box), box) },
+                                isLikelyCaption = { box -> isLikelyCaptionBox(cropImageRgba(img, box), box) },
+                            )
+                            val detMs = (System.nanoTime() - t0) / 1_000_000.0
+                            println("  [DET ${"%.0f".format(detMs)}ms] found ${regions.size} regions")
+                            assertTrue(regions.isNotEmpty(), "Expected at least one detected region")
+                            for (r in regions.take(6)) {
+                                val tOcr = System.nanoTime()
+                                val text = ocr.recognizeRegion(img, r.textBox, "en")
+                                val ocrMs = (System.nanoTime() - tOcr) / 1_000_000.0
+                                val style = extractRegionStyle(cropImageRgba(img, r.bubbleBox ?: r.textBox), text)
+                                val poly = estimateBubblePolygon(cropImageRgba(img, r.bubbleBox ?: r.textBox), r.bubbleBox ?: r.textBox, style.bgArgb, r.kind)
+                                println("  [OCR ${"%.0f".format(ocrMs)}ms] ${r.id} ${r.kind} poly=${poly.size} var=${"%.1f".format(style.bgVariance)} txt='$text'")
+                            }
+                            val firstBox = regions.first().textBox
+                            val firstStyle = extractRegionStyle(cropImageRgba(img, firstBox), "TEST")
+                            val tLama = System.nanoTime()
+                            val patch = lama.inpaintPatchPng(img, firstBox, firstStyle.bgArgb)
+                            val lamaMs = (System.nanoTime() - tLama) / 1_000_000.0
+                            println("  [LAMA ${"%.0f".format(lamaMs)}ms] patch=${patch?.second?.size ?: -1} bytes")
+                            assertTrue(patch != null && patch.second.isNotEmpty(), "LaMa inpainting returned null/empty")
+                        }
+                    }
+                }
+            }
+            println("=== LIVE E2E PASSED ===")
+        } finally {
+            scope.cancel()
+        }
+    }
 }
