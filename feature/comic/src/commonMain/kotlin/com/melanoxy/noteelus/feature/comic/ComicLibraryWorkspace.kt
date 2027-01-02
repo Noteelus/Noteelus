@@ -1059,7 +1059,6 @@ fun ComicLibraryWorkspace(
     val latestHasMultipleExternalSources by rememberUpdatedState(workspaceSnapshot.hasMultipleExternalSources)
     val latestHiddenMatcher by rememberUpdatedState(hiddenMatcher)
     val latestRequestHideRule by rememberUpdatedState(requestHideRule)
-    val onLockHiddenCb = remember(hiddenLock) { hiddenLock?.let { lock -> { lock.lock() } } }
     val onToggleHideFolderPathCb: ((List<String>, List<ComicLibraryItem>) -> Unit)? = remember(hiddenStore) {
         hiddenStore?.let { store ->
             { folderPath, folderItems ->
@@ -1575,7 +1574,6 @@ fun ComicLibraryWorkspace(
         onOpenDrawer = onOpenDrawer,
         onClose = onClose,
         isHiddenUnlocked = isHiddenUnlocked,
-        onLockHidden = onLockHiddenCb,
         onToggleHideFolderPath = onToggleHideFolderPathCb,
         isFolderPathDirectlyHidden = isFolderPathDirectlyHiddenCb,
         onToggleHideSeries = onToggleHideSeriesCb,

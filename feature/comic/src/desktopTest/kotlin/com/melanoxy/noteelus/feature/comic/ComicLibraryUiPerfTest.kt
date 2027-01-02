@@ -679,9 +679,11 @@ class ComicLibraryUiPerfTest {
         }
         val toggledFolderPaths = mutableListOf<List<String>>()
 
+        var toggleUnlocked: ((Boolean) -> Unit)? = null
         TestScene(width = 1100, height = 760, isDrawnByTheTestOnlyAtFirst = true) {
             NoteeTheme(themeMode = ThemeMode.Light) {
                 var unlocked by remember { mutableStateOf(true) }
+                toggleUnlocked = { unlocked = it }
                 var query by remember { mutableStateOf("") }
                 val displayedItems = if (unlocked) allItems else visibleItems
                 CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner) {
@@ -697,7 +699,6 @@ class ComicLibraryUiPerfTest {
                         onToggleRead = { _, _ -> },
                         onRemovePdfFromLibrary = {},
                         isHiddenUnlocked = unlocked,
-                        onLockHidden = { unlocked = false },
                         onToggleHideFolderPath = { path, _ -> toggledFolderPaths += path },
                     )
                 }
@@ -706,23 +707,7 @@ class ComicLibraryUiPerfTest {
             repeat(10) { Thread.sleep(20L); scene.clockMillis += 16L; scene.renderFrame() }
             assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
 
-            // Click the Hidden / Masqués filter chip ("Hidden · 40" / "Masqués · 40" in the filter bar below the header)
-            val hiddenChip = scene.boundsOf { node ->
-                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
-                    node.boundsInRoot.top >= 60f &&
-                    node.config.getOrNull(SemanticsProperties.Text)?.any {
-                        (it.text.contains("Hidden", ignoreCase = true) || it.text.contains("Masqu", ignoreCase = true)) &&
-                            it.text.contains("40")
-                    } == true
-            }
-            assertTrue(hiddenChip != null, "Expected Hidden/Masqués filter chip when unlocked")
-            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
-            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
-            assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
-            assertEquals(40, sessionCache.derivedState?.filtered?.size)
-            assertNonBlankPng(scene.pngAtTheClock(), "screen_hidden_filter")
-
-            // Click the header Lock / Re-masquer button while on Hidden filter -> cleanly transitions back to ALL
+            // Verify NO header Re-masquer / Hide again button is rendered
             val lockBtn = scene.boundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
                     node.boundsInRoot.top < 70f &&
@@ -730,8 +715,41 @@ class ComicLibraryUiPerfTest {
                         it.text.contains("Hide again", ignoreCase = true) || it.text.contains("Re-masquer", ignoreCase = true)
                     } == true
             }
-            assertTrue(lockBtn != null, "Expected header Hide again / Re-masquer lock button when unlocked")
-            scene.clickAt(lockBtn.center.x, lockBtn.center.y)
+            assertTrue(lockBtn == null, "Header Hide again / Re-masquer lock button must not be rendered")
+
+            // Click the Hidden / Masqués segment in the top header segmented control
+            val hiddenSegment = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 70f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.equals("Hidden", ignoreCase = true) || it.text.equals("Masqués", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(hiddenSegment != null, "Expected Hidden/Masqués segment in header segmented control when unlocked")
+            scene.clickAt(hiddenSegment.center.x, hiddenSegment.center.y)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
+            assertEquals(40, sessionCache.derivedState?.filtered?.size)
+            assertNonBlankPng(scene.pngAtTheClock(), "screen_hidden_filter")
+
+            // Click Dossiers / Folders segment in header -> cleanly transitions back to ALL
+            val foldersSegment = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 70f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.equals("Folders", ignoreCase = true) || it.text.equals("Dossiers", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(foldersSegment != null, "Expected Folders/Dossiers segment in header segmented control")
+            scene.clickAt(foldersSegment.center.x, foldersSegment.center.y)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
+
+            // Switch back to Masqués, then lock from Settings (state change) -> cleanly transitions back to ALL
+            scene.clickAt(hiddenSegment.center.x, hiddenSegment.center.y)
+            repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
+            toggleUnlocked?.invoke(false)
             repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
             assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
             assertEquals(320, sessionCache.derivedState?.filtered?.size)
@@ -809,7 +827,6 @@ class ComicLibraryUiPerfTest {
                         onToggleRead = { _, _ -> },
                         onRemovePdfFromLibrary = {},
                         isHiddenUnlocked = unlocked,
-                        onLockHidden = { unlocked = false },
                     )
                 }
             }
@@ -847,18 +864,16 @@ class ComicLibraryUiPerfTest {
             }
             assertTrue(resetBtn != null, "Empty folder under active filter must show NO_RESULTS Show all / Tout afficher button, not a blank screen")
 
-            // 3. Click Hidden/Masqués while still inside Public_0 (0 hidden items) -> auto-exits to root and shows hidden items
-            val hiddenChip = scene.boundsOf { node ->
+            // 3. Click Hidden/Masqués segment in header while still inside Public_0 (0 hidden items) -> auto-exits to root and shows hidden items
+            val hiddenSegment = scene.boundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
-                    node.boundsInRoot.top >= 60f &&
-                    node.boundsInRoot.top < 140f &&
+                    node.boundsInRoot.top < 70f &&
                     node.config.getOrNull(SemanticsProperties.Text)?.any {
-                        (it.text.contains("Hidden", ignoreCase = true) || it.text.contains("Masqu", ignoreCase = true)) &&
-                            it.text.contains("40")
+                        it.text.equals("Hidden", ignoreCase = true) || it.text.equals("Masqués", ignoreCase = true)
                     } == true
             }
-            assertTrue(hiddenChip != null, "Expected Hidden/Masqués filter chip")
-            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
+            assertTrue(hiddenSegment != null, "Expected Hidden/Masqués segment in header segmented control")
+            scene.clickAt(hiddenSegment.center.x, hiddenSegment.center.y)
             repeat(12) { Thread.sleep(15L); scene.clockMillis += 16L; scene.renderFrame() }
             assertEquals(emptyList(), sessionCache.derivedFolderPath)
             assertEquals(ComicLibraryFilter.HIDDEN, sessionCache.derivedFilter)
@@ -1017,9 +1032,11 @@ class ComicLibraryUiPerfTest {
             override val navigationEventDispatcher = NavigationEventDispatcher()
         }
 
+        var toggleUnlocked: ((Boolean) -> Unit)? = null
         TestScene(width = 1100, height = 760, isDrawnByTheTestOnlyAtFirst = true) {
             NoteeTheme(themeMode = ThemeMode.Light) {
                 var unlocked by remember { mutableStateOf(true) }
+                toggleUnlocked = { unlocked = it }
                 var query by remember { mutableStateOf("") }
                 val displayed = if (unlocked) allItems else visibleItems
                 CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner) {
@@ -1035,7 +1052,6 @@ class ComicLibraryUiPerfTest {
                         onToggleRead = { _, _ -> },
                         onRemovePdfFromLibrary = {},
                         isHiddenUnlocked = unlocked,
-                        onLockHidden = { unlocked = false },
                     )
                 }
             }
@@ -1048,20 +1064,38 @@ class ComicLibraryUiPerfTest {
             }
             assertEquals(ComicLibraryFilter.ALL, sessionCache.derivedFilter)
 
-            val hiddenChip = scene.boundsOf { node ->
+            val hiddenSegment = scene.boundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
-                    node.boundsInRoot.top >= 60f &&
-                    node.boundsInRoot.top < 140f &&
+                    node.boundsInRoot.top < 70f &&
                     node.config.getOrNull(SemanticsProperties.Text)?.any {
-                        it.text.contains("Hidden", ignoreCase = true) || it.text.contains("Masqu", ignoreCase = true)
+                        it.text.equals("Hidden", ignoreCase = true) || it.text.equals("Masqués", ignoreCase = true)
                     } == true
             }
-            assertTrue(hiddenChip != null, "Expected Hidden/Masqués chip on 17k library")
+            assertTrue(hiddenSegment != null, "Expected Hidden/Masqués segment on 17k library")
+
+            // Verify NO header Re-masquer button exists
+            val lockBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 70f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Hide again", ignoreCase = true) || it.text.contains("Re-masquer", ignoreCase = true)
+                    } == true
+            }
+            assertTrue(lockBtn == null, "Header Re-masquer lock button must not be rendered")
 
             // 1. First click on Masqués (cold derive)
             val t1 = System.nanoTime()
             var firstHiddenFrames = 0
-            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
+            // Wait for the AnimatedVisibility expand animation on the header segment to settle before clicking
+            repeat(15) { scene.clockMillis += 16L; scene.renderFrame() }
+            val settledHiddenSegment = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 70f &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.equals("Hidden", ignoreCase = true) || it.text.equals("Masqués", ignoreCase = true)
+                    } == true
+            } ?: hiddenSegment
+            scene.clickAt(settledHiddenSegment.center.x, settledHiddenSegment.center.y)
             for (step in 0 until 40) {
                 Thread.sleep(2L)
                 scene.clockMillis += 16L
@@ -1095,7 +1129,7 @@ class ComicLibraryUiPerfTest {
 
             // 3. Second click on Masqués (synchronous LRU cache hit!)
             val t3 = System.nanoTime()
-            scene.clickAt(hiddenChip.center.x, hiddenChip.center.y)
+            scene.clickAt(settledHiddenSegment.center.x, settledHiddenSegment.center.y)
             scene.clockMillis += 16L
             scene.renderFrame()
             val lruSecondHiddenFrameMs = (System.nanoTime() - t3) / 1_000_000.0
@@ -1113,18 +1147,10 @@ class ComicLibraryUiPerfTest {
             val scrollMs = (System.nanoTime() - tScroll) / 1_000_000.0
             println("[BENCH] ui_17k_scroll_15_frames_ms=$scrollMs")
 
-            // 5. Click Re-masquer (lock) from Hidden filter
-            val lockBtn = scene.boundsOf { node ->
-                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
-                    node.boundsInRoot.top < 70f &&
-                    node.config.getOrNull(SemanticsProperties.Text)?.any {
-                        it.text.contains("Hide again", ignoreCase = true) || it.text.contains("Re-masquer", ignoreCase = true)
-                    } == true
-            }
-            assertTrue(lockBtn != null, "Expected Re-masquer lock button")
+            // 5. Lock from Settings (state change) while on Hidden filter
             val tLock = System.nanoTime()
             var lockFrames = 0
-            scene.clickAt(lockBtn.center.x, lockBtn.center.y)
+            toggleUnlocked?.invoke(false)
             for (step in 0 until 40) {
                 Thread.sleep(2L)
                 scene.clockMillis += 16L

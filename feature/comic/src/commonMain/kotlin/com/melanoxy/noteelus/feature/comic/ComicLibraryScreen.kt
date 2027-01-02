@@ -115,7 +115,6 @@ import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_gallery_clear_search
 import com.melanoxy.noteelus.core.resources.action_item_comic_library
 import com.melanoxy.noteelus.core.resources.comic_hidden_hide_collection
-import com.melanoxy.noteelus.core.resources.comic_hidden_lock_now
 import com.melanoxy.noteelus.core.resources.comic_hidden_unhide
 import com.melanoxy.noteelus.core.resources.comic_library_close_a11y
 import com.melanoxy.noteelus.core.resources.comic_library_empty_subtitle
@@ -557,7 +556,6 @@ internal fun ComicLibraryScreen(
     onClose: (() -> Unit)? = null,
     isTouch: Boolean = remember { !platformIsDesktop() },
     isHiddenUnlocked: Boolean = false,
-    onLockHidden: (() -> Unit)? = null,
     onToggleHideFolderPath: ((List<String>, List<ComicLibraryItem>) -> Unit)? = null,
     isFolderPathDirectlyHidden: (List<String>, List<ComicLibraryItem>) -> Boolean = { _, _ -> false },
     onToggleHideSeries: ((ComicSeriesGroup, List<String>?) -> Unit)? = null,
@@ -608,7 +606,6 @@ internal fun ComicLibraryScreen(
     onClose = onClose,
     isTouch = isTouch,
     isHiddenUnlocked = isHiddenUnlocked,
-    onLockHidden = onLockHidden,
     onToggleHideFolderPath = onToggleHideFolderPath,
     isFolderPathDirectlyHidden = isFolderPathDirectlyHidden,
     onToggleHideSeries = onToggleHideSeries,
@@ -662,7 +659,6 @@ private fun ComicLibraryScreenImpl(
     onClose: (() -> Unit)? = null,
     isTouch: Boolean = remember { !platformIsDesktop() },
     isHiddenUnlocked: Boolean = false,
-    onLockHidden: (() -> Unit)? = null,
     onToggleHideFolderPath: ((List<String>, List<ComicLibraryItem>) -> Unit)? = null,
     isFolderPathDirectlyHidden: (List<String>, List<ComicLibraryItem>) -> Boolean = { _, _ -> false },
     onToggleHideSeries: ((ComicSeriesGroup, List<String>?) -> Unit)? = null,
@@ -1777,14 +1773,18 @@ private fun ComicLibraryScreenImpl(
                                 .padding(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val foldersSelected = viewMode != ComicLibraryViewMode.STATS
+                            val hiddenTabSelected = isHiddenUnlocked && viewMode != ComicLibraryViewMode.STATS && filter == ComicLibraryFilter.HIDDEN
+                            val foldersSelected = viewMode != ComicLibraryViewMode.STATS && !hiddenTabSelected
                             val statsSelected = viewMode == ComicLibraryViewMode.STATS
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(if (foldersSelected) segActiveBg else Color.Transparent)
                                     .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(role = Role.Button) { setViewModeAndPersist(ComicLibraryViewMode.SERIES) }
+                                    .clickable(role = Role.Button) {
+                                        if (filter == ComicLibraryFilter.HIDDEN) filter = ComicLibraryFilter.ALL
+                                        setViewModeAndPersist(ComicLibraryViewMode.SERIES)
+                                    }
                                     .padding(horizontal = 11.dp, vertical = 5.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -1812,6 +1812,45 @@ private fun ComicLibraryScreenImpl(
                                     softWrap = false,
                                     style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (statsSelected) FontWeight.SemiBold else FontWeight.Medium),
                                 )
+                            }
+                            AnimatedVisibility(
+                                visible = isHiddenUnlocked && (counts.hidden > 0 || filter == ComicLibraryFilter.HIDDEN),
+                                enter = fadeIn(tween(180)) + expandHorizontally(tween(200)),
+                                exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (hiddenTabSelected) segActiveBg else Color.Transparent)
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable(role = Role.Button) {
+                                            if (currentFolderPath.isNotEmpty() &&
+                                                (viewMode == ComicLibraryViewMode.STATS ||
+                                                    (effectiveFolderPath == currentFolderPath && folderItems.none { it.isHidden }))
+                                            ) {
+                                                navigateToFolder(emptyList())
+                                            }
+                                            setViewModeAndPersist(ComicLibraryViewMode.SERIES)
+                                            filter = ComicLibraryFilter.HIDDEN
+                                        }
+                                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = ComicEyeOffIcon,
+                                        contentDescription = null,
+                                        tint = if (hiddenTabSelected) colors.accent else colors.textMuted,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.comic_library_filter_hidden),
+                                        color = if (hiddenTabSelected) colors.accent else colors.textMuted,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (hiddenTabSelected) FontWeight.SemiBold else FontWeight.Medium),
+                                    )
+                                }
                             }
                         }
 
@@ -1906,41 +1945,6 @@ private fun ComicLibraryScreenImpl(
                                     tint = if (displayLayout == ComicLibraryDisplayLayout.LIST) colors.text else colors.textMuted,
                                     modifier = Modifier.size(14.dp),
                                 )
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = isHiddenUnlocked && onLockHidden != null,
-                            enter = fadeIn(tween(180)) + expandHorizontally(tween(200)),
-                            exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
-                        ) {
-                            if (onLockHidden != null) {
-                                Row(
-                                    modifier = Modifier
-                                        .height(34.dp)
-                                        .clip(ctrlShape)
-                                        .background(colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.12f))
-                                        .border(1.dp, colors.accent.copy(alpha = 0.45f), ctrlShape)
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .clickable(role = Role.Button, onClick = onLockHidden)
-                                        .padding(horizontal = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = ComicEyeOffIcon,
-                                        contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.comic_hidden_lock_now),
-                                        color = colors.accent,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
                             }
                         }
 
@@ -2210,7 +2214,7 @@ private fun ComicLibraryScreenImpl(
                                     )
                                 }
                                 AnimatedVisibility(
-                                    visible = isHiddenUnlocked && (counts.hidden > 0 || filter == ComicLibraryFilter.HIDDEN),
+                                    visible = useMobileIsland && isHiddenUnlocked && (counts.hidden > 0 || filter == ComicLibraryFilter.HIDDEN),
                                     enter = fadeIn(tween(180)) + expandHorizontally(tween(200)),
                                     exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
                                 ) {
@@ -2893,7 +2897,6 @@ private fun ComicLibraryScreenImpl(
                     onOpenDrawer = onOpenDrawer,
                     onImportComics = onImportComics,
                     onManageSources = onManageSources,
-                    onLockHidden = if (isHiddenUnlocked) onLockHidden else null,
                     onOpenStats = {
                         setViewModeAndPersist(if (viewMode == ComicLibraryViewMode.STATS) ComicLibraryViewMode.SERIES else ComicLibraryViewMode.STATS)
                     },

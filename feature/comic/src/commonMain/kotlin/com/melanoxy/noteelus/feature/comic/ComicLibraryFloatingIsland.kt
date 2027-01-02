@@ -75,7 +75,6 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.action_bar_drawer
-import com.melanoxy.noteelus.core.resources.comic_hidden_lock_now
 import com.melanoxy.noteelus.core.resources.comic_library_import
 import com.melanoxy.noteelus.core.resources.comic_library_search_hint
 import com.melanoxy.noteelus.core.resources.comic_library_sort_progress
@@ -181,7 +180,6 @@ internal fun ComicLibraryFloatingIsland(
     onImportComics: (() -> Unit)?,
     onManageSources: (() -> Unit)?,
     onOpenReadingOrders: (() -> Unit)? = null,
-    onLockHidden: (() -> Unit)? = null,
     onOpenStats: (() -> Unit)? = null,
     statsActive: Boolean = false,
     modifier: Modifier = Modifier,
@@ -307,12 +305,6 @@ internal fun ComicLibraryFloatingIsland(
                             }
                         },
                         onOpenReadingOrders = onOpenReadingOrders?.let { action ->
-                            {
-                                state.collapse()
-                                action()
-                            }
-                        },
-                        onLockHidden = onLockHidden?.let { action ->
                             {
                                 state.collapse()
                                 action()
@@ -496,7 +488,6 @@ private fun ComicActionsIslandContent(
     onImportComics: (() -> Unit)?,
     onManageSources: (() -> Unit)?,
     onOpenReadingOrders: (() -> Unit)? = null,
-    onLockHidden: (() -> Unit)? = null,
     onOpenStats: (() -> Unit)? = null,
     statsActive: Boolean = false,
     onCycleSort: () -> Unit,
@@ -557,16 +548,6 @@ private fun ComicActionsIslandContent(
                     highlighted = statsActive,
                     enabled = isInteractive,
                     onClick = onOpenStats,
-                )
-            }
-            if (onLockHidden != null) {
-                ComicIslandChip(
-                    tag = "comic_island_chip_lock_hidden",
-                    icon = ComicEyeOffIcon,
-                    iconTint = colors.accent,
-                    label = stringResource(Res.string.comic_hidden_lock_now),
-                    enabled = isInteractive,
-                    onClick = onLockHidden,
                 )
             }
             if (onManageSources != null) {
