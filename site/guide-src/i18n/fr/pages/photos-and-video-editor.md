@@ -7,7 +7,7 @@ Glissez vos photos, GIF animés, vidéos, mémos vocaux et PDF directement dans 
 - **Import rapide** : déposez des fichiers sur une note, collez une capture d'écran depuis le presse-papiers ou cliquez sur **Média** dans la barre d'outils.
 - **Galeries côte à côte** : placez deux photos ou plus sur la même ligne pour les disposer en mosaïque horizontale.
 - **GIF animés** : ils s'animent directement dans la note. Survolez ou touchez un GIF pour le mettre en pause ou le relancer, ou désactivez la lecture automatique dans *Réglages → Apparence*.
-- **Extraire le texte d'une image** : ouvrez le menu **•••** de l'image et choisissez **Extraire le texte**. Noteelus la lit sur votre appareil, affiche le texte pour que vous puissiez le corriger, puis l'insère sous l'image ou le copie. Sur Android, il lit l'alphabet latin, et le chinois quand le téléphone est réglé en chinois. Sur Linux, installez d'abord Tesseract.
+- **Extraire le texte d'une image** : ouvrez le menu **•••** de l'image et choisissez **Extraire le texte**. Noteelus la lit sur votre appareil, affiche le texte pour que vous puissiez le corriger, puis l'insère sous l'image ou le copie. Sur ordinateur, avec le pack [IA locale](/guide/local-ai/) installé, vous pouvez aussi traduire le texte extrait directement dans la fenêtre. Sur Android, il lit l'alphabet latin, et le chinois quand le téléphone est réglé en chinois. Sur Linux, installez d'abord Tesseract.
 - **Réutiliser sans doublons** : réutiliser la même image ou le même PDF dans plusieurs notes ne conserve qu'une seule copie. Dans **Joindre des fichiers**, cliquez sur **Utiliser d'anciens fichiers** pour piocher parmi les fichiers déjà présents dans votre espace de travail.
 
 ## Éditeur photo assisté
@@ -17,6 +17,7 @@ Activez **Éditer avant l'import** dans **Joindre des fichiers** pour retoucher 
 - Ajustez librement le cadre de recadrage ou choisissez un format prédéfini (**Original**, **1:1**, **16:9**, **4:3** ou **3:2**).
 - Pivotez à gauche ou à droite de 90°, appliquez un miroir horizontal ou vertical et vérifiez les dimensions finales en direct.
 - Ajoutez une description facultative sous l'aperçu avant de cliquer sur **Ajouter**.
+- **Gomme magique (ordinateur)** : sur une photo dans une note, ouvrez **••• → Éditer l'image**, activez **Gomme magique** et peignez sur un élément ou du texte pour l'effacer en local avec LaMa. Voir [IA locale, traduction et Gomme magique](/guide/local-ai/).
 
 ::media{light="/assets/guide/guide-image-editor.jpg?v=3" dark="/assets/guide/guide-image-editor-dark.jpg?v=3" alt="Éditeur photo assisté de Noteelus affichant un coucher de soleil à Lisbonne avec cadre de recadrage interactif, formats prédéfinis et boutons de rotation/miroir." caption="Recadrez, pivotez, retournez et légendez vos photos avant de les insérer dans une note."}
 

@@ -40,6 +40,8 @@ Traduce cómics, BD, manga y webtoons directamente en tu ordenador sin enviar p�
 - **Alternar, previsualizar, retocar o borrar**: pulsa `V` para alternar entre original y traducción, mantén `O` para ver el original, cambia el estilo de rotulación, retoca burbujas o elimina una traducción guardada con un clic.
 - **Exportación y lectura móvil**: exporta una copia `.cbz` traducida desde el lector. Móviles y tabletas muestran las capas traducidas por Google Drive o Wi-Fi local (LAN) sin ejecutar modelos en el dispositivo.
 
+Instalar el paquete **BD y Comics** también activa el traductor sin conexión, el asistente de escritura, **Preguntar a mis notas** y **Borrador mágico**, explicados en [IA local, traducción y Borrador mágico](/guide/local-ai/).
+
 ## Sincronización Drive, streaming LAN y copias
 
 - **Sincronización con Google Drive**: progreso, marcadores, favoritos y metadatos (`comics-state.json`), catálogos externos (`comics-catalog.json`) y vectores semánticos (`comic-semantic-index.nidx`) se sincronizan automáticamente.

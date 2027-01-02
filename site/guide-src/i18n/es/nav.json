@@ -91,6 +91,12 @@
           "title": "Búsqueda semántica y visual",
           "description": "Busca notas, fotos, vídeos, audios y copias del portapapeles por significado en tu ordenador, y explora tu Mapa de notas en ordenador y móvil.",
           "file": "semantic-search.md"
+        },
+        {
+          "slug": "local-ai",
+          "title": "IA local, traducción y Borrador mágico",
+          "description": "Traduce sin conexión, mejora tus notas, extrae tareas a la Agenda, pregunta a tus notas y borra elementos de fotos en local.",
+          "file": "local-ai.md"
         }
       ]
     },

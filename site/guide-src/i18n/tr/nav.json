@@ -91,6 +91,12 @@
           "title": "Anlamsal ve Görsel Arama",
           "description": "Bilgisayarınızda notları, fotoğrafları, videoları, sesleri ve pano öğelerini anlamına göre arayın, masaüstü ve mobilde Not Haritanızı keşfedin.",
           "file": "semantic-search.md"
+        },
+        {
+          "slug": "local-ai",
+          "title": "Yerel YZ, çeviri ve Sihirli Silgi",
+          "description": "Çevrimdışı çeviri yapın, notları düzenleyin, görevleri Ajandaya aktarın, notlarınıza soru sorun ve fotoğraflardan nesneleri yerel olarak silin.",
+          "file": "local-ai.md"
         }
       ]
     },

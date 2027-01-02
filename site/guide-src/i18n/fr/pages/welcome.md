@@ -22,6 +22,7 @@ Tout reste enregistré localement sur votre ordinateur ou votre téléphone. Vou
 - [Travail d'équipe et Wi-Fi local](/guide/teamwork-and-sharing/) | Partagez un programme par lien ou par e-mail, envoyez des fichiers sur le réseau local ou modifiez à plusieurs sur le même Wi-Fi avec les Espaces LAN.
 - [Assistants IA (MCP)](/guide/ai-assistants-mcp/) | Connectez Claude, Cursor, Gemini CLI ou Antigravity en local pour chercher et modifier vos notes, formules, agenda et pièces jointes.
 - [Recherche sémantique et visuelle](/guide/semantic-search/) | Retrouvez notes, PDF, photos, vidéos, sons et presse-papiers par le sens sur ordinateur, et explorez la Carte des notes sur ordinateur et téléphone.
+- [IA locale, traduction et Gomme magique](/guide/local-ai/) | Traduisez hors ligne, améliorez vos notes, extrayez vos tâches vers l'Agenda, interrogez vos notes et effacez des éléments sur photo en local.
 - [Dossiers privés verrouillés](/guide/privacy-and-vaults/) | Protégez passeports, avis d'imposition et journaux personnels par mot de passe ou biométrie.
 - [Mots de passe, codes 2FA et cartes](/guide/keychain/) | Conservez identifiants, codes 2FA à 6 chiffres et cartes bancaires avec remplissage automatique Android et saisie auto sur ordinateur.
 :::

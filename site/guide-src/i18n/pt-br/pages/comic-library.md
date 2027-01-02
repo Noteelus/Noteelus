@@ -40,6 +40,8 @@ Traduza quadrinhos, BD, mangás e webtoons diretamente no computador sem enviar 
 - **Alternar, espiar, retocar ou excluir**: pressione `V` para alternar entre original e tradução, segure `O` para ver o original, troque o estilo de letreiramento, retoque balões ou exclua uma tradução salva com um clique.
 - **Exportação e uso no celular**: exporte uma cópia `.cbz` traduzida pelo leitor. Celulares e tablets exibem as camadas traduzidas via Google Drive ou Wi-Fi local (LAN) sem rodar modelos no aparelho.
 
+Instalar o pacote **HQs e Comics** também ativa o tradutor offline, o assistente de escrita, **Perguntar às minhas notas** e a **Borracha mágica**, descritos em [IA local, tradução e Borracha mágica](/guide/local-ai/).
+
 ## Sincronização Drive, streaming LAN e backups
 
 - **Sincronização com Google Drive**: progresso, marcadores, favoritos e metadados (`comics-state.json`), catálogos externos (`comics-catalog.json`) e vetores semânticos (`comic-semantic-index.nidx`) sincronizam automaticamente.

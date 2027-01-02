@@ -91,6 +91,12 @@
           "title": "Recherche sémantique et visuelle",
           "description": "Retrouvez notes, photos, vidéos, sons et presse-papiers par le sens sur ordinateur, et explorez la Carte des notes sur ordinateur et téléphone.",
           "file": "semantic-search.md"
+        },
+        {
+          "slug": "local-ai",
+          "title": "IA locale, traduction et Gomme magique",
+          "description": "Traduisez hors ligne, améliorez vos notes, extrayez vos tâches vers l'Agenda, interrogez vos notes et effacez des éléments sur photo en local.",
+          "file": "local-ai.md"
         }
       ]
     },

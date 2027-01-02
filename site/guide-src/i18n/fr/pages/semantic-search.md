@@ -4,11 +4,11 @@ Retrouvez vos notes, documents PDF, photos, vidéos, enregistrements vocaux et �
 
 Tout s'exécute localement sur votre ordinateur grâce au modèle ouvert **EmbeddingGemma 2 (Q4, licence Apache 2.0)** sur ONNX Runtime. Aucune donnée n'est envoyée vers un service d'IA externe, et la fonction reste inactive tant que vous ne l'activez pas.
 
-::media{light="/assets/guide/guide-semantic-search.jpg?v=3" dark="/assets/guide/guide-semantic-search-dark.jpg?v=3" alt="Réglages de la Recherche sémantique dans Noteelus montrant les packs Texte, Vision et Audio, la synchronisation d'index Google Drive, la Recherche rapide hybride avec badges Sémantique et Visuel et la Carte des notes interactive." caption="Activez la recherche sémantique dans Réglages -> Recherche sémantique, téléchargez les packs utiles et explorez vos notes liées dans DeepSearch et la Carte des notes sur ordinateur et téléphone."}
+::media{light="/assets/guide/guide-semantic-search.jpg?v=3" dark="/assets/guide/guide-semantic-search-dark.jpg?v=3" alt="Réglages de la Recherche sémantique dans Noteelus montrant les packs Texte, Vision et Audio, la synchronisation d'index Google Drive, la Recherche rapide hybride avec badges Sémantique et Visuel et la Carte des notes interactive." caption="Activez la recherche sémantique dans Réglages → Inférence locale, téléchargez les packs utiles et explorez vos notes liées dans DeepSearch et la Carte des notes sur ordinateur et téléphone."}
 
 ## 1. Activer et télécharger les packs
 
-1. Ouvrez **Réglages → Recherche sémantique** sur ordinateur.
+1. Ouvrez **Réglages → Inférence locale** sur ordinateur.
 2. Activez **Activer la recherche sémantique**.
 3. Choisissez les packs à télécharger à la demande :
    - **Texte et documents (~206 Mo)** : indexe vos notes, tableaux blancs, cartes `:::webclip`, blocs de code, PDF page par page, fichiers bureautiques (DOCX, XLSX, PPTX, ODT, ODS, ODP), RTF, Markdown, fichiers de code source, la recherche MCP et les textes du presse-papiers.
@@ -23,7 +23,7 @@ Pour libérer la mémoire vive au repos, le moteur se décharge automatiquement 
 
 Une fois activée, la recherche par le sens complète la recherche par mots-clés sur six surfaces :
 
-- **Recherche rapide (`⌘P` / `Ctrl+P`) et Explorateur** : les résultats exacts apparaissent instantanément, puis les notes et médias proches par le sens s'ajoutent avec un badge **Sémantique**, **Visuel** ou **Audio**. Les PDF correspondants affichent un badge de page (`p.N`) et s'ouvrent directement à cette page.
+- **Recherche rapide (`⌘P` / `Ctrl+P`) et Explorateur** : les résultats exacts apparaissent instantanément, puis les notes et médias proches par le sens s'ajoutent avec un badge **Sémantique**, **Visuel** ou **Audio**. Les PDF correspondants affichent un badge de page (`p.N`) et s'ouvrent directement à cette page. Associée au pack [IA locale](/guide/local-ai/), la recherche sémantique active aussi **Poser une question à mes notes** dans `⌘P` / `Ctrl+P`.
 - **Carte des notes (`⇧⌘G` / `Ctrl+Shift+G`)** : ouvrez l'icône de carte dans la barre latérale pour explorer vos notes et documents indexés sous forme de carte topographique en courbes de niveau, avec étiquettes de groupes, liens `::note`, vue radar Locale autour d'une note sélectionnée, concepts clés, notes les plus proches et blocs vectorisés.
 - **Bibliothèque Médias** : ouvrez la galerie **Médias** depuis la barre d'outils ou la barre latérale et décrivez le sujet d'une photo, d'une vidéo, d'un son ou d'un document PDF, ou choisissez un fichier, puis **Filtrer** et **Voir les similaires** ou **Exclure les similaires**.
 - **Bibliothèque BD** : indexez vos séries et albums seuls par histoire, thème et style de dessin (avec option pour inclure des planches intérieures) afin d'alimenter les recommandations **Dans le même esprit** et la recherche sémantique. Les vecteurs sont synchronisés en version compressée (`comic-semantic-index.nidx`) via Google Drive.
@@ -37,7 +37,7 @@ Une fois activée, la recherche par le sens complète la recherche par mots-clé
 - **Ouvrir la carte** : cliquez sur l'icône carte dans la barre latérale ou utilisez `⇧⌘G` (`Ctrl+Shift+G` sous Windows et Linux).
 - **Vues Tout et Locale** : basculez entre **Tout** (une carte topographique en courbes d'altitude regroupant vos thèmes sémantiques, liens `::note` et nœuds document, média ou non indexés, filtrables par Espace ou seuil de similarité) et **Local** (anneaux concentriques de proximité centrés sur la note sélectionnée). Sur téléphone, l'en-tête compact sur deux lignes garde Recherche, Espaces et Filtres accessibles en mode portrait.
 - **Inspecteur flottant** : cliquez sur un nœud pour voir ses concepts clés, ses notes les plus proches avec pourcentage de similarité, l'empreinte vecteur 256D et ses blocs vectorisés, puis ouvrir la note ou passer en vue Locale.
-- **Réindexation automatique** : chaque modification de note met à jour ses vecteurs en arrière-plan. Vous pouvez aussi relancer une réindexation manuelle depuis la jauge de couverture en haut à gauche de la carte ou dans **Réglages → Recherche sémantique**.
+- **Réindexation automatique** : chaque modification de note met à jour ses vecteurs en arrière-plan. Vous pouvez aussi relancer une réindexation manuelle depuis la jauge de couverture en haut à gauche de la carte ou dans **Réglages → Inférence locale**.
 
 ## 4. Téléphone et synchronisation Google Drive
 
@@ -54,4 +54,4 @@ Votre téléphone ne télécharge aucun modèle et n'exécute aucun calcul d'IA 
 - **Exclusion stricte** : les coffres verrouillés restent invisibles et le **Trousseau** (mots de passe, codes 2FA, cartes) n'est jamais indexé. L'indexation se met aussi en pause lorsque **Verrouiller l'app** est actif.
 
 > [!tip] Facile à désactiver ou nettoyer
-> Vous pouvez couper la recherche sémantique ou supprimer les packs Vision, Audio ou Texte à tout moment depuis **Réglages → Recherche sémantique** sans toucher à aucune note.
+> Vous pouvez couper la recherche sémantique ou supprimer les packs Vision, Audio ou Texte à tout moment depuis **Réglages → Inférence locale** sans toucher à aucune note.

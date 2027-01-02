@@ -91,6 +91,12 @@
           "title": "语义与视觉搜索",
           "description": "在电脑上按语义搜索笔记、照片、视频、音频和剪贴板内容，并在电脑和手机上浏览笔记地图。",
           "file": "semantic-search.md"
+        },
+        {
+          "slug": "local-ai",
+          "title": "本地 AI、翻译与魔法橡皮擦",
+          "description": "在电脑端离线翻译、润色与整理笔记、提取任务到日程、向笔记提问，并在本地擦除照片元素。",
+          "file": "local-ai.md"
         }
       ]
     },

@@ -7,7 +7,7 @@ Drop photos, animated GIFs, videos, voice memos, and PDFs straight into any note
 - **Fast import**: Drag files onto a note, paste a screenshot from the clipboard, or click **Media** in the toolbar.
 - **Side-by-side galleries**: Put two or more photos on the same line to arrange them into a clean horizontal gallery.
 - **Animated GIFs**: Play directly in your note. Hover or tap a GIF to pause or resume it, or disable auto-play globally in *Settings → Appearance*.
-- **Extract the text of a picture**: Open the picture's **•••** menu and choose **Extract text**. Noteelus reads it on your device, shows the text so you can correct it, then inserts it under the picture or copies it. On Android it reads the Latin alphabet, plus Chinese when your phone is set to Chinese. On Linux, install Tesseract first.
+- **Extract the text of a picture**: Open the picture's **•••** menu and choose **Extract text**. Noteelus reads it on your device, shows the text so you can correct it, then inserts it under the picture or copies it. On desktop, when the [Local AI](/guide/local-ai/) pack is installed, you can also translate the extracted text right inside the dialog. On Android it reads the Latin alphabet, plus Chinese when your phone is set to Chinese. On Linux, install Tesseract first.
 - **Reuse without duplicates**: Reusing the same image or PDF across multiple notes stores only one copy. In **Join File(s)**, click **Use existing files** to pick anything already in your workspace.
 
 ## Assisted Photo Editor
@@ -17,6 +17,7 @@ Toggle **Edit before import** inside **Join File(s)** to adjust a photo before a
 - Drag the crop frame freely or pick an aspect preset (**Original**, **1:1**, **16:9**, **4:3**, or **3:2**).
 - Rotate left or right by 90°, flip horizontally or vertically, and check the output dimensions live.
 - Enter an optional caption below the preview before clicking **Add**.
+- **Magic Eraser (desktop)**: On any photo in a note, open **••• → Edit image**, toggle **Magic Eraser**, and paint over an object or text to erase it locally with LaMa. See [Local AI, Translation & Magic Eraser](/guide/local-ai/).
 
 ::media{light="/assets/guide/guide-image-editor.jpg?v=3" dark="/assets/guide/guide-image-editor-dark.jpg?v=3" alt="Noteelus Assisted Photo Editor showing a Lisbon sunset photo with interactive crop frame, aspect ratio presets, and rotate/flip buttons." caption="Crop, rotate, flip, and caption photos before inserting them into a note."}
 

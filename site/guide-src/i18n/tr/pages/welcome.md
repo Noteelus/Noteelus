@@ -22,6 +22,7 @@ Her şey bilgisayarınızda veya telefonunuzda yerel olarak saklanır. Noteelus 
 - [Ekip Çalışması, Paylaşım ve Yerel Wi-Fi](/guide/teamwork-and-sharing/) | Bir gezi planını bağlantıyla veya e-postayla paylaşın, LAN üzerinden dosya gönderin ya da LAN Alanları ile aynı Wi-Fi ağında canlı birlikte düzenleyin.
 - [Yapay Zeka Asistanları (MCP)](/guide/ai-assistants-mcp/) | Notlarınızı, formüllerinizi, ajandanızı ve eklerinizi aramak ve düzenlemek için Claude, Cursor, Gemini CLI veya Antigravity'yi yerel olarak bağlayın.
 - [Anlamsal ve Görsel Arama](/guide/semantic-search/) | Bilgisayarınızda notları, PDF'leri, fotoğrafları, videoları, sesleri ve pano öğelerini anlamına göre bulun, masaüstü ve mobilde Not Haritanızı gezin.
+- [Yerel YZ, çeviri ve Sihirli Silgi](/guide/local-ai/) | Çevrimdışı çeviri yapın, notları düzenleyin, görevleri Ajandaya aktarın, notlarınıza soru sorun ve fotoğraflardan nesneleri yerel olarak silin.
 - [Özel Kilitli Klasörler](/guide/privacy-and-vaults/) | Pasaportları, vergi belgelerini ve kişisel günlükleri parola veya biyometrik doğrulama ile kilitleyin.
 - [Parolalar, 2FA Kodları ve Kartlar](/guide/keychain/) | Android Otomatik Doldurma ve masaüstü Otomatik Yazma desteğiyle giriş bilgilerini, 6 haneli 2FA kodlarını ve ödeme kartlarını saklayın.
 :::

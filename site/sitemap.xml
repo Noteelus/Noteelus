@@ -226,6 +226,11 @@
     <priority>0.75</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/local-ai/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/privacy-and-vaults/</loc>
     <lastmod>2027-01-02</lastmod>
     <priority>0.75</priority>
@@ -322,6 +327,11 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/zh-cn/semantic-search/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/zh-cn/local-ai/</loc>
     <lastmod>2027-01-02</lastmod>
     <priority>0.7</priority>
   </url>
@@ -426,6 +436,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/ru/local-ai/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/ru/privacy-and-vaults/</loc>
     <lastmod>2027-01-02</lastmod>
     <priority>0.7</priority>
@@ -522,6 +537,11 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/es/semantic-search/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/es/local-ai/</loc>
     <lastmod>2027-01-02</lastmod>
     <priority>0.7</priority>
   </url>
@@ -626,6 +646,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/pt-br/local-ai/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/pt-br/privacy-and-vaults/</loc>
     <lastmod>2027-01-02</lastmod>
     <priority>0.7</priority>
@@ -726,6 +751,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://noteelus.github.io/guide/fr/local-ai/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://noteelus.github.io/guide/fr/privacy-and-vaults/</loc>
     <lastmod>2027-01-02</lastmod>
     <priority>0.7</priority>
@@ -822,6 +852,11 @@
   </url>
   <url>
     <loc>https://noteelus.github.io/guide/tr/semantic-search/</loc>
+    <lastmod>2027-01-02</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://noteelus.github.io/guide/tr/local-ai/</loc>
     <lastmod>2027-01-02</lastmod>
     <priority>0.7</priority>
   </url>

@@ -22,6 +22,7 @@ Todo se guarda en local en tu ordenador o teléfono. No necesitas crear ninguna 
 - [Colaboración, enlaces y Wi-Fi local](/guide/teamwork-and-sharing/) | Comparte un plan de viaje con un enlace, envía notas por correo o archivos por LAN y edita en vivo en la misma red Wi-Fi con Espacios LAN.
 - [Asistentes de IA (MCP)](/guide/ai-assistants-mcp/) | Conecta Claude, Cursor, Gemini CLI o Antigravity en local para buscar y editar notas, fórmulas, agenda y archivos adjuntos.
 - [Búsqueda semántica y visual](/guide/semantic-search/) | Encuentra notas, PDF, fotos, vídeos, audios y copias del portapapeles por significado en tu ordenador, y explora el Mapa de notas en ordenador y móvil.
+- [IA local, traducción y Borrador mágico](/guide/local-ai/) | Traduce sin conexión, mejora tus notas, extrae tareas a la Agenda, pregunta a tus notas y borra elementos de fotos en local.
 - [Carpetas privadas bloqueadas](/guide/privacy-and-vaults/) | Protege pasaportes, documentos fiscales y diarios personales con contraseña o biometría.
 - [Contraseñas, códigos 2FA y tarjetas](/guide/keychain/) | Guarda inicios de sesión, códigos 2FA de 6 dígitos y tarjetas de pago con autocompletado en Android y escritura automática en escritorio.
 :::

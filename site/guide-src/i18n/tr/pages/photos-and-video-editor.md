@@ -7,7 +7,7 @@ Fotoğrafları, hareketli GIF'leri, videoları, sesli notları ve PDF'leri doğr
 - **Hızlı içe aktarma**: Dosyaları bir notun üzerine sürükleyin, panodan ekran görüntüsü yapıştırın veya araç çubuğunda **Medya** düğmesine tıklayın.
 - **Yan yana galeriler**: İki veya daha fazla fotoğrafı aynı satıra koyarak düzenli bir yatay galeri oluşturun.
 - **Hareketli GIF'ler**: Doğrudan notunuzun içinde oynar. Duraklatmak veya devam ettirmek için bir GIF'in üzerine gelin ya da dokunun; otomatik oynatmayı tamamen kapatmak için *Ayarlar → Görünüm* bölümüne gidin.
-- **Bir görselin metnini çıkarma**: Görselin **•••** menüsünü açıp **Metni çıkar** seçeneğini seçin. Noteelus görseli cihazınızda okur, düzeltebilmeniz için metni gösterir, sonra görselin altına ekler veya kopyalar. Android'de Latin alfabesini, telefonunuz Çince ise Çinceyi de okur. Linux'ta önce Tesseract yükleyin.
+- **Bir görselin metnini çıkarma**: Görselin **•••** menüsünü açıp **Metni çıkar** seçeneğini seçin. Noteelus görseli cihazınızda okur, düzeltebilmeniz için metni gösterir, sonra görselin altına ekler veya kopyalar. Masaüstünde [Yerel YZ](/guide/local-ai/) paketi yüklüyse çıkarılan metni doğrudan pencere içinde çevirebilirsiniz. Android'de Latin alfabesini, telefonunuz Çince ise Çinceyi de okur. Linux'ta önce Tesseract yükleyin.
 - **Kopyasız yeniden kullanım**: Aynı resmi veya PDF'yi birden çok notta kullanmak yalnızca tek bir kopya depolar. **Dosya Ekle** penceresinde çalışma alanınızda zaten bulunan dosyaları seçmek için **Önceki dosyaları kullan**'a tıklayın.
 
 ## Yardımlı Fotoğraf Düzenleyici
@@ -17,6 +17,7 @@ Bir fotoğrafı notunuza eklemeden önce ayarlamak için **Dosya Ekle** içinde 
 - Kırpma çerçevesini serbestçe sürükleyin veya bir en-boy oranı hazır ayarı seçin (**Orijinal**, **1:1**, **16:9**, **4:3** veya **3:2**).
 - 90° sola veya sağa döndürün, yatay ya da dikey çevirin ve çıktı boyutlarını canlı olarak kontrol edin.
 - **Ekle**'ye tıklamadan önce önizlemenin altına isteğe bağlı bir açıklama yazın.
+- **Sihirli Silgi (masaüstü)**: Bir nottaki fotoğrafta **••• → Görseli düzenle** menüsünü açın, **Sihirli Silgi** aracını etkinleştirip bir öğenin veya metnin üzerini boyayarak LaMa ile yerel olarak silin. Bkz. [Yerel YZ, çeviri ve Sihirli Silgi](/guide/local-ai/).
 
 ::media{light="/assets/guide/guide-image-editor.jpg?v=3" dark="/assets/guide/guide-image-editor-dark.jpg?v=3" alt="Etkileşimli kırpma çerçevesi, en-boy oranı hazır ayarları ve döndürme/çevirme düğmeleriyle Lizbon gün batımı fotoğrafını gösteren Noteelus Yardımlı Fotoğraf Düzenleyici." caption="Fotoğrafları bir nota eklemeden önce kırpın, döndürün, çevirin ve açıklama ekleyin."}
 

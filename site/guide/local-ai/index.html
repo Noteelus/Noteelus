@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" data-guide-lang="en" data-guide-slug="local-ai" data-guide-search="/guide/search-index.json" data-copied-label="Copied" data-search-empty="No matching pages for &quot;{q}&quot;." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local AI, Translation &amp; Magic Eraser · Noteelus Guide</title>
+<meta name="description" content="Translate text offline, improve notes, extract tasks to the Agenda, ask questions to your notes, and erase photo objects locally on desktop.">
+<link rel="canonical" href="https://noteelus.github.io/guide/local-ai/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/local-ai/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/local-ai/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/local-ai/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/local-ai/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/local-ai/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/local-ai/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/local-ai/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/local-ai/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Local AI, Translation &amp; Magic Eraser · Noteelus Guide">
+<meta property="og:description" content="Translate text offline, improve notes, extract tasks to the Agenda, ask questions to your notes, and erase photo objects locally on desktop.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
+<meta property="og:url" content="https://noteelus.github.io/guide/local-ai/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<script>
+(function(){try{var p=new URLSearchParams(location.search).get('lang');var s=p||localStorage.getItem('noteelus_lang');var m=function(t){if(!t)return'';var n=String(t).trim().replace(/_/g,'-').toLowerCase();if(n==='zh'||n==='zh-cn'||n.indexOf('zh-hans')===0)return'zh-cn';if(n==='pt'||n==='pt-br'||n.indexOf('pt-br-')===0)return'pt-br';if(n==='ru'||n.indexOf('ru-')===0)return'ru';if(n==='es'||n.indexOf('es-')===0)return'es';if(n==='fr'||n.indexOf('fr-')===0)return'fr';if(n==='tr'||n.indexOf('tr-')===0)return'tr';if(n==='en'||n.indexOf('en-')===0)return'en';return'';};var c=m(s);if(!c){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||navigator.userLanguage||'en'];for(var i=0;i<ls.length;i++){c=m(ls[i]);if(c)break;}}if(c&&c!=='en'){var sl=document.documentElement.getAttribute('data-guide-slug')||'';location.replace('/guide/'+c+'/'+(sl?sl+'/':'')+location.hash);}}catch(_){}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=6">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Open guide menu">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/">Guide</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Search guide">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Search guide…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Light" data-label-dark="Dark" aria-pressed="false" aria-label="Dark" title="Toggle Light / Dark">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Language" title="Language"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>English</span><span class="lang-name-short" data-lang-short>EN</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Language" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="true"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="false"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">Download</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Guide navigation">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus Guide</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Close guide menu">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Start Here</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/"><span>Welcome to Noteelus</span></a></li><li><a class="guide-nav-link" href="/guide/getting-started/"><span>Install &amp; Everyday Comfort</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Everyday Use Cases</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/travel-journal/"><span>Plan &amp; Relive Trips</span></a></li><li><a class="guide-nav-link" href="/guide/everyday-calculators/"><span>Budgets, Recipes &amp; Live Lists</span></a></li><li><a class="guide-nav-link" href="/guide/spaces-and-organization/"><span>Spaces, Browsers &amp; Quick Search</span></a></li><li><a class="guide-nav-link" href="/guide/weekly-agenda/"><span>Weekly Agenda &amp; Magnets</span></a></li><li><a class="guide-nav-link" href="/guide/whiteboards/"><span>Infinite Whiteboards</span></a></li><li><a class="guide-nav-link" href="/guide/photos-and-video-editor/"><span>Photos, Videos &amp; Assisted Editor</span></a></li><li><a class="guide-nav-link" href="/guide/comic-library/"><span>Comic Library &amp; Reader</span></a></li><li><a class="guide-nav-link" href="/guide/quick-capture-and-clipboard/"><span>Menu Bar Capture &amp; Clipboard</span></a></li><li><a class="guide-nav-link" href="/guide/phone-and-sync/"><span>Computer &amp; Phone Sync</span></a></li><li><a class="guide-nav-link" href="/guide/teamwork-and-sharing/"><span>Teamwork, Sharing &amp; Local Wi-Fi</span></a></li><li><a class="guide-nav-link" href="/guide/ai-assistants-mcp/"><span>AI Assistants (MCP)</span></a></li><li><a class="guide-nav-link" href="/guide/semantic-search/"><span>Semantic &amp; Visual Search</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/local-ai/"><span>Local AI, Translation &amp; Magic Eraser</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Privacy &amp; Passwords</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/privacy-and-vaults/"><span>Private Locked Folders</span></a></li><li><a class="guide-nav-link" href="/guide/keychain/"><span>Passwords, 2FA Codes &amp; Cards</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Power &amp; Syntax Reference</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/writing-and-formatting/"><span>Writing, Formatting &amp; Note Links</span></a></li><li><a class="guide-nav-link" href="/guide/formulas-and-charts/"><span>Formulas, Fields &amp; Live Charts</span></a></li><li><a class="guide-nav-link" href="/guide/live-api-blocks/"><span>Live Web Data (API Blocks)</span></a></li><li><a class="guide-nav-link" href="/guide/shortcuts-and-cheatsheet/"><span>Shortcuts &amp; Quick Reference</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Everyday Use Cases</div>
+    <h1>Local AI, Translation &amp; Magic Eraser</h1>
+    <p class="guide-lead">Translate text offline, improve notes, extract tasks to the Agenda, ask questions to your notes, and erase photo objects locally on desktop.</p>
+    <p>On macOS, Windows, and Linux, Noteelus includes optional offline AI tools that run directly on your computer: a local translator, an editor writing assistant, <strong>Ask my notes</strong>, <strong>Magic Eraser</strong> for photos, and inline OCR translation.</p>
+<p>These features use local ONNX models (<strong>Qwen3-1.7B INT4</strong>, <strong>LaMa</strong>, <strong>RT-DETR-v2</strong>, and <strong>PP-OCRv5 / Apple Vision / Manga-OCR</strong>) with no cloud API calls. Everything stays off until you download the pack.</p>
+<h2 id="1-enable-download-the-local-ai-pack">1. Enable &amp; Download the Local AI Pack<a class="guide-anchor" href="#1-enable-download-the-local-ai-pack" aria-label="Link to 1. Enable &amp; Download the Local AI Pack">#</a></h2>
+<ol><li>Open <strong>Settings → Local inference</strong> on desktop.</li><li>Install <strong>Comics &amp; BD (~1.7 GB)</strong>. This single pack powers both offline comic translation and all Local AI tools listed on this page. Turn on the translation toggle there if you also translate comics.</li><li>Optional: add <strong>Manga &amp; Manhwa (~535 MB)</strong> for vertical Japanese, Korean, and Chinese OCR.</li></ol>
+<p>If you open a Local AI tool before installing the pack, Noteelus displays a one-click download banner right inside the dialog. Every downloaded file is verified by SHA-256 checksum.</p>
+<p>Local ONNX inference runs on desktop only. On Android and iOS, semantic search vectors and comic translations created on your computer sync over Google Drive or LAN so you can browse and read them on your phone.</p>
+<h2 id="2-offline-local-translator">2. Offline Local Translator<a class="guide-anchor" href="#2-offline-local-translator" aria-label="Link to 2. Offline Local Translator">#</a></h2>
+<p>Translate text between 14 languages with automatic source language detection, language swap, clipboard paste, <strong>OCR image</strong>, copy, and <strong>Save as note</strong>.</p>
+<p>Open <strong>Local Translator</strong> from any of these places:</p>
+<ul><li><strong>Quick Search (<code>⌘P</code> / <code>Ctrl+P</code>)</strong>: Select <strong>Local Translator</strong>.</li><li><strong>Editor toolbar</strong>: Click <strong>Local AI</strong>, then <strong>Local Translator</strong>.</li><li><strong>Menu bar / system tray</strong>: Left-click <code>#</code> and open <strong>Local Translator</strong>.</li><li><strong>Tiny Noteelus</strong>: Click the <strong>Local Translator</strong> button to translate text from the active tab.</li><li><strong>Clipboard History</strong>: Click the translate button on any copied text or image item (images are read with local OCR first).</li></ul>
+<h2 id="3-writing-assistant-note-organization">3. Writing Assistant &amp; Note Organization<a class="guide-anchor" href="#3-writing-assistant-note-organization" aria-label="Link to 3. Writing Assistant &amp; Note Organization">#</a></h2>
+<p>In the note editor toolbar, open the <strong>Local AI</strong> menu to transform the selected text, the current paragraph, or the entire note:</p>
+<ul><li><strong>Translate selection / paragraph</strong>: Preview the translation, replace the text in place, or insert it below in bilingual mode.</li><li><strong>Translate entire note</strong>: Translate block by block while keeping Noteelus formatting. Replace the note or save the result as a <strong>New copied note</strong>.</li><li><strong>Fix spelling &amp; grammar</strong>: Correct typos and phrasing issues.</li><li><strong>Rewrite</strong>: Choose <strong>More concise</strong>, <strong>Clearer</strong>, or <strong>More formal</strong>.</li><li><strong>Clean pasted / OCR text</strong>: Remove stray line breaks and recognition artifacts.</li><li><strong>Summarize key points</strong>: Turn a long note into a short bullet summary.</li><li><strong>Structure meeting notes</strong>: Organize raw notes into clear sections and takeaways.</li><li><strong>Extract tasks → Agenda</strong>: Detect actionable tasks, due dates, and priorities, then pick which ones to add to your <a href="/guide/weekly-agenda/">Weekly Agenda</a>.</li><li><strong>Auto-organize (title, summary, tags)</strong>: Generate a suggested title, short summary, and tags and apply them in one click.</li></ul>
+<h2 id="4-ask-my-notes-local-mini-rag">4. Ask My Notes (Local Mini-RAG)<a class="guide-anchor" href="#4-ask-my-notes-local-mini-rag" aria-label="Link to 4. Ask My Notes (Local Mini-RAG)">#</a></h2>
+<p>Press <kbd>⌘P</kbd> (<kbd>Ctrl+P</kbd> on Windows and Linux), type a natural-language question about your notes, and click <strong>Ask my notes</strong>.</p>
+<p>Noteelus gathers relevant passages by combining <a href="/guide/semantic-search/">Semantic &amp; Visual Search</a> (EmbeddingGemma 2) with lexical search, then streams an answer generated locally by Qwen3-1.7B. Clickable source chips beneath the answer open each cited note directly.</p>
+<h2 id="5-magic-eraser-on-photos-lama">5. Magic Eraser on Photos (LaMa)<a class="guide-anchor" href="#5-magic-eraser-on-photos-lama" aria-label="Link to 5. Magic Eraser on Photos (LaMa)">#</a></h2>
+<p>Remove unwanted objects, blemishes, or text from a photo locally using LaMa inpainting:</p>
+<ol><li>Open a photo&#x27;s <strong>•••</strong> menu inside a note and choose <strong>Edit image</strong> (or toggle the tool inside the photo editor on desktop).</li><li>Select <strong>Magic Eraser</strong> and adjust the <strong>Brush</strong> size.</li><li>Paint over the element or text you want to remove, then click <strong>Erase</strong>.</li><li>Use <strong>Undo erase</strong> to revert or <strong>Clear mask</strong> to redraw the selection.</li></ol>
+<h2 id="6-ocr-translation-quick-capture-comics">6. OCR Translation, Quick Capture &amp; Comics<a class="guide-anchor" href="#6-ocr-translation-quick-capture-comics" aria-label="Link to 6. OCR Translation, Quick Capture &amp; Comics">#</a></h2>
+<ul><li><strong>Images inside notes</strong>: Open <strong>••• → Extract text</strong> and use the inline <strong>Translate</strong> bar to translate recognized text, then click <strong>Copy</strong> or <strong>Insert translation</strong>.</li><li><strong>Post-capture preview card</strong>: After taking a screenshot, click <strong>OCR &amp; Translate</strong> to read and translate text directly.</li><li><strong>Quick Note capture window</strong>: Use the <strong>Auto-organize</strong> and <strong>Translate</strong> chips on drafted text before saving.</li><li><strong>Comic translation</strong>: The same Local AI pack powers offline bubble translation, VO/VF switching, and retouching in <a href="/guide/comic-library/">Comic Library &amp; Reader</a>.</li></ul>
+<h2 id="7-privacy-locked-folders">7. Privacy &amp; Locked Folders<a class="guide-anchor" href="#7-privacy-locked-folders" aria-label="Link to 7. Privacy &amp; Locked Folders">#</a></h2>
+<ul><li><strong>100% local processing</strong>: Text, screenshots, photos, and questions are processed on your computer and never sent to an external AI service.</li><li><strong>Sealed and locked folders</strong>: Locked containers remain untouched. Caches tied to encrypted folders stay encrypted and are purged when locked.</li></ul>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>Easy to remove anytime</span></div><p>You can remove the downloaded model packs or clear translation caches anytime from <strong>Settings → Local inference</strong> without affecting your notes or attachments.</p></aside>
+    <nav class="guide-pager" aria-label="Guide pages">
+      <a class="pager-card" href="/guide/semantic-search/"><span class="pager-dir">← Previous</span><span class="pager-title">Semantic &amp; Visual Search</span></a>
+      <a class="pager-card is-next" href="/guide/privacy-and-vaults/"><span class="pager-dir">Next →</span><span class="pager-title">Private Locked Folders</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="On this page"><div class="guide-toc-title">On this page</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-enable-download-the-local-ai-pack">1. Enable &amp; Download the Local AI Pack</a></li><li><a class="guide-toc-link" href="#2-offline-local-translator">2. Offline Local Translator</a></li><li><a class="guide-toc-link" href="#3-writing-assistant-note-organization">3. Writing Assistant &amp; Note Organization</a></li><li><a class="guide-toc-link" href="#4-ask-my-notes-local-mini-rag">4. Ask My Notes (Local Mini-RAG)</a></li><li><a class="guide-toc-link" href="#5-magic-eraser-on-photos-lama">5. Magic Eraser on Photos (LaMa)</a></li><li><a class="guide-toc-link" href="#6-ocr-translation-quick-capture-comics">6. OCR Translation, Quick Capture &amp; Comics</a></li><li><a class="guide-toc-link" href="#7-privacy-locked-folders">7. Privacy &amp; Locked Folders</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Search the Noteelus User Guide">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Search features, formulas, maps, shortcuts…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Home</a>
+    <a href="/guide/" data-i18n="nav.guide">Guide</a>
+    <a href="/community/" data-i18n="nav.community">Community</a>
+    <a href="/download/" data-i18n="nav.download">Download</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Updates</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Privacy Policy</a>
+    <a href="/terms.html" data-i18n="foot.terms">Terms of Use</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=22" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
+</body>
+</html>

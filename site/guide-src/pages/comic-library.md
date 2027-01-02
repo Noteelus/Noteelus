@@ -40,6 +40,8 @@ Translate comic books, BD, manga, and webtoons directly on your computer without
 - **Switch, peek, retouch, or delete**: Press `V` to toggle between the original page and the translated layer, hold `O` to peek at the original, switch lettering styles, edit or retouch individual bubbles, or delete a saved translation with one click.
 - **Export & mobile viewing**: Export a standalone translated `.cbz` copy from the reader popover. Phones and tablets display saved translation layers synced through Google Drive or local Wi-Fi (LAN) without running any translation models on mobile.
 
+Installing the **Comics & BD** pack also unlocks the offline translator, editor writing assistant, **Ask my notes**, and **Magic Eraser** described in [Local AI, Translation & Magic Eraser](/guide/local-ai/).
+
 ## Google Drive Sync, LAN Streaming & Backups
 
 - **Google Drive sync**: Reading progress, bookmarks, favorites, and metadata edits (`comics-state.json`), anchored external folder catalogs (`comics-catalog.json`), and semantic vectors (`comic-semantic-index.nidx`) sync automatically across your signed-in devices.

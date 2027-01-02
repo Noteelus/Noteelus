@@ -91,6 +91,12 @@
           "title": "Semantic & Visual Search",
           "description": "Search notes, photos, videos, audio, and clipboard items by meaning on your computer, and explore your Notes Map on desktop and phone.",
           "file": "semantic-search.md"
+        },
+        {
+          "slug": "local-ai",
+          "title": "Local AI, Translation & Magic Eraser",
+          "description": "Translate text offline, improve notes, extract tasks to the Agenda, ask questions to your notes, and erase photo objects locally on desktop.",
+          "file": "local-ai.md"
         }
       ]
     },

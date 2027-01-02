@@ -9,7 +9,7 @@ By default, closing the main Noteelus window keeps Noteelus running quietly in t
 - **Left-click `#`**: Opens the tray menu with two tabs: **Captures** and **Clipboard**.
 - **Right-click `#`**: Opens the system menu (**Open Noteelus**, **Settings**, **Quit**). The gear icon in the tray opens **Settings → Capture & Clipboard** directly.
 - **Save to selector**: At the bottom of the **Captures** tab, captures default to **Clipboard** so screenshots and snippets are ready to paste right away. Open the **Save to** dropdown menu anytime to switch where captures go: **Clipboard**, **Captures (Inbox)**, **Active note**, **New note**, or a **specific note** chosen in **Settings → Capture & Clipboard**.
-- **Preview card vs. silent save**: After each capture, a floating preview card lets you confirm or switch the destination, add a caption, copy the result, click **Edit** to annotate an image, or cancel. If you prefer capturing straight into your destination without a preview step, enable **Direct save without preview** in **Settings → Capture & Clipboard**.
+- **Preview card vs. silent save**: After each capture, a floating preview card lets you confirm or switch the destination, add a caption, copy the result, click **Edit** to annotate an image, click **OCR & Translate** on screenshots with the [Local AI](/guide/local-ai/) pack, or cancel. If you prefer capturing straight into your destination without a preview step, enable **Direct save without preview** in **Settings → Capture & Clipboard**.
 
 ::media{light="/assets/guide/guide-tray-capture.jpg?v=3" dark="/assets/guide/guide-tray-capture-dark.jpg?v=3" alt="Noteelus menu bar tray popover showing both the Captures menu with the Save to dropdown open on Clipboard and the compact Clipboard tab side by side." caption="Left-click # in your menu bar to launch captures, switch the Save to destination (Clipboard by default), or browse your recent clipboard items."}
 
@@ -43,7 +43,8 @@ Press [[⌃⇧4]] (or [[Ctrl+Alt+Shift+4]] on Windows/Linux) or choose **Record 
 
 ## 4. Quick Note, Screen OCR & Webclip
 
-- **Quick Note** ([[⌃⇧N]] / [[Ctrl+Alt+Shift+N]]): Opens a small floating editor from any app, pre-filled with the selected text in your frontmost app when available, ready to save straight to your destination note.
+- **Quick Note** ([[⌃⇧N]] / [[Ctrl+Alt+Shift+N]]): Opens a small floating editor from any app, pre-filled with the selected text in your frontmost app when available, ready to save straight to your destination note. When the [Local AI](/guide/local-ai/) pack is installed, use the **Auto-organize** and **Translate** chips right in the header.
+- **Local Translator**: Open **Local Translator** from the tray menu to translate text or OCR images offline. See [Local AI, Translation & Magic Eraser](/guide/local-ai/).
 - **Extract Text (OCR)**: Choose **Extract Text (OCR)** in the tray menu and drag over any image, slide, scanned PDF, or unselectable text on screen. Noteelus reads the text locally on your device (Apple Vision on macOS, Windows OCR on Windows) so you can copy it or save it to a note.
 - **Webclip** ([[⌃⇧W]] / [[Ctrl+Alt+Shift+W]]): Captures a webpage with no browser extension required. Noteelus detects the active tab URL and title from your browser (or reads a copied URL from your clipboard), fetches the initial snapshot automatically, supports optional per-note auto-resync, and renders a compact mini-browser address bar in three formats:
   - **Visual Card**: Saves an offline visual snapshot card inside your note with the page title, domain, timestamp, and a one-click **Refresh** button to update the snapshot anytime.
@@ -61,6 +62,7 @@ Open the **Clipboard** tab in the tray menu or press [[⌃⇧V]] ([[Ctrl+Alt+Shi
 - **Copy or paste back immediately**: Click a row to copy it to the clipboard, or press [[Enter]] in the palette to paste into the app you were just using. Press [[Shift+Enter]] to paste as plain text without formatting.
 - **Insert at the cursor**: Click the orange **`+`** button on a row (or press [[⌘Enter]] / [[Ctrl+Enter]]) to insert the item directly at your cursor in any active app (including Noteelus itself).
 - **Pin important items**: Press [[⌘P]] ([[Ctrl+P]] on Windows/Linux) or click the pin icon to keep frequent snippets at the top so they stay safe when you click **Clear**.
+- **Translate copied items offline**: Click the translate button on any text or image row (images are read with local OCR first) when the [Local AI](/guide/local-ai/) pack is installed.
 - **Private and local only**: Clipboard history is saved locally on your computer and is **never synced to Google Drive**. Password manager entries and concealed clipboard items are ignored automatically, and you can pause recording, exclude specific apps, adjust the history limit (default 200 items), or hide history while Noteelus is locked in **Settings → Capture & Clipboard**.
 
 ### Link Clipboard History to a Note (Optional)

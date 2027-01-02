@@ -91,6 +91,12 @@
           "title": "Busca semântica e visual",
           "description": "Encontre notas, fotos, vídeos, áudios e itens da área de transferência pelo significado no computador e explore o Mapa de notas no computador e no celular.",
           "file": "semantic-search.md"
+        },
+        {
+          "slug": "local-ai",
+          "title": "IA local, tradução e Borracha mágica",
+          "description": "Traduza offline, aprimore notas, extraia tarefas para a Agenda, pergunte às suas notas e apague objetos de fotos localmente no computador.",
+          "file": "local-ai.md"
         }
       ]
     },

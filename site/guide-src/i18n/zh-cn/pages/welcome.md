@@ -22,6 +22,7 @@ Noteelus 是一款支持 macOS、Windows、Linux、Android 与网页端（Noteel
 - [团队协作、分享与局域网](/guide/teamwork-and-sharing/) | 通过链接分享旅行计划、用邮件发送笔记、通过局域网传输文件，或在同一 Wi-Fi 下实时协同编辑。
 - [AI 助手（MCP）](/guide/ai-assistants-mcp/) | 在本地连接 Claude、Cursor、Gemini CLI 或 Antigravity，直接搜索和编辑笔记、公式、日程与附件。
 - [语义与视觉搜索](/guide/semantic-search/) | 在电脑上按语义查找笔记、PDF、照片、视频、音频和剪贴板内容，并在电脑和手机上浏览笔记地图。
+- [本地 AI、翻译与魔法橡皮擦](/guide/local-ai/) | 在电脑端离线翻译、润色与整理笔记、提取任务到日程、向笔记提问，并在本地擦除照片元素。
 - [私密加密文件夹](/guide/privacy-and-vaults/) | 使用密码或生物识别锁定护照、税务文档和个人日记。
 - [密码、2FA 验证码与银行卡](/guide/keychain/) | 保存登录信息、6 位 2FA 验证码与银行卡，支持 Android 自动填充与桌面端自动输入。
 :::

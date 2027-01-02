@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr" data-guide-lang="tr" data-guide-slug="local-ai" data-guide-search="/guide/tr/search-index.json" data-copied-label="Kopyalandı" data-search-empty="&quot;{q}&quot; için eşleşen sayfa yok." class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yerel YZ, çeviri ve Sihirli Silgi · Noteelus Kılavuzu</title>
+<meta name="description" content="Çevrimdışı çeviri yapın, notları düzenleyin, görevleri Ajandaya aktarın, notlarınıza soru sorun ve fotoğraflardan nesneleri yerel olarak silin.">
+<link rel="canonical" href="https://noteelus.github.io/guide/tr/local-ai/">
+<link rel="alternate" hreflang="en" href="https://noteelus.github.io/guide/local-ai/">
+<link rel="alternate" hreflang="zh-CN" href="https://noteelus.github.io/guide/zh-cn/local-ai/">
+<link rel="alternate" hreflang="ru" href="https://noteelus.github.io/guide/ru/local-ai/">
+<link rel="alternate" hreflang="es" href="https://noteelus.github.io/guide/es/local-ai/">
+<link rel="alternate" hreflang="pt-BR" href="https://noteelus.github.io/guide/pt-br/local-ai/">
+<link rel="alternate" hreflang="fr" href="https://noteelus.github.io/guide/fr/local-ai/">
+<link rel="alternate" hreflang="tr" href="https://noteelus.github.io/guide/tr/local-ai/">
+<link rel="alternate" hreflang="x-default" href="https://noteelus.github.io/guide/local-ai/">
+<link rel="icon" type="image/png" href="/assets/favicon-64.png?v=4">
+<link rel="apple-touch-icon" href="/assets/icon-256.png?v=4">
+<meta name="theme-color" content="#FAF9F5">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Noteelus">
+<meta property="og:title" content="Yerel YZ, çeviri ve Sihirli Silgi · Noteelus Kılavuzu">
+<meta property="og:description" content="Çevrimdışı çeviri yapın, notları düzenleyin, görevleri Ajandaya aktarın, notlarınıza soru sorun ve fotoğraflardan nesneleri yerel olarak silin.">
+<meta property="og:image" content="https://noteelus.github.io/assets/og.png?v=9">
+<meta property="og:url" content="https://noteelus.github.io/guide/tr/local-ai/">
+<script>
+(function(){try{var s=localStorage.getItem("noteelus_theme");var d=s==="dark"||(s!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.setAttribute("data-theme","dark");}catch(_){if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-theme","dark");}})();
+</script>
+<link rel="stylesheet" href="/assets/site.css?v=26">
+<link rel="stylesheet" href="/assets/guide.css?v=6">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="guide-brand-wrap">
+      <button type="button" class="guide-menu-btn" data-guide-menu-btn aria-expanded="false" aria-controls="guide-sidebar" aria-label="Kılavuz menüsünü aç">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13"/></svg>
+      </button>
+      <a class="brand" href="/">
+        <picture><source type="image/webp" srcset="/assets/icon-64.webp?v=4"><img src="/assets/icon-64.png?v=4" width="28" height="28" decoding="async" alt=""></picture>
+        <span>Noteelus</span>
+      </a>
+      <a class="guide-pill" href="/guide/tr/">Kılavuz</a>
+    </div>
+    <div class="tools">
+      <button type="button" class="guide-search-trigger" data-guide-search-open aria-label="Kılavuzda ara">
+        <span class="guide-search-trigger-left">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+          <span class="guide-search-trigger-text">Kılavuzda ara…</span>
+        </span>
+        <span class="guide-search-kbd">⌘K</span>
+      </button>
+      <button type="button" class="icon-btn icon-only" data-theme-toggle data-label-light="Açık" data-label-dark="Koyu" aria-pressed="false" aria-label="Koyu" title="Açık / Koyu temayı değiştir">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg>
+      </button>
+      <div class="lang-menu" data-lang-menu><button type="button" class="lang-trigger" data-lang-trigger aria-haspopup="listbox" aria-expanded="false" aria-label="Dil" title="Dil"><svg class="lang-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><ellipse cx="8" cy="8" rx="3.1" ry="6.2"/><path d="M2 8h12M2.8 5h10.4M2.8 11h10.4"/></svg><span class="lang-name-full" data-lang-full>Türkçe</span><span class="lang-name-short" data-lang-short>TR</span><svg class="lang-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button><div class="lang-popover" data-lang-popover role="listbox" aria-label="Dil" hidden><button type="button" class="lang-option" role="option" data-lang-opt="en" aria-selected="false"><span>English</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="zh-CN" aria-selected="false"><span>简体中文</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="ru" aria-selected="false"><span>Русский</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="es" aria-selected="false"><span>Español</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="pt-BR" aria-selected="false"><span>Português (Brasil)</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="fr" aria-selected="false"><span>Français</span><span class="lang-check" aria-hidden="true">✓</span></button><button type="button" class="lang-option" role="option" data-lang-opt="tr" aria-selected="true"><span>Türkçe</span><span class="lang-check" aria-hidden="true">✓</span></button></div></div>
+      <span class="tools-sep" aria-hidden="true"></span>
+      <a class="btn small" href="/download/" data-i18n="nav.download">İndir</a>
+    </div>
+  </div>
+</header>
+
+<div class="guide-drawer-backdrop" data-guide-backdrop data-open="false"></div>
+
+<div class="guide-shell">
+  <aside class="guide-sidebar" id="guide-sidebar" data-guide-sidebar data-open="false" aria-label="Kılavuz gezintisi">
+    <div class="guide-sidebar-mobile-head">
+      <span>Noteelus Kılavuzu</span>
+      <button type="button" class="guide-sidebar-close" data-guide-sidebar-close aria-label="Kılavuz menüsünü kapat">×</button>
+    </div>
+    <nav>
+      <div class="guide-nav-group"><div class="guide-nav-heading">Buradan Başlayın</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/"><span>Noteelus&#x27;a Hoş Geldiniz</span></a></li><li><a class="guide-nav-link" href="/guide/tr/getting-started/"><span>Kurulum ve Günlük Kullanım</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Günlük Kullanım Senaryoları</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/travel-journal/"><span>Seyahat Planlayın ve Anıları Saklayın</span></a></li><li><a class="guide-nav-link" href="/guide/tr/everyday-calculators/"><span>Bütçeler, Tarifler ve Canlı Listeler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/spaces-and-organization/"><span>Alanlar, Tarayıcılar ve Hızlı Arama</span></a></li><li><a class="guide-nav-link" href="/guide/tr/weekly-agenda/"><span>Haftalık Ajanda ve Mıknatıslar</span></a></li><li><a class="guide-nav-link" href="/guide/tr/whiteboards/"><span>Sonsuz Beyaz Tahtalar</span></a></li><li><a class="guide-nav-link" href="/guide/tr/photos-and-video-editor/"><span>Fotoğraflar, Videolar ve Yardımlı Düzenleyici</span></a></li><li><a class="guide-nav-link" href="/guide/tr/comic-library/"><span>Çizgi Roman Kütüphanesi ve Okuyucu</span></a></li><li><a class="guide-nav-link" href="/guide/tr/quick-capture-and-clipboard/"><span>Menü Çubuğu Yakalama ve Pano</span></a></li><li><a class="guide-nav-link" href="/guide/tr/phone-and-sync/"><span>Bilgisayar ve Telefon Eşitleme</span></a></li><li><a class="guide-nav-link" href="/guide/tr/teamwork-and-sharing/"><span>Ekip Çalışması, Paylaşım ve Yerel Wi-Fi</span></a></li><li><a class="guide-nav-link" href="/guide/tr/ai-assistants-mcp/"><span>Yapay Zeka Asistanları (MCP)</span></a></li><li><a class="guide-nav-link" href="/guide/tr/semantic-search/"><span>Anlamsal ve Görsel Arama</span></a></li><li><a class="guide-nav-link is-active" aria-current="page" href="/guide/tr/local-ai/"><span>Yerel YZ, çeviri ve Sihirli Silgi</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">Gizlilik ve Parolalar</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/privacy-and-vaults/"><span>Özel Kilitli Klasörler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/keychain/"><span>Parolalar, 2FA Kodları ve Kartlar</span></a></li></ul></div><div class="guide-nav-group"><div class="guide-nav-heading">İleri Düzey ve Sözdizimi Başvurusu</div><ul class="guide-nav-list"><li><a class="guide-nav-link" href="/guide/tr/writing-and-formatting/"><span>Yazma, Biçimlendirme ve Not Bağlantıları</span></a></li><li><a class="guide-nav-link" href="/guide/tr/formulas-and-charts/"><span>Formüller, Alanlar ve Canlı Grafikler</span></a></li><li><a class="guide-nav-link" href="/guide/tr/live-api-blocks/"><span>Canlı Web Verisi (API Blokları)</span></a></li><li><a class="guide-nav-link" href="/guide/tr/shortcuts-and-cheatsheet/"><span>Kısayollar ve Hızlı Başvuru</span></a></li></ul></div>
+    </nav>
+  </aside>
+
+  <main class="guide-article">
+    <div class="guide-breadcrumb">Günlük Kullanım Senaryoları</div>
+    <h1>Yerel YZ, çeviri ve Sihirli Silgi</h1>
+    <p class="guide-lead">Çevrimdışı çeviri yapın, notları düzenleyin, görevleri Ajandaya aktarın, notlarınıza soru sorun ve fotoğraflardan nesneleri yerel olarak silin.</p>
+    <p>macOS, Windows ve Linux üzerinde Noteelus, tamamen bilgisayarınızda çevrimdışı çalışan isteğe bağlı yerel YZ araçları sunar: yerel çevirmen, düzenleyici yazma yardımcısı, <strong>Notlarıma sor</strong>, fotoğraflar için <strong>Sihirli Silgi</strong> ve satır içi OCR çevirisi.</p>
+<p>Bu özellikler bulut API çağrısı olmadan yerel ONNX modellerini (<strong>Qwen3-1.7B INT4</strong>, <strong>LaMa</strong>, <strong>RT-DETR-v2</strong> ve <strong>PP-OCRv5 / Apple Vision / Manga-OCR</strong>) kullanır. Paketi indirene kadar her şey kapalı kalır.</p>
+<h2 id="1-yerel-yz-paketini-etkinleştirin-ve-indirin">1. Yerel YZ paketini etkinleştirin ve indirin<a class="guide-anchor" href="#1-yerel-yz-paketini-etkinleştirin-ve-indirin" aria-label="Bağlantı: 1. Yerel YZ paketini etkinleştirin ve indirin">#</a></h2>
+<ol><li>Masaüstünde <strong>Ayarlar → Yerel çıkarım</strong> bölümünü açın.</li><li><strong>BD &amp; Comics (~1,7 GB)</strong> paketini yükleyin. Bu tek paket hem çevrimdışı çizgi roman çevirisini hem de bu sayfadaki tüm yerel YZ araçlarını etkinleştirir. Çizgi roman çevirecekseniz çeviri anahtarını da buradan açın.</li><li>İsteğe bağlı: dikey Japonca, Korece ve Çince OCR için <strong>Manga &amp; Manhwa (~535 MB)</strong> paketini ekleyin.</li></ol>
+<p>Paketi yüklemeden önce bir yerel YZ aracını açarsanız Noteelus pencere içinde tek tıkla indirme bandı gösterir. İndirilen her dosya SHA-256 özetiyle doğrulanır.</p>
+<p>Yerel ONNX çıkarımı yalnızca masaüstünde çalışır. Android ve iOS üzerinde, bilgisayarınızda oluşturulan anlamsal dizinler ve çizgi roman çevirileri Google Drive veya LAN üzerinden eşitlenir.</p>
+<h2 id="2-çevrimdışı-yerel-çevirmen">2. Çevrimdışı Yerel Çevirmen<a class="guide-anchor" href="#2-çevrimdışı-yerel-çevirmen" aria-label="Bağlantı: 2. Çevrimdışı Yerel Çevirmen">#</a></h2>
+<p>Otomatik kaynak dil algılama, dil değiştirme, panodan yapıştırma, <strong>OCR görsel</strong>, kopyalama ve <strong>Not olarak kaydet</strong> seçenekleriyle 14 dil arasında çeviri yapın.</p>
+<p><strong>Yerel Çevirmen</strong> aracını şu noktalardan açabilirsiniz:</p>
+<ul><li><strong>Hızlı arama (<code>⌘P</code> / <code>Ctrl+P</code>)</strong>: <strong>Yerel Çevirmen</strong> öğesini seçin.</li><li><strong>Düzenleyici araç çubuğu</strong>: <strong>Yerel YZ</strong>, ardından <strong>Yerel Çevirmen</strong> seçeneğine tıklayın.</li><li><strong>Menü çubuğu / sistem tepsisi</strong>: <code>#</code> simgesine sol tıklayıp <strong>Yerel Çevirmen</strong> öğesini açın.</li><li><strong>Tiny Noteelus</strong>: etkin sekmedeki metni çevirmek için <strong>Yerel Çevirmen</strong> düğmesine tıklayın.</li><li><strong>Pano geçmişi</strong>: kopyalanan herhangi bir metin veya görseldeki çeviri düğmesine tıklayın (görseller önce yerel OCR ile okunur).</li></ul>
+<h2 id="3-yazma-yardımcısı-ve-not-düzenleme">3. Yazma yardımcısı ve not düzenleme<a class="guide-anchor" href="#3-yazma-yardımcısı-ve-not-düzenleme" aria-label="Bağlantı: 3. Yazma yardımcısı ve not düzenleme">#</a></h2>
+<p>Düzenleyici araç çubuğunda <strong>Yerel YZ</strong> menüsünü açarak seçili metni, geçerli paragrafı veya tüm notu işleyebilirsiniz:</p>
+<ul><li><strong>Seçimi / paragrafı çevir</strong>: çeviriyi önizleyin, yerinde değiştirin veya altına iki dilli olarak ekleyin.</li><li><strong>Tüm notu çevir</strong>: Noteelus biçimlendirmesini koruyarak blok blok çeviri yapar. Notu değiştirebilir veya <strong>Yeni kopya not</strong> oluşturabilirsiniz.</li><li><strong>Yazım ve dilbilgisi düzeltme</strong>: yazım hatalarını ve anlatım bozukluklarını giderir.</li><li><strong>Yeniden yaz</strong>: <strong>Daha kısa</strong>, <strong>Daha açık</strong> veya <strong>Daha resmi</strong> seçeneklerini kullanın.</li><li><strong>Yapıştırılan / OCR metni temizle</strong>: gereksiz satır sonlarını ve tanıma hatalarını temizler.</li><li><strong>Ana noktaları özetle</strong>: uzun notları kısa madde listesine dönüştürür.</li><li><strong>Toplantı notlarını yapılandır</strong>: ham notları net bölümlere ayırır.</li><li><strong>Görevleri çıkar → Ajanda</strong>: eyleme geçirilebilir görevleri, tarihleri ve öncelikleri algılar ve seçtiklerinizi <a href="/guide/tr/weekly-agenda/">Haftalık Ajanda</a> içine ekler.</li><li><strong>Otomatik düzenle (başlık, özet, etiketler)</strong>: başlık, kısa özet ve etiket önerip tek tıkla uygular.</li></ul>
+<h2 id="4-notlarıma-sor-yerel-mini-rag">4. Notlarıma sor (Yerel Mini-RAG)<a class="guide-anchor" href="#4-notlarıma-sor-yerel-mini-rag" aria-label="Bağlantı: 4. Notlarıma sor (Yerel Mini-RAG)">#</a></h2>
+<p><kbd>⌘P</kbd> (Windows ve Linux için <kbd>Ctrl+P</kbd>) tuşlarına basın, notlarınızla ilgili doğal dilde bir soru yazın ve <strong>Notlarıma sor</strong> seçeneğine tıklayın.</p>
+<p>Noteelus, <a href="/guide/tr/semantic-search/">Anlamsal ve Görsel Arama</a> (EmbeddingGemma 2) ile sözcüksel aramayı birleştirerek ilgili pasajları toplar ve Qwen3-1.7B ile yerel bir yanıt üretir. Yanıtın altındaki tıklanabilir kaynak etiketleri ilgili notu doğrudan açar.</p>
+<h2 id="5-fotoğraflarda-sihirli-silgi-lama">5. Fotoğraflarda Sihirli Silgi (LaMa)<a class="guide-anchor" href="#5-fotoğraflarda-sihirli-silgi-lama" aria-label="Bağlantı: 5. Fotoğraflarda Sihirli Silgi (LaMa)">#</a></h2>
+<p>LaMa kullanarak fotoğraflardaki istenmeyen nesneleri veya metinleri yerel olarak silin:</p>
+<ol><li>Nottaki bir fotoğrafın <strong>•••</strong> menüsünü açıp <strong>Görseli düzenle</strong> seçeneğine tıklayın (veya masaüstünde fotoğraf düzenleyicisinden aracı açın).</li><li><strong>Sihirli Silgi</strong> aracını seçin ve <strong>Fırça</strong> boyutunu ayarlayın.</li><li>Silmek istediğiniz öğenin veya metnin üzerini boyayıp <strong>Sil</strong> düğmesine tıklayın.</li><li>Geri almak için <strong>Silmeyi geri al</strong>, yeniden çizmek için <strong>Maskeyi temizle</strong> seçeneğini kullanın.</li></ol>
+<h2 id="6-ocr-çevirisi-hızlı-yakalama-ve-çizgi-romanlar">6. OCR çevirisi, hızlı yakalama ve çizgi romanlar<a class="guide-anchor" href="#6-ocr-çevirisi-hızlı-yakalama-ve-çizgi-romanlar" aria-label="Bağlantı: 6. OCR çevirisi, hızlı yakalama ve çizgi romanlar">#</a></h2>
+<ul><li><strong>Notlardaki görseller</strong>: <strong>••• → Metni çıkar</strong> bölümünü açın ve satır içi <strong>Çevir</strong> çubuğuyla tanınan metni çevirip <strong>Kopyala</strong> veya <strong>Çeviriyi ekle</strong> seçeneğini kullanın.</li><li><strong>Yakalama sonrası önizleme kartı</strong>: ekran görüntüsünde <strong>OCR ve Çevir</strong> düğmesiyle metni doğrudan okuyup çevirebilirsiniz.</li><li><strong>Hızlı not penceresi</strong>: kaydetmeden önce <strong>Otomatik düzenle</strong> ve <strong>Çevir</strong> seçeneklerini kullanın.</li><li><strong>Çizgi roman çevirisi</strong>: aynı yerel YZ paketi <a href="/guide/tr/comic-library/">Çizgi Roman Kitaplığı ve Okuyucu</a> içindeki çevrimdışı balon çevirisi, VO/VF geçişi ve rötuş özelliklerini çalıştırır.</li></ul>
+<h2 id="7-gizlilik-ve-kilitli-klasörler">7. Gizlilik ve kilitli klasörler<a class="guide-anchor" href="#7-gizlilik-ve-kilitli-klasörler" aria-label="Bağlantı: 7. Gizlilik ve kilitli klasörler">#</a></h2>
+<ul><li><strong>%100 yerel işleme</strong>: metinler, ekran görüntüleri, fotoğraflar ve sorular bilgisayarınızda işlenir ve harici bir YZ sunucusuna gönderilmez.</li><li><strong>Mühürlü ve kilitli klasörler</strong>: kilitli kapsayıcılara dokunulmaz. Şifreli klasörlere ait önbellekler şifreli kalır ve kilitlendiğinde temizlenir.</li></ul>
+<aside class="callout is-tip"><div class="callout-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6c.4.3.7.8.7 1.3v.6h3.6v-.6c0-.5.3-1 .7-1.3A4.2 4.2 0 0 0 8 1.8z"/><path d="M6.4 13.5h3.2"/></svg><span>İstediğiniz zaman kolayca kaldırın</span></div><p>İndirilen model paketlerini veya çeviri önbelleklerini notlarınıza ve eklerinize dokunmadan istediğiniz zaman <strong>Ayarlar → Yerel çıkarım</strong> bölümünden silebilirsiniz.</p></aside>
+    <nav class="guide-pager" aria-label="Kılavuz sayfaları">
+      <a class="pager-card" href="/guide/tr/semantic-search/"><span class="pager-dir">← Önceki</span><span class="pager-title">Anlamsal ve Görsel Arama</span></a>
+      <a class="pager-card is-next" href="/guide/tr/privacy-and-vaults/"><span class="pager-dir">Sonraki →</span><span class="pager-title">Özel Kilitli Klasörler</span></a>
+    </nav>
+  </main>
+
+  <aside class="guide-toc" aria-label="Bu sayfada"><div class="guide-toc-title">Bu sayfada</div><ul class="guide-toc-list"><li><a class="guide-toc-link" href="#1-yerel-yz-paketini-etkinleştirin-ve-indirin">1. Yerel YZ paketini etkinleştirin ve indirin</a></li><li><a class="guide-toc-link" href="#2-çevrimdışı-yerel-çevirmen">2. Çevrimdışı Yerel Çevirmen</a></li><li><a class="guide-toc-link" href="#3-yazma-yardımcısı-ve-not-düzenleme">3. Yazma yardımcısı ve not düzenleme</a></li><li><a class="guide-toc-link" href="#4-notlarıma-sor-yerel-mini-rag">4. Notlarıma sor (Yerel Mini-RAG)</a></li><li><a class="guide-toc-link" href="#5-fotoğraflarda-sihirli-silgi-lama">5. Fotoğraflarda Sihirli Silgi (LaMa)</a></li><li><a class="guide-toc-link" href="#6-ocr-çevirisi-hızlı-yakalama-ve-çizgi-romanlar">6. OCR çevirisi, hızlı yakalama ve çizgi romanlar</a></li><li><a class="guide-toc-link" href="#7-gizlilik-ve-kilitli-klasörler">7. Gizlilik ve kilitli klasörler</a></li></ul></aside>
+</div>
+
+<dialog class="guide-search-dialog" data-guide-search-dialog aria-label="Noteelus Kullanım Kılavuzunda Ara">
+  <div class="guide-search-box">
+    <div class="guide-search-input-row">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.7 10.7L14 14"/></svg>
+      <input type="search" class="guide-search-input" data-guide-search-input placeholder="Özellik, formül, harita, kısayol ara…" autocomplete="off" spellcheck="false">
+      <button type="button" class="guide-search-close" data-guide-search-close>ESC</button>
+    </div>
+    <div class="guide-search-results" data-guide-search-results role="listbox"></div>
+  </div>
+</dialog>
+
+<footer class="site-footer">
+  <nav class="foot-links">
+    <a href="/" data-i18n="foot.home">Ana sayfa</a>
+    <a href="/guide/tr/" data-i18n="nav.guide">Rehber</a>
+    <a href="/community/" data-i18n="nav.community">Topluluk</a>
+    <a href="/download/" data-i18n="nav.download">İndir</a>
+    <a href="/release-notes/" data-i18n="nav.updates">Yenilikler</a>
+    <a href="/privacy.html" data-i18n="foot.priv">Gizlilik Politikası</a>
+    <a href="/terms.html" data-i18n="foot.terms">Kullanım Koşulları</a>
+    <a href="https://github.com/Noteelus/noteelus.github.io">GitHub</a>
+    <a href="mailto:noteelus-support@googlegroups.com">noteelus-support@googlegroups.com</a>
+  </nav>
+  <div>© 2026 Noteelus</div>
+</footer>
+
+<script src="/assets/i18n.js?v=20" defer></script>
+<script src="/assets/site.js?v=22" defer></script>
+<script src="/assets/guide.js?v=2" defer></script>
+</body>
+</html>

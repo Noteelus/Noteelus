@@ -22,6 +22,7 @@ Everything is stored locally on your computer or phone. You do not need to creat
 - [Teamwork, Sharing & Local Wi-Fi](/guide/teamwork-and-sharing/) | Share a trip plan with a link, email notes, send files over LAN, or co-edit live on the same Wi-Fi with LAN Spaces.
 - [AI Assistants (MCP)](/guide/ai-assistants-mcp/) | Connect Claude, Cursor, Gemini CLI, or Antigravity locally to search and edit notes, formulas, agenda items, and attachments.
 - [Semantic & Visual Search](/guide/semantic-search/) | Find notes, PDFs, photos, videos, audio, and clipboard items by meaning on your computer, and browse your Notes Map on desktop and phone.
+- [Local AI, Translation & Magic Eraser](/guide/local-ai/) | Translate text offline, polish notes, extract tasks to the Agenda, ask questions to your notes, and erase photo objects locally on desktop.
 - [Private Locked Folders](/guide/privacy-and-vaults/) | Lock passports, tax documents, and personal journals behind a password or biometrics.
 - [Passwords, 2FA Codes & Cards](/guide/keychain/) | Save logins, 6-digit 2FA codes, and payment cards with Android Autofill and desktop Auto-type.
 :::

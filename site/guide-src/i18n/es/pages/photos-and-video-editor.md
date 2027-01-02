@@ -7,7 +7,7 @@ Suelta fotos, GIF animados, vídeos, notas de voz y PDF directamente en cualquie
 - **Importación rápida**: Arrastra archivos a una nota, pega una captura desde el portapapeles o haz clic en **Multimedia** en la barra de herramientas.
 - **Galerías lado a lado**: Coloca dos o más fotos en la misma línea para organizarlas en una galería horizontal limpia.
 - **GIF animados**: Se reproducen directamente en la nota. Pasa el cursor o toca un GIF para pausarlo o reanudarlo, o desactiva la reproducción automática en *Ajustes → Apariencia*.
-- **Extrae el texto de una imagen**: Abre el menú **•••** de la imagen y elige **Extraer el texto**. Noteelus la lee en tu dispositivo, muestra el texto para que puedas corregirlo y luego lo inserta debajo de la imagen o lo copia. En Android lee el alfabeto latino, y también chino si el teléfono está en chino. En Linux, instala antes Tesseract.
+- **Extrae el texto de una imagen**: Abre el menú **•••** de la imagen y elige **Extraer el texto**. Noteelus la lee en tu dispositivo, muestra el texto para que puedas corregirlo y luego lo inserta debajo de la imagen o lo copia. En ordenador, con el paquete de [IA local](/guide/local-ai/) instalado, también puedes traducir el texto extraído dentro del mismo cuadro. En Android lee el alfabeto latino, y también chino si el teléfono está en chino. En Linux, instala antes Tesseract.
 - **Reutiliza sin duplicados**: Al usar la misma imagen o PDF en varias notas se guarda una sola copia. En **Adjuntar archivo(s)**, haz clic en **Usar archivos anteriores** para elegir cualquier archivo que ya esté en tu espacio de trabajo.
 
 ## Editor de fotos asistido
@@ -17,6 +17,7 @@ Activa **Editar antes de importar** dentro de **Adjuntar archivo(s)** para ajust
 - Arrastra el marco de recorte libremente o elige una proporción predefinida (**Original**, **1:1**, **16:9**, **4:3** o **3:2**).
 - Gira 90° a la izquierda o a la derecha, voltea horizontal o verticalmente y comprueba el tamaño final en vivo.
 - Escribe una leyenda opcional debajo de la vista previa antes de hacer clic en **Añadir**.
+- **Borrador mágico (ordenador)**: En una foto de una nota, abre **••• → Editar imagen**, activa **Borrador mágico** y pinta sobre un objeto o texto para borrarlo en local con LaMa. Consulta [IA local, traducción y Borrador mágico](/guide/local-ai/).
 
 ::media{light="/assets/guide/guide-image-editor.jpg?v=3" dark="/assets/guide/guide-image-editor-dark.jpg?v=3" alt="Editor de fotos asistido de Noteelus mostrando una foto del atardecer en Lisboa con marco de recorte interactivo, proporciones predefinidas y botones de giro y volteo." caption="Recorta, gira, voltea y añade leyendas a las fotos antes de insertarlas en una nota."}
 

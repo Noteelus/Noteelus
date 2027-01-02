@@ -40,6 +40,8 @@ Noteelus `.cbz`, `.cbr`, `.cb7`, `.cbt` ve `.pdf` dosyalarını açar.
 - **Geçiş, önizleme, rötuş ve silme**: Orijinal ile çeviri katmanı arasında geçiş için `V` tuşuna basın, orijinali görmek için `O` tuşunu basılı tutun, yazı stilini değiştirin, balonları düzenleyin veya kayıtlı çeviriyi tek tıkla silin.
 - **Dışa aktarma ve mobil görüntüleme**: Okuyucudan bağımsız bir çevrilmiş `.cbz` kopyası dışa aktarın. Telefon ve tabletler, model çalıştırmadan Google Drive veya yerel Wi-Fi (LAN) üzerinden eşitlenen çeviri katmanlarını görüntüler.
 
+**BD & Comics** paketini yüklemek, [Yerel YZ, çeviri ve Sihirli Silgi](/guide/local-ai/) sayfasında anlatılan çevrimdışı çevirmeni, yazma yardımcısını, **Notlarıma sor** aracını ve **Sihirli Silgi** özelliğini de açar.
+
 ## Drive Eşitleme, LAN Akışı ve Yedekler
 
 - **Google Drive eşitleme**: Okuma ilerlemesi, yer imleri, favoriler ve üstveriler (`comics-state.json`), harici klasör katalogları (`comics-catalog.json`) ve anlamsal vektörler (`comic-semantic-index.nidx`) otomatik eşitlenir.
