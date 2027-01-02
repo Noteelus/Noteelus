@@ -2015,9 +2015,6 @@ fun ComicLibraryWorkspace(
             },
             onOpenHiddenPasswordDialog = hiddenLock?.let { { mode -> hiddenPasswordDialogMode = mode } },
             onUnhideRule = hiddenStore?.let { store -> { key -> store.unhide(key) } },
-            onHideSource = hiddenStore?.let { _ ->
-                { source -> requestHideRule(hiddenSourceKey(source.displayName), source.displayName) }
-            },
             onDismiss = { sourcesDialogOpen = false },
         )
     }

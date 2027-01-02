@@ -69,6 +69,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTria
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Eye
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderPlus
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Link
@@ -176,7 +177,6 @@ import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
 import com.melanoxy.noteelus.core.resources.comic_drive_cancel_request
 import com.melanoxy.noteelus.core.resources.comic_hidden_empty_rules
-import com.melanoxy.noteelus.core.resources.comic_hidden_hide_collection
 import com.melanoxy.noteelus.core.resources.comic_hidden_kind_collection
 import com.melanoxy.noteelus.core.resources.comic_hidden_kind_comic
 import com.melanoxy.noteelus.core.resources.comic_hidden_kind_series
@@ -313,7 +313,6 @@ internal fun ComicSourcesDialog(
     onToggleHiddenSystemUnlock: ((Boolean) -> Unit)? = null,
     onOpenHiddenPasswordDialog: ((ComicHiddenPasswordDialogMode) -> Unit)? = null,
     onUnhideRule: ((String) -> Unit)? = null,
-    onHideSource: ((ComicExternalSource) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -416,6 +415,14 @@ internal fun ComicSourcesDialog(
 
                         when {
                             sources.isNotEmpty() -> {
+                                val toggleRevealHidden: (() -> Unit)? = when {
+                                    isHiddenUnlocked && onLockHidden != null -> onLockHidden
+                                    !isHiddenUnlocked && hiddenNeedsPasswordSetup && onOpenHiddenPasswordDialog != null -> {
+                                        { onOpenHiddenPasswordDialog(ComicHiddenPasswordDialogMode.Setup) }
+                                    }
+                                    !isHiddenUnlocked && onRequestRevealHidden != null -> onRequestRevealHidden
+                                    else -> null
+                                }
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     for (source in sources) {
                                         ComicSourceRow(
@@ -424,7 +431,8 @@ internal fun ComicSourcesDialog(
                                             enabled = !isIndexing,
                                             onRescan = { onRescanSource(source.id) },
                                             onRemove = { onRemoveSource(source.id) },
-                                            onHide = onHideSource?.let { fn -> { fn(source) } },
+                                            isHiddenUnlocked = isHiddenUnlocked,
+                                            onToggleRevealHidden = toggleRevealHidden,
                                         )
                                     }
                                 }
@@ -2233,7 +2241,8 @@ private fun ComicSourceRow(
     enabled: Boolean,
     onRescan: () -> Unit,
     onRemove: () -> Unit,
-    onHide: (() -> Unit)? = null,
+    isHiddenUnlocked: Boolean = false,
+    onToggleRevealHidden: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val shape = RoundedCornerShape(10.dp)
@@ -2304,14 +2313,14 @@ private fun ComicSourceRow(
                     tint = if (enabled) colors.icon else colors.textHint,
                 )
             }
-            if (onHide != null) {
+            if (onToggleRevealHidden != null) {
                 NoteeIconButton(
-                    icon = ComicEyeOffIcon,
-                    onClick = onHide,
-                    tooltip = Res.string.comic_hidden_hide_collection,
+                    icon = if (isHiddenUnlocked) ActionbarIconPack.Eye else ComicEyeOffIcon,
+                    onClick = onToggleRevealHidden,
+                    tooltip = if (isHiddenUnlocked) Res.string.comic_hidden_lock_now else Res.string.comic_hidden_reveal_button,
                     size = 32.dp,
                     iconSize = 15.dp,
-                    tint = colors.textMuted,
+                    tint = if (isHiddenUnlocked) colors.accent else colors.textMuted,
                 )
             }
             if (!isLan) {
