@@ -150,8 +150,9 @@ class ContinueReadingCarouselTest {
             settleFrames(scene)
 
             assertNotNull(buttonBoundsByAnyText(scene, "Resume", "Reprendre"), "Expected primary Resume/Reprendre CTA")
-            val detailsBounds = buttonBoundsByAnyText(scene, "Details", "Fiche")
+            val detailsBounds = buttonBoundsByAnyContentDescription(scene, "Details", "Fiche")
             assertNotNull(detailsBounds, "Expected secondary Details/Fiche CTA")
+            assertNull(boundsByAnyText(scene, "Details", "Fiche"), "Details/Fiche button should be icon-only without visible text")
             assertNotNull(
                 buttonBoundsByAnyContentDescription(scene, "More options", "Plus d'options"),
                 "Expected top-right overflow menu button",
@@ -307,14 +308,14 @@ class ContinueReadingCarouselTest {
         }.use { scene ->
             settleFrames(scene)
             val detailsBounds = assertNotNull(
-                buttonBoundsByAnyText(scene, "Details", "Fiche"),
+                buttonBoundsByAnyContentDescription(scene, "Details", "Fiche"),
                 "Expected Details/Fiche CTA on hero card",
             )
             scene.clickAt(detailsBounds.center.x, detailsBounds.center.y)
             settleFrames(scene)
             assertEquals(0, openedInReader, "Opening series details must not launch the reader")
             assertNull(
-                buttonBoundsByAnyText(scene, "Details", "Fiche"),
+                buttonBoundsByAnyContentDescription(scene, "Details", "Fiche"),
                 "Expected carousel to be replaced by series detail view",
             )
             assertTrue(
@@ -346,14 +347,14 @@ class ContinueReadingCarouselTest {
         }.use { scene ->
             settleFrames(scene)
             val detailsBounds = assertNotNull(
-                buttonBoundsByAnyText(scene, "Details", "Fiche"),
+                buttonBoundsByAnyContentDescription(scene, "Details", "Fiche"),
                 "Expected Details/Fiche CTA on standalone hero card",
             )
             scene.clickAt(detailsBounds.center.x, detailsBounds.center.y)
             settleFrames(scene)
             assertEquals(0, standaloneOpened, "Opening standalone details must not launch the reader")
             assertNull(
-                buttonBoundsByAnyText(scene, "Details", "Fiche"),
+                buttonBoundsByAnyContentDescription(scene, "Details", "Fiche"),
                 "Expected carousel to be replaced by detail view",
             )
             assertNotNull(

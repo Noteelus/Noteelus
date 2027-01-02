@@ -176,6 +176,27 @@ val ComicInfoIcon: ImageVector by lazy {
     }
 }
 
+/** Simple detail sheet / card ("fiche") icon for opening comic or series details. */
+val ComicSheetIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicSheet") {
+        // Rounded vertical sheet / card
+        moveTo(7f, 3.5f)
+        lineTo(17f, 3.5f)
+        arcTo(2f, 2f, 0f, false, true, 19f, 5.5f)
+        lineTo(19f, 18.5f)
+        arcTo(2f, 2f, 0f, false, true, 17f, 20.5f)
+        lineTo(7f, 20.5f)
+        arcTo(2f, 2f, 0f, false, true, 5f, 18.5f)
+        lineTo(5f, 5.5f)
+        arcTo(2f, 2f, 0f, false, true, 7f, 3.5f)
+        close()
+        // Three clean horizontal detail lines (last line shorter)
+        moveTo(8.5f, 8.5f); lineTo(15.5f, 8.5f)
+        moveTo(8.5f, 12f); lineTo(15.5f, 12f)
+        moveTo(8.5f, 15.5f); lineTo(13f, 15.5f)
+    }
+}
+
 val ComicSeriesStackIcon: ImageVector by lazy {
     comicStrokeIcon("ComicSeriesStack") {
         moveTo(4f, 7f); lineTo(15f, 7f); lineTo(15f, 20f); lineTo(4f, 20f); close()

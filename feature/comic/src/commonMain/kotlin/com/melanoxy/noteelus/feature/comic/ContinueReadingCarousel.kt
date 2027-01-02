@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.melanoxy.noteelus.core.designsystem.components.NoteeTooltip
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
@@ -787,6 +788,7 @@ private fun HeroEditorialPanel(
     val detailsInteraction = remember(entry.id) { MutableInteractionSource() }
     val detailsHovered by detailsInteraction.collectIsHoveredAsState()
     val moreOptionsDesc = stringResource(Res.string.a11y_toolbar_more)
+    val detailsDesc = stringResource(Res.string.comic_continue_view_details)
     val markReadLabel = stringResource(Res.string.comic_continue_mark_read)
     val putBackLabel = stringResource(Res.string.comic_continue_put_back_title)
     val ignoreLabel = stringResource(
@@ -1046,35 +1048,27 @@ private fun HeroEditorialPanel(
                 } else {
                     if (detailsHovered) colors.insetBg else colors.insetBgSoft
                 }
-                Row(
-                    modifier = Modifier
-                        .height(if (isCompact) 30.dp else 34.dp)
-                        .clip(detailsShape)
-                        .background(detailsBg)
-                        .border(1.dp, colors.cardBorder, detailsShape)
-                        .hoverable(detailsInteraction)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(enabled = interactive, role = Role.Button, onClick = onOpenDetails)
-                        .padding(horizontal = if (isCompact) 10.dp else 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(
-                        imageVector = ComicInfoIcon,
-                        contentDescription = null,
-                        tint = colors.textMuted,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Text(
-                        text = stringResource(Res.string.comic_continue_view_details),
-                        color = colors.text,
-                        maxLines = 1,
-                        softWrap = false,
-                        style = NoteeStyle().copy(
-                            fontSize = if (isCompact) 11.5.sp else 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
+                val detailsSize = if (isCompact) 30.dp else 34.dp
+                NoteeTooltip(labelResourceId = if (interactive) Res.string.comic_continue_view_details else null) {
+                    Box(
+                        modifier = Modifier
+                            .size(detailsSize)
+                            .clip(detailsShape)
+                            .background(detailsBg)
+                            .border(1.dp, colors.cardBorder, detailsShape)
+                            .hoverable(detailsInteraction)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics { contentDescription = detailsDesc }
+                            .clickable(enabled = interactive, role = Role.Button, onClick = onOpenDetails),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ComicSheetIcon,
+                            contentDescription = null,
+                            tint = if (detailsHovered) colors.text else colors.textMuted,
+                            modifier = Modifier.size(if (isCompact) 15.dp else 16.dp),
+                        )
+                    }
                 }
             }
         }
