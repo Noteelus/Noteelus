@@ -3146,7 +3146,7 @@
     <string name="comic_tr_settings_status_downloading">正在下载（%1$d%%）…</string>
     <string name="comic_tr_settings_status_needs_install">需要下载资源包</string>
     <string name="comic_tr_settings_status_disabled">已停用</string>
-    <string name="comic_tr_settings_bundle_base_title">漫画与 BD（约 960 MB）</string>
+    <string name="comic_tr_settings_bundle_base_title">漫画与 BD（约 1.7 GB）</string>
     <string name="comic_tr_settings_bundle_base_desc">气泡检测与离线翻译。</string>
     <string name="comic_tr_settings_bundle_manga_title">日漫与韩漫（约 535 MB）</string>
     <string name="comic_tr_settings_bundle_manga_desc">日文、韩文和中文。</string>
@@ -3155,8 +3155,9 @@
     <string name="comic_tr_settings_llm_auto_title">使用 %1$s 增强翻译</string>
     <string name="comic_tr_settings_llm_auto_desc">使用本地 AI 生成更自然的对话（不可用时自动回退至内置翻译器）。</string>
     <string name="comic_tr_settings_advanced_toggle">高级选项</string>
-    <string name="comic_tr_popover_install_base">安装漫画资源包（约 960 MB）</string>
+    <string name="comic_tr_popover_install_base">安装漫画资源包（约 1.7 GB）</string>
     <string name="comic_tr_popover_install_manga">添加日漫扩展包（约 535 MB）</string>
+    <string name="comic_tr_action_delete">删除翻译</string>
     <string name="settings_section_local_ai">本地推理</string>
     <string name="settings_subtitle_local_ai">语义搜索与漫画翻译</string>
 </resources>

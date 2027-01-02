@@ -31,9 +31,9 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.comic_tr_action_cancel
+import com.melanoxy.noteelus.core.resources.comic_tr_action_delete
 import com.melanoxy.noteelus.core.resources.comic_tr_action_edit_page
 import com.melanoxy.noteelus.core.resources.comic_tr_action_export_cbz
-import com.melanoxy.noteelus.core.resources.comic_tr_action_next10
 import com.melanoxy.noteelus.core.resources.comic_tr_action_page
 import com.melanoxy.noteelus.core.resources.comic_tr_action_pause
 import com.melanoxy.noteelus.core.resources.comic_tr_action_resume
@@ -77,6 +77,7 @@ internal fun ComicTranslationPopover(
     sfxMode: SfxDisplayMode,
     jobState: ComicTranslationJobState?,
     hasCurrentPageTranslation: Boolean,
+    hasAnyTranslation: Boolean = hasCurrentPageTranslation,
     isTranslatingCurrentPage: Boolean,
     statusMessage: String?,
     onToggleShowTranslated: (Boolean) -> Unit,
@@ -85,12 +86,12 @@ internal fun ComicTranslationPopover(
     onFontPresetChange: (ComicFontPreset) -> Unit,
     onSfxModeChange: (SfxDisplayMode) -> Unit,
     onTranslatePage: () -> Unit,
-    onTranslateNext10: () -> Unit,
     onTranslateVolume: () -> Unit,
     onPauseResume: () -> Unit,
     onCancelJob: () -> Unit,
     onEditPage: () -> Unit,
     onExportCbz: () -> Unit,
+    onDeleteTranslation: () -> Unit = {},
     onInstallBaseBundle: () -> Unit = {},
     onCancelBaseBundle: () -> Unit = {},
     onInstallMangaPack: () -> Unit = {},
@@ -273,7 +274,7 @@ internal fun ComicTranslationPopover(
                 }
             }
 
-            // Actions
+            // Actions: single page or whole volume
             if (settings.isDesktopEngineSupported) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -287,20 +288,13 @@ internal fun ComicTranslationPopover(
                         onClick = onTranslatePage,
                     )
                     ActionPillButton(
-                        label = stringResource(Res.string.comic_tr_action_next10),
+                        label = stringResource(Res.string.comic_tr_action_volume),
                         primary = false,
                         enabled = settings.canTranslateOnDevice,
                         modifier = Modifier.weight(1f),
-                        onClick = onTranslateNext10,
+                        onClick = onTranslateVolume,
                     )
                 }
-                ActionPillButton(
-                    label = stringResource(Res.string.comic_tr_action_volume),
-                    primary = false,
-                    enabled = settings.canTranslateOnDevice,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onTranslateVolume,
-                )
             }
 
             if (jobState != null && (jobState.isRunning || jobState.errorMessage != null)) {
@@ -403,8 +397,8 @@ internal fun ComicTranslationPopover(
                 }
             }
 
-            // Retouch & Export
-            if (hasCurrentPageTranslation || settings.isDesktopEngineSupported) {
+            // Retouch, Export & Delete
+            if (hasAnyTranslation || settings.isDesktopEngineSupported) {
                 HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -421,9 +415,31 @@ internal fun ComicTranslationPopover(
                         ActionPillButton(
                             label = stringResource(Res.string.comic_tr_action_export_cbz),
                             primary = false,
-                            enabled = true,
+                            enabled = hasAnyTranslation,
                             modifier = Modifier.weight(1f),
                             onClick = onExportCbz,
+                        )
+                    }
+                }
+                if (hasAnyTranslation) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0x28EF4444))
+                            .clickable(onClick = onDeleteTranslation)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.comic_tr_action_delete),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFFCA5A5),
+                            ),
                         )
                     }
                 }

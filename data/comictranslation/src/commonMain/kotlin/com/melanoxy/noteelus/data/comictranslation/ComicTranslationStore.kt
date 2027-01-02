@@ -486,6 +486,33 @@ class ComicTranslationStore(
         byteStore.totalSizeBytes("")
     }
 
+    suspend fun deleteTranslation(
+        comicKey: String,
+        targetLang: String? = null,
+        sealedContainerUuid: String? = null,
+    ): Boolean = withContext(IoDispatcher) {
+        if (!isValidTranslationComicKey(comicKey)) return@withContext false
+        val path = if (targetLang != null) {
+            val lang = normalizeTranslationLangCode(targetLang)
+            langDir(comicKey, lang, sealedContainerUuid) ?: return@withContext false
+        } else {
+            comicDir(comicKey, sealedContainerUuid) ?: return@withContext false
+        }
+        mutex.withLock {
+            byteStore.deletePath(path)
+            if (sealedContainerUuid != null) {
+                val prefix = if (targetLang != null) {
+                    "$sealedContainerUuid|$comicKey|${normalizeTranslationLangCode(targetLang)}|"
+                } else {
+                    "$sealedContainerUuid|$comicKey|"
+                }
+                sealedPageCache.keys.removeAll { it.startsWith(prefix) }
+                sealedPatchCache.keys.removeAll { it.startsWith(prefix) }
+            }
+            true
+        }
+    }
+
     suspend fun clearCache(comicKey: String? = null, targetLang: String? = null) = withContext(IoDispatcher) {
         mutex.withLock {
             when {

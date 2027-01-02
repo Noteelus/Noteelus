@@ -3177,7 +3177,7 @@
     <string name="comic_tr_settings_status_downloading">Descargando (%1$d%%)…</string>
     <string name="comic_tr_settings_status_needs_install">Paquete necesario</string>
     <string name="comic_tr_settings_status_disabled">Desactivado</string>
-    <string name="comic_tr_settings_bundle_base_title">Cómics y BD (~960 MB)</string>
+    <string name="comic_tr_settings_bundle_base_title">Cómics y BD (~1,7 GB)</string>
     <string name="comic_tr_settings_bundle_base_desc">Bocadillos y traducción sin conexión.</string>
     <string name="comic_tr_settings_bundle_manga_title">Manga y Manhwa (~535 MB)</string>
     <string name="comic_tr_settings_bundle_manga_desc">Japonés, coreano y chino.</string>
@@ -3186,8 +3186,9 @@
     <string name="comic_tr_settings_llm_auto_title">Mejorar con %1$s</string>
     <string name="comic_tr_settings_llm_auto_desc">Usa tu IA local para diálogos más naturales (vuelve automáticamente al traductor integrado si no está disponible).</string>
     <string name="comic_tr_settings_advanced_toggle">Opciones avanzadas</string>
-    <string name="comic_tr_popover_install_base">Instalar paquete de cómics (~960 MB)</string>
+    <string name="comic_tr_popover_install_base">Instalar paquete de cómics (~1,7 GB)</string>
     <string name="comic_tr_popover_install_manga">Añadir paquete Manga (~535 MB)</string>
+    <string name="comic_tr_action_delete">Eliminar traducción</string>
     <string name="settings_section_local_ai">Inferencia local</string>
     <string name="settings_subtitle_local_ai">Búsqueda semántica y traducción de cómics</string>
 </resources>

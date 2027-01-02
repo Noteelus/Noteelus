@@ -3239,7 +3239,7 @@
     <string name="comic_tr_settings_status_downloading">Загрузка (%1$d%%)…</string>
     <string name="comic_tr_settings_status_needs_install">Нужен пакет</string>
     <string name="comic_tr_settings_status_disabled">Отключено</string>
-    <string name="comic_tr_settings_bundle_base_title">Комиксы и BD (~960 МБ)</string>
+    <string name="comic_tr_settings_bundle_base_title">Комиксы и BD (~1,7 ГБ)</string>
     <string name="comic_tr_settings_bundle_base_desc">Облачка и офлайн-перевод.</string>
     <string name="comic_tr_settings_bundle_manga_title">Манга и манхва (~535 МБ)</string>
     <string name="comic_tr_settings_bundle_manga_desc">Японский, корейский и китайский.</string>
@@ -3248,8 +3248,9 @@
     <string name="comic_tr_settings_llm_auto_title">Улучшить с помощью %1$s</string>
     <string name="comic_tr_settings_llm_auto_desc">Использует локальный ИИ для более естественных диалогов (при недоступности автоматически переходит на встроенный переводчик).</string>
     <string name="comic_tr_settings_advanced_toggle">Дополнительные параметры</string>
-    <string name="comic_tr_popover_install_base">Установить пакет комиксов (~960 МБ)</string>
+    <string name="comic_tr_popover_install_base">Установить пакет комиксов (~1,7 ГБ)</string>
     <string name="comic_tr_popover_install_manga">Добавить пакет манги (~535 МБ)</string>
+    <string name="comic_tr_action_delete">Удалить перевод</string>
     <string name="settings_section_local_ai">Локальный инференс</string>
     <string name="settings_subtitle_local_ai">Умный поиск и перевод комиксов</string>
 </resources>

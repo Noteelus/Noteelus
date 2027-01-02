@@ -12,6 +12,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Font
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
@@ -295,24 +296,7 @@ class OnnxComicTranslationLiveBenchmarkTest {
             println("  OCR_LATIN   installed=${manager.isPackInstalled(ComicTranslationPackKind.OCR_LATIN)}")
             println("  MT_LITE     installed=${manager.isPackInstalled(ComicTranslationPackKind.MT_LITE)}")
 
-            // 1. Real M2M100 ONNX translation check on actual comic lines
-            OnnxM2M100Translator(manager, scope).use { mt ->
-                val samples = listOf(
-                    "UH... HELLO, THERE!",
-                    "WELCOME TO MY STORY, OKAY?",
-                    "IT'S A STORY ABOUT-- WELL, YOU'LL SEE WHAT IT'S ABOUT.",
-                    "SO, UM... ENJOY, I GUESS...?",
-                )
-                for (s in samples) {
-                    val t0 = System.nanoTime()
-                    val fr = mt.translate(s, "en", "fr")
-                    val ms = (System.nanoTime() - t0) / 1_000_000.0
-                    println("  [MT ${"%.0f".format(ms)}ms] '$s' -> '$fr'")
-                    assertTrue(fr.isNotBlank(), "Empty translation for '$s'")
-                }
-            }
-
-            // 2. Full Vision + OCR + Style + Polygon + LaMa check
+            // Full Vision + Apple Vision OCR + pixel-exact BFS bubble cleaner + Qwen3-1.7B + Skia compositor
             val screenshotFile = File("/Users/maguillaud/.gemini/antigravity/brain/3c22c3c6-24ff-42e1-a915-5a2504308ef4/.user_uploaded/media_1798876987632_6ce0f6c9.png")
             val pageImg = if (screenshotFile.isFile) {
                 Image.makeFromEncoded(screenshotFile.readBytes()).use { full ->
@@ -342,36 +326,154 @@ class OnnxComicTranslationLiveBenchmarkTest {
                 ComicVisionDetector(manager, scope).use { det ->
                     ComicTextOcrEngine(manager, scope).use { ocr ->
                         LamaInpainter(manager, scope).use { lama ->
-                            val t0 = System.nanoTime()
-                            val regions = det.detectRegions(
-                                pageImage = img,
-                                readingOrder = ComicTranslationReadingOrder.LTR,
-                                isLikelySfx = { box -> isLikelyDrawnSfx(cropImageRgba(img, box), box) },
-                                isLikelyCaption = { box -> isLikelyCaptionBox(cropImageRgba(img, box), box) },
-                            )
-                            val detMs = (System.nanoTime() - t0) / 1_000_000.0
-                            println("  [DET ${"%.0f".format(detMs)}ms] found ${regions.size} regions")
-                            assertTrue(regions.isNotEmpty(), "Expected at least one detected region")
-                            for (r in regions.take(6)) {
-                                val tOcr = System.nanoTime()
-                                val text = ocr.recognizeRegion(img, r.textBox, "en")
-                                val ocrMs = (System.nanoTime() - tOcr) / 1_000_000.0
-                                val style = extractRegionStyle(cropImageRgba(img, r.bubbleBox ?: r.textBox), text)
-                                val poly = estimateBubblePolygon(cropImageRgba(img, r.bubbleBox ?: r.textBox), r.bubbleBox ?: r.textBox, style.bgArgb, r.kind)
-                                println("  [OCR ${"%.0f".format(ocrMs)}ms] ${r.id} ${r.kind} poly=${poly.size} var=${"%.1f".format(style.bgVariance)} txt='$text'")
+                            OnnxQwen3Translator(manager, scope).use { qwen ->
+                                val t0 = System.nanoTime()
+                                val regions = det.detectRegions(
+                                    pageImage = img,
+                                    readingOrder = ComicTranslationReadingOrder.LTR,
+                                    isLikelySfx = { box -> isLikelyDrawnSfx(cropImageRgba(img, box), box) },
+                                    isLikelyCaption = { box -> isLikelyCaptionBox(cropImageRgba(img, box), box) },
+                                )
+                                val detMs = (System.nanoTime() - t0) / 1_000_000.0
+                                println("  [DET ${"%.0f".format(detMs)}ms] found ${regions.size} regions")
+                                assertTrue(regions.isNotEmpty(), "Expected at least one detected region")
+
+                                data class Draft(
+                                    val det: DetectedComicRegion,
+                                    val ocr: String,
+                                    val style: RegionStyle,
+                                    val poly: List<NormPoint>,
+                                )
+                                val drafts = ArrayList<Draft>()
+                                for (r in regions) {
+                                    val tOcr = System.nanoTime()
+                                    val styleCrop = cropImageRgba(img, r.bubbleBox ?: r.textBox)
+                                    val preStyle = extractRegionStyle(styleCrop, "")
+                                    val text = ocr.recognizeRegion(img, r.textBox, "en", bubbleBox = r.bubbleBox, bgArgb = preStyle.bgArgb)
+                                    val ocrMs = (System.nanoTime() - tOcr) / 1_000_000.0
+                                    val style = extractRegionStyle(styleCrop, text)
+                                    val poly = estimateBubblePolygon(styleCrop, r.bubbleBox ?: r.textBox, style.bgArgb, r.kind)
+                                    println("  [OCR ${"%.0f".format(ocrMs)}ms] ${r.id} ${r.kind} var=${"%.1f".format(style.bgVariance)} txt='$text'")
+                                    if (text.isNotBlank()) drafts += Draft(r, text, style, poly)
+                                }
+
+                                val translatable = drafts.filterNot { it.det.kind == RegionKind.SFX_DRAWN }
+                                val tMt = System.nanoTime()
+                                val trList = qwen.translatePageBubbles(
+                                    translatable.map {
+                                        LlmTranslationInputRegion(it.det.id, it.det.kind, it.ocr, it.ocr.length + 16, it.style.isBold, it.det.kind == RegionKind.CAPTION_BOX)
+                                    },
+                                    "en",
+                                    "fr",
+                                )
+                                val mtMs = (System.nanoTime() - tMt) / 1_000_000.0
+                                val trMap = trList.associateBy { it.id }
+                                println("  [QWEN3 ${"%.0f".format(mtMs)}ms] translated ${trMap.size}/${translatable.size}")
+                                for (item in trList) {
+                                    println("    ${item.id}: '${item.translation}'")
+                                }
+
+                                val patchBytes = HashMap<String, ByteArray>()
+                                val finalRegions = drafts.map { d ->
+                                    val isSfx = d.det.kind == RegionKind.SFX_DRAWN
+                                    val trText = if (isSfx) d.ocr else (trMap[d.det.id]?.translation ?: d.ocr)
+                                    var ref: String? = null
+                                    var pBounds: NormRect? = null
+                                    if (!isSfx && d.det.kind == RegionKind.SPEECH_BUBBLE) {
+                                        val clean = buildBubbleInteriorCleanPatch(img, d.det.bubbleBox ?: d.det.textBox, d.det.textBox, d.style)
+                                        if (clean != null) {
+                                            ref = "${d.det.id}.png"
+                                            patchBytes[ref] = clean.second
+                                            pBounds = clean.first
+                                            println("    [CLEAN-BFS] ${d.det.id} patch=${clean.second.size}B")
+                                        }
+                                    } else if (!isSfx && lama.needsTier2Inpaint(d.det.kind, d.style, forceInpaint = false)) {
+                                        val tL = System.nanoTime()
+                                        val inpaint = lama.inpaintPatchPng(img, d.det.textBox, d.style.bgArgb)
+                                        println("    [LAMA ${"%.0f".format((System.nanoTime() - tL) / 1_000_000.0)}ms] ${d.det.id} patch=${inpaint?.second?.size ?: -1}B")
+                                        if (inpaint != null) {
+                                            ref = "${d.det.id}.png"
+                                            patchBytes[ref] = inpaint.second
+                                            pBounds = inpaint.first
+                                        }
+                                    }
+                                    TranslatedRegion(
+                                        id = d.det.id,
+                                        kind = d.det.kind,
+                                        bubblePolygon = d.poly,
+                                        textBox = d.det.bubbleBox ?: d.det.textBox,
+                                        patchBounds = pBounds,
+                                        style = d.style,
+                                        sourceText = d.ocr,
+                                        translatedText = trText,
+                                        sfxGloss = if (isSfx) d.ocr.take(24) else null,
+                                        patchRef = ref,
+                                    )
+                                }
+
+                                val pageTr = ComicPageTranslation(
+                                    pageIndex = 4,
+                                    sourceWidth = img.width,
+                                    sourceHeight = img.height,
+                                    regions = finalRegions,
+                                )
+                                val outPng = SkiaComicPageCompositor.renderTranslatedPagePng(
+                                    baseImage = img,
+                                    translation = pageTr,
+                                    patchBytesByRef = patchBytes,
+                                    fontPreset = ComicFontPreset.AUTO,
+                                    sfxMode = SfxDisplayMode.HIDDEN,
+                                    format = EncodedImageFormat.PNG,
+                                )
+                                assertTrue(outPng != null && outPng.isNotEmpty(), "Rendered preview empty")
+                                val outFile = File("/Users/maguillaud/.gemini/antigravity/brain/3c22c3c6-24ff-42e1-a915-5a2504308ef4/empowered_after_v2.png")
+                                outFile.writeBytes(outPng)
+                                println("  [PREVIEW] wrote ${outFile.absolutePath} (${outPng.size / 1024} KB)")
                             }
-                            val firstBox = regions.first().textBox
-                            val firstStyle = extractRegionStyle(cropImageRgba(img, firstBox), "TEST")
-                            val tLama = System.nanoTime()
-                            val patch = lama.inpaintPatchPng(img, firstBox, firstStyle.bgArgb)
-                            val lamaMs = (System.nanoTime() - tLama) / 1_000_000.0
-                            println("  [LAMA ${"%.0f".format(lamaMs)}ms] patch=${patch?.second?.size ?: -1} bytes")
-                            assertTrue(patch != null && patch.second.isNotEmpty(), "LaMa inpainting returned null/empty")
                         }
                     }
                 }
             }
             println("=== LIVE E2E PASSED ===")
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun verifyQwen3DownloadAndTranslationOnMac() = runTest {
+        if (System.getProperty("noteelus.comicTranslation.liveE2e") != "true") {
+            return@runTest
+        }
+        val modelsRoot = File(System.getProperty("user.home"), "Library/Application Support/Noteelus/translation-models")
+        val settingsStore = ComicTranslationSettingsStore(InMemoryDeviceSettings())
+        val manager = TranslationModelManager(modelsRoot, settingsStore)
+        manager.refreshLocalStates()
+        if (!manager.isPackInstalled(ComicTranslationPackKind.MT_LITE)) {
+            println("=== Downloading Qwen3-1.7B INT4 ONNX (~1.35 GB) ===")
+            val tDl = System.nanoTime()
+            val res = manager.downloadPack(ComicTranslationPackKind.MT_LITE)
+            assertTrue(res.isSuccess, "Download failed: ${res.exceptionOrNull()?.message}")
+            println("  Downloaded in ${"%.1f".format((System.nanoTime() - tDl) / 1_000_000_000.0)}s")
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            OnnxQwen3Translator(manager, scope).use { qwen ->
+                val bubbles = listOf(
+                    LlmTranslationInputRegion("r00", RegionKind.SPEECH_BUBBLE, "UH... HELLO, THERE!", 24, false, false),
+                    LlmTranslationInputRegion("r01", RegionKind.SPEECH_BUBBLE, "WELCOME TO MY STORY, OKAY?", 32, false, false),
+                    LlmTranslationInputRegion("r02", RegionKind.SPEECH_BUBBLE, "IT'S A STORY ABOUT-- WELL, YOU'LL SEE WHAT IT'S ABOUT.", 64, false, false),
+                    LlmTranslationInputRegion("r03", RegionKind.SPEECH_BUBBLE, "SO, UM... ENJOY, I GUESS...?", 36, false, false),
+                )
+                val t0 = System.nanoTime()
+                val out = qwen.translatePageBubbles(bubbles, "en", "fr")
+                val ms = (System.nanoTime() - t0) / 1_000_000.0
+                println("=== QWEN3-1.7B FULL PAGE (${"%.0f".format(ms)}ms) ===")
+                for (item in out) {
+                    println("  ${item.id}: ${item.translation}")
+                }
+                assertTrue(out.size >= 4, "Expected 4 translations, got ${out.size}: $out")
+            }
         } finally {
             scope.cancel()
         }

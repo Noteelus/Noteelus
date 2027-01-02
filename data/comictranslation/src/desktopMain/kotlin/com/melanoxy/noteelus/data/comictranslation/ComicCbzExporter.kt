@@ -82,7 +82,7 @@ object SkiaComicPageCompositor {
             }
             ComicFontPreset.MANGA -> if (region.style.isBold) "font/comic_neue_bold.ttf" else "font/patrick_hand_regular.ttf"
             ComicFontPreset.AUTO -> when {
-                region.kind == RegionKind.CAPTION_BOX -> "font/literata_regular.ttf"
+                region.kind == RegionKind.CAPTION_BOX -> "font/comic_neue_italic.ttf"
                 region.style.isAllCaps -> "font/patrick_hand_sc_regular.ttf"
                 region.style.isBold -> "font/comic_neue_bold.ttf"
                 else -> "font/patrick_hand_regular.ttf"
@@ -209,8 +209,10 @@ object SkiaComicPageCompositor {
         h: Int,
     ) {
         val rect = region.textBox
-        val boxW = max(16f, rect.width * w * 0.90f)
-        val boxH = max(16f, rect.height * h * 0.88f)
+        val wFactor = if (region.kind == RegionKind.SPEECH_BUBBLE) 0.72f else 0.86f
+        val hFactor = if (region.kind == RegionKind.SPEECH_BUBBLE) 0.70f else 0.84f
+        val boxW = max(16f, rect.width * w * wFactor)
+        val boxH = max(16f, rect.height * h * hFactor)
         val cx = rect.centerX * w
         val cy = rect.centerY * h
         val tf = resolveTypeface(fontPreset, region)

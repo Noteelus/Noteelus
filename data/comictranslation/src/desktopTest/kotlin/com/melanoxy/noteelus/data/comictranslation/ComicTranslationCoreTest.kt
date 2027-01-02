@@ -442,11 +442,106 @@ class ComicTranslationCoreTest {
         )
         assertFalse(missingMt.canTranslateOnDevice)
 
-        val missingVision = readySnap.copy(
+        val snapNoVision = readySnap.copy(
             packs = mapOf(
                 ComicTranslationPackKind.MT_LITE to ComicTranslationPackState.Installed("v1", 1L),
             ),
         )
-        assertFalse(missingVision.canTranslateOnDevice)
+        assertFalse(snapNoVision.canTranslateOnDevice)
+    }
+
+    @Test
+    fun deleteTranslationRemovesNonSealedAndSealedSidecars() = runTest {
+        val raw = InMemoryTranslationByteStore()
+        val cipher = object : SealedTranslationCipher {
+            override suspend fun encrypt(containerUuid: String, plaintext: ByteArray, associatedData: String): ByteArray = plaintext
+            override suspend fun decrypt(containerUuid: String, ciphertext: ByteArray, associatedData: String): ByteArray = ciphertext
+        }
+        val store = ComicTranslationStore(raw, sealedCipher = cipher)
+        val key = "fp_0123456789abcdef01234567"
+        val uuid = "12345678-1234-1234-1234-1234567890ab"
+        val page = ComicPageTranslation(pageIndex = 0, sourceWidth = 500, sourceHeight = 700, regions = emptyList())
+
+        assertNotNull(store.writePage(key, "fr", page))
+        assertNotNull(store.writePage(key, "es", page))
+        assertTrue(store.deleteTranslation(key, "fr"))
+        assertNull(store.readPage(key, "fr", 0))
+        assertNotNull(store.readPage(key, "es", 0))
+
+        assertNotNull(store.writePage(key, "fr", page, sealedContainerUuid = uuid))
+        assertTrue(store.deleteTranslation(key, "fr", sealedContainerUuid = uuid))
+        assertNull(store.readPage(key, "fr", 0, sealedContainerUuid = uuid))
+    }
+
+    @Test
+    fun qwen3TokenizerAndBubbleBfsCleanerWork() {
+        val tok = Qwen3BpeTokenizer(
+            vocab = mapOf("H" to 0, "i" to 1, "Hi" to 2, "!" to 3),
+            merges = mapOf(("H" to "i") to 0),
+            addedTokens = mapOf("<|im_start|>" to 151644, "<|im_end|>" to 151645),
+        )
+        val enc = tok.encode("<|im_start|>Hi!<|im_end|>")
+        assertEquals(listOf(151644L, 2L, 3L, 151645L), enc.toList())
+        assertEquals("Hi!", tok.decode(enc.toList(), skipSpecialTokens = true))
+
+        assertEquals(
+            "WELCOME TO MY STORY OKAY?",
+            sanitizeLatinComicOcr("WELCOME TO MY STORY ОКАЧ?", "en"),
+        )
+        assertEquals(
+            "Привет мир",
+            sanitizeLatinComicOcr("Привет мир", "ru"),
+        )
+
+        val tagged = parseTaggedTranslations(
+            "<think>ok</think>\nr00: Euh… salut !\nr01: Bienvenue dans mon histoire, d'accord ?\nr99: ignored",
+            setOf("r00", "r01"),
+        )
+        assertEquals(2, tagged.size)
+        assertEquals("Euh… salut !", tagged[0].translation)
+        assertEquals("Bienvenue dans mon histoire, d'accord ?", tagged[1].translation)
+
+        // Synthetic white page with a dark oval bubble containing black text ink inside.
+        val w = 120
+        val h = 100
+        val rgba = ByteArray(w * h * 4)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val dx = (x - 60f) / 42f
+                val dy = (y - 50f) / 34f
+                val dist = dx * dx + dy * dy
+                val isOutline = dist in 0.88f..1.05f
+                val isText = dist < 0.35f && (x % 6 < 2) && (y in 44..56)
+                val v = if (isOutline || isText) 15 else 255
+                val o = (y * w + x) * 4
+                rgba[o] = v.toByte(); rgba[o + 1] = v.toByte(); rgba[o + 2] = v.toByte(); rgba[o + 3] = 255.toByte()
+            }
+        }
+        val crop = PixelCrop(w, h, rgba)
+        // White oval bubble must NOT be misclassified as a rectangular caption box.
+        assertFalse(isLikelyCaptionBox(crop, NormRect(0.1f, 0.1f, 0.9f, 0.9f)))
+
+        val pngBytes = buildBubbleInteriorCleanPatchFromCrop(
+            crop = crop,
+            patchRect = NormRect(0f, 0f, 1f, 1f),
+            textBox = NormRect(0.25f, 0.25f, 0.75f, 0.75f),
+            style = RegionStyle(bgArgb = 0xFFFFFFFFL),
+        )
+        assertNotNull(pngBytes)
+        Image.makeFromEncoded(pngBytes).use { patchImg ->
+            val pBmp = Bitmap().apply { allocPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)) }
+            try {
+                Canvas(pBmp).drawImage(patchImg, 0f, 0f)
+                val out = pBmp.readPixels(ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), w * 4, 0, 0)!!
+                // Center pixel (text ink inside bubble) MUST be erased (alpha == 255).
+                val centerA = out[(50 * w + 60) * 4 + 3].toInt() and 0xFF
+                assertTrue(centerA > 200, "Interior text should be covered, got alpha=$centerA")
+                // Outer corner pixel MUST stay transparent (alpha == 0).
+                val cornerA = out[(4 * w + 4) * 4 + 3].toInt() and 0xFF
+                assertEquals(0, cornerA, "Exterior corner must stay transparent")
+            } finally {
+                pBmp.close()
+            }
+        }
     }
 }

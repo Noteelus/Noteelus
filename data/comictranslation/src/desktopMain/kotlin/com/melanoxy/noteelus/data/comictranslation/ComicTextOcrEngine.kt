@@ -154,10 +154,15 @@ class ComicTextOcrEngine(
     private val nativeReader by lazy { DesktopImageTextReader() }
     private val dictCache = HashMap<String, List<String>>()
 
+    private fun isMacOs(): Boolean =
+        System.getProperty("os.name").orEmpty().lowercase().contains("mac")
+
     suspend fun recognizeRegion(
         pageImage: Image,
         regionBox: NormRect,
         sourceLang: String,
+        bubbleBox: NormRect? = null,
+        bgArgb: Long = 0xFFFFFFFFL,
     ): String = withContext(Dispatchers.Default) {
         val normLang = normalizeTranslationLangCode(sourceLang)
         when {
@@ -167,9 +172,22 @@ class ComicTextOcrEngine(
                 recognizePaddleMultiLine(pageImage, regionBox, koreanRecSession, "korean_dict.txt", ComicTranslationPackKind.OCR_CJK)
             normLang == "zh" && modelManager.isPackInstalled(ComicTranslationPackKind.OCR_CJK) ->
                 recognizePaddleMultiLine(pageImage, regionBox, chineseRecSession, "chinese_dict.txt", ComicTranslationPackKind.OCR_CJK)
+            normLang !in setOf("ja", "ko", "zh") && isMacOs() && nativeReader.isAvailable -> {
+                val vision = recognizeWithNativeVisionPadded(pageImage, regionBox, normLang, bubbleBox, bgArgb)
+                if (vision.isNotBlank()) vision
+                else if (modelManager.isPackInstalled(ComicTranslationPackKind.OCR_LATIN)) {
+                    sanitizeLatinComicOcr(
+                        recognizePaddleMultiLine(pageImage, regionBox, latinRecSession, "latin_dict.txt", ComicTranslationPackKind.OCR_LATIN),
+                        normLang,
+                    )
+                } else ""
+            }
             modelManager.isPackInstalled(ComicTranslationPackKind.OCR_LATIN) && normLang !in setOf("ja", "ko", "zh") ->
-                recognizePaddleMultiLine(pageImage, regionBox, latinRecSession, "latin_dict.txt", ComicTranslationPackKind.OCR_LATIN)
-            else -> recognizeWithNativeFallback(pageImage, regionBox)
+                sanitizeLatinComicOcr(
+                    recognizePaddleMultiLine(pageImage, regionBox, latinRecSession, "latin_dict.txt", ComicTranslationPackKind.OCR_LATIN),
+                    normLang,
+                )
+            else -> sanitizeLatinComicOcr(recognizeWithNativeFallback(pageImage, regionBox), normLang)
         }
     }
 
@@ -336,6 +354,68 @@ class ComicTextOcrEngine(
             .trim()
     }
 
+    private suspend fun recognizeWithNativeVisionPadded(
+        pageImage: Image,
+        regionBox: NormRect,
+        sourceLang: String,
+        bubbleBox: NormRect?,
+        bgArgb: Long,
+    ): String = runCatching {
+        val maskedImg = if (bubbleBox != null) {
+            extractBubbleInteriorOnlyImage(
+                pageImage = pageImage,
+                bubbleBox = bubbleBox,
+                textBox = regionBox,
+                style = RegionStyle(bgArgb = bgArgb),
+            )
+        } else null
+        val png = try {
+            val targetImg = maskedImg ?: pageImage
+            val srcRect = if (maskedImg != null) {
+                Rect.makeWH(maskedImg.width.toFloat(), maskedImg.height.toFloat())
+            } else {
+                val sx = (regionBox.left * pageImage.width).toInt().coerceIn(0, (pageImage.width - 1).coerceAtLeast(0))
+                val sy = (regionBox.top * pageImage.height).toInt().coerceIn(0, (pageImage.height - 1).coerceAtLeast(0))
+                val sw = ((regionBox.right * pageImage.width).toInt() - sx).coerceAtLeast(1).coerceAtMost(pageImage.width - sx)
+                val sh = ((regionBox.bottom * pageImage.height).toInt() - sy).coerceAtLeast(1).coerceAtMost(pageImage.height - sy)
+                Rect.makeXYWH(sx.toFloat(), sy.toFloat(), sw.toFloat(), sh.toFloat())
+            }
+            val sw = srcRect.width.toInt().coerceAtLeast(1)
+            val sh = srcRect.height.toInt().coerceAtLeast(1)
+            val scale = if (sw < 360) 2 else 1
+            val pad = 24
+            val dw = sw * scale + pad * 2
+            val dh = sh * scale + pad * 2
+            val info = ImageInfo(dw, dh, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+            val bmp = Bitmap()
+            bmp.allocPixels(info)
+            try {
+                val canvas = Canvas(bmp)
+                canvas.clear(0xFFFFFFFF.toInt())
+                canvas.drawImageRect(
+                    image = targetImg,
+                    src = srcRect,
+                    dst = Rect.makeXYWH(pad.toFloat(), pad.toFloat(), (sw * scale).toFloat(), (sh * scale).toFloat()),
+                    samplingMode = SamplingMode.LINEAR,
+                    paint = null,
+                    strict = true,
+                )
+                Image.makeFromBitmap(bmp).use { it.encodeToData(EncodedImageFormat.PNG, 100)?.bytes }
+            } finally {
+                bmp.close()
+            }
+        } finally {
+            maskedImg?.close()
+        }
+        if (png == null || !nativeReader.isAvailable) return@runCatching ""
+        val raw = nativeReader.read(png)
+            .replace("-\n", "")
+            .replace('\n', ' ')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        sanitizeLatinComicOcr(raw, sourceLang)
+    }.getOrDefault("")
+
     private suspend fun recognizeWithNativeFallback(pageImage: Image, regionBox: NormRect): String = runCatching {
         val sx = (regionBox.left * pageImage.width).toInt().coerceIn(0, (pageImage.width - 1).coerceAtLeast(0))
         val sy = (regionBox.top * pageImage.height).toInt().coerceIn(0, (pageImage.height - 1).coerceAtLeast(0))
@@ -420,4 +500,34 @@ class ComicTextOcrEngine(
         mangaEncSession.close()
         mangaDecSession.close()
     }
+}
+
+private val CYRILLIC_TO_LATIN_HOMOGLYPHS = mapOf(
+    'А' to 'A', 'В' to 'B', 'Е' to 'E', 'К' to 'K', 'М' to 'M', 'Н' to 'H',
+    'О' to 'O', 'Р' to 'P', 'С' to 'C', 'Т' to 'T', 'Х' to 'X', 'Ч' to 'Y', 'У' to 'Y',
+    'а' to 'a', 'е' to 'e', 'к' to 'k', 'м' to 'm', 'н' to 'h',
+    'о' to 'o', 'р' to 'p', 'с' to 'c', 'т' to 't', 'х' to 'x', 'ч' to 'y', 'у' to 'y',
+)
+
+/**
+ * Replaces stray Cyrillic homoglyphs misread by OCR on stylized Latin comic lettering
+ * (e.g. `"OKAY?"` read as `"ОКАЧ?"`) when the line is predominantly Latin script.
+ */
+fun sanitizeLatinComicOcr(raw: String, sourceLang: String): String {
+    if (normalizeTranslationLangCode(sourceLang) == "ru") return raw
+    var latinCount = 0
+    var cyrillicCount = 0
+    for (ch in raw) {
+        when (ch) {
+            in 'A'..'Z', in 'a'..'z' -> latinCount++
+            in '\u0400'..'\u04FF' -> cyrillicCount++
+        }
+    }
+    if (cyrillicCount == 0 || latinCount == 0 || latinCount < cyrillicCount) return raw
+    val sb = StringBuilder(raw.length)
+    for (ch in raw) {
+        if (ch in '\uAC00'..'\uD7AF' || ch in '\u1100'..'\u11FF' || ch in '\u3130'..'\u318F') continue
+        sb.append(CYRILLIC_TO_LATIN_HOMOGLYPHS[ch] ?: ch)
+    }
+    return sb.toString().replace(Regex("\\s+"), " ").trim()
 }

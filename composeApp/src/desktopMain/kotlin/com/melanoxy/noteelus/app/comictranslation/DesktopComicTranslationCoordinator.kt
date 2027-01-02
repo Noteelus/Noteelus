@@ -339,6 +339,19 @@ class DesktopComicTranslationCoordinator(
         sealedContainerUuid: String?,
     ): Boolean = store.updateGlossary(comicKey, targetLang, glossary, sealedContainerUuid)
 
+    override suspend fun deleteTranslation(
+        comicKey: String,
+        targetLang: String?,
+        sealedContainerUuid: String?,
+    ): Boolean {
+        if (targetLang != null) {
+            scheduler.cancel(comicKey, targetLang)
+        }
+        val ok = store.deleteTranslation(comicKey, targetLang, sealedContainerUuid)
+        refreshCacheSize()
+        return ok
+    }
+
     override suspend fun exportTranslatedCbz(
         comicKey: String,
         targetLang: String,

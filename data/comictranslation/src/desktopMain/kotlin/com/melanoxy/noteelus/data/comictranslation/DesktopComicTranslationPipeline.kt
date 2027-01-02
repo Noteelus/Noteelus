@@ -74,6 +74,7 @@ class DesktopComicTranslationPipeline(
     val detector = ComicVisionDetector(modelManager, scope)
     val ocr = ComicTextOcrEngine(modelManager, scope)
     val lama = LamaInpainter(modelManager, scope)
+    val qwenTranslator = OnnxQwen3Translator(modelManager, scope)
     val m2mTranslator = OnnxM2M100Translator(modelManager, scope)
     val llmClient = LocalLlmTranslationClient()
 
@@ -113,7 +114,14 @@ class DesktopComicTranslationPipeline(
             for (det in detected) {
                 val styleCropRect = det.bubbleBox ?: det.textBox
                 val crop = cropImageRgba(img, styleCropRect)
-                val ocrText = ocr.recognizeRegion(img, det.textBox, sourceLang)
+                val preStyle = extractRegionStyle(crop, "")
+                val ocrText = ocr.recognizeRegion(
+                    pageImage = img,
+                    regionBox = det.textBox,
+                    sourceLang = sourceLang,
+                    bubbleBox = det.bubbleBox,
+                    bgArgb = preStyle.bgArgb,
+                )
                 val style = extractRegionStyle(crop, ocrText)
                 val poly = estimateBubblePolygon(crop, styleCropRect, style.bgArgb, det.kind)
                 if (ocrText.isNotBlank()) {
@@ -121,24 +129,74 @@ class DesktopComicTranslationPipeline(
                 }
             }
 
-            // Stage 3: Built-in offline M2M100 ONNX translation (external LLM disabled)
+            // Stage 3: Full-page context-aware Qwen3-1.7B ONNX translation (M2M100 fallback)
             val translatedById = LinkedHashMap<String, Pair<String, String?>>()
-            for (d in drafts) {
-                if (!m2mTranslator.isReady()) {
+            val translatableDrafts = drafts.filterNot { it.detected.kind == RegionKind.SFX_DRAWN }
+            var usedModelTag = "onnx:qwen3-1.7b-int4"
+            if (translatableDrafts.isNotEmpty()) {
+                if (qwenTranslator.isReady()) {
+                    val inputs = translatableDrafts.map { d ->
+                        LlmTranslationInputRegion(
+                            id = d.detected.id,
+                            kind = d.detected.kind,
+                            sourceText = d.sourceText,
+                            charBudget = max(12, (d.sourceText.length * 1.25f).toInt()),
+                            isShouting = d.style.isBold || d.sourceText.contains('!'),
+                            isCaption = d.detected.kind == RegionKind.CAPTION_BOX,
+                        )
+                    }
+                    val batchOut = runCatching {
+                        qwenTranslator.translatePageBubbles(inputs, sourceLang, targetLang)
+                    }.getOrNull().orEmpty()
+                    for (item in batchOut) {
+                        if (item.translation.isNotBlank()) {
+                            translatedById[item.id] = item.translation to item.sfxGloss
+                        }
+                    }
+                    // Retry any individual missed region cleanly with Qwen3.
+                    for (d in translatableDrafts) {
+                        if (d.detected.id in translatedById) continue
+                        val single = runCatching {
+                            qwenTranslator.translateSingle(d.sourceText, sourceLang, targetLang)
+                        }.getOrNull()
+                        if (!single.isNullOrBlank()) {
+                            translatedById[d.detected.id] = single to null
+                        }
+                    }
+                } else if (m2mTranslator.isReady()) {
+                    usedModelTag = "onnx:m2m100-418m"
+                    for (d in translatableDrafts) {
+                        val tr = m2mTranslator.translate(d.sourceText, sourceLang, targetLang)
+                        translatedById[d.detected.id] = tr to null
+                    }
+                } else {
                     throw IllegalStateException("Built-in ONNX translation pack is not installed.")
                 }
-                val tr = m2mTranslator.translate(d.sourceText, sourceLang, targetLang)
-                val gloss = if (d.detected.kind == RegionKind.SFX_DRAWN) tr.take(24) else null
-                translatedById[d.detected.id] = tr to gloss
+            }
+            for (d in drafts) {
+                if (d.detected.kind == RegionKind.SFX_DRAWN) {
+                    translatedById[d.detected.id] = d.sourceText to d.sourceText.take(24)
+                }
             }
 
-            // Stage 4: 2-tier non-destructive cleaning (Tier 1 vector fill vs Tier 2 LaMa crop)
+            // Stage 4: Pixel-exact interior bubble cleaning (or Tier-2 LaMa crop for floating/noisy text)
             val finalRegions = ArrayList<TranslatedRegion>(drafts.size)
             for (d in drafts) {
                 val (trText, sfxGloss) = translatedById[d.detected.id] ?: (d.sourceText to null)
                 var patchRef: String? = null
                 var patchBounds: NormRect? = null
-                if (lama.needsTier2Inpaint(d.detected.kind, d.style, forceInpaint = false)) {
+                if (d.detected.kind == RegionKind.SPEECH_BUBBLE && !lama.needsTier2Inpaint(d.detected.kind, d.style, forceInpaint = false)) {
+                    val cleanPatch = runCatching {
+                        buildBubbleInteriorCleanPatch(img, d.detected.bubbleBox ?: d.detected.textBox, d.detected.textBox, d.style)
+                    }.getOrNull()
+                    if (cleanPatch != null) {
+                        val ref = "p${pageIndex.toString().padStart(4, '0')}_${d.detected.id}.png"
+                        if (store.writePatch(request.comicKey, targetLang, ref, cleanPatch.second, request.sealedContainerUuid)) {
+                            patchRef = ref
+                            patchBounds = cleanPatch.first
+                        }
+                    }
+                } else if (lama.needsTier2Inpaint(d.detected.kind, d.style, forceInpaint = false)) {
                     val inpainted = runCatching {
                         lama.inpaintPatchPng(img, d.detected.textBox, d.style.bgArgb)
                     }.getOrNull()
@@ -173,7 +231,7 @@ class DesktopComicTranslationPipeline(
                 regions = finalRegions,
                 updatedAtMillis = System.currentTimeMillis(),
             )
-            val modelTag = "onnx:m2m100-418m"
+            val modelTag = usedModelTag
             val engineKind = ComicTranslationEngineKind.ONNX_BUILTIN
             store.writePage(
                 comicKey = request.comicKey,
@@ -278,6 +336,7 @@ class DesktopComicTranslationPipeline(
         detector.close()
         ocr.close()
         lama.close()
+        qwenTranslator.close()
         m2mTranslator.close()
         llmClient.close()
     }

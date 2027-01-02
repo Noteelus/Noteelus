@@ -37,6 +37,7 @@ private val ALLOWED_HF_PREFIXES = listOf(
     "/monkt/paddleocr-onnx/resolve/",
     "/mayocream/manga-ocr-onnx/resolve/",
     "/Xenova/m2m100_418M/resolve/",
+    "/onnx-community/Qwen3-1.7B-ONNX/resolve/",
 )
 
 fun isValidTranslationFileSha256(value: String?): Boolean =
@@ -77,6 +78,7 @@ const val LAMA_REV = "c3c0c9e468934d62e79c329e35d82dd09ff8c444"
 const val PADDLE_REV = "7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65"
 const val MANGA_OCR_REV = "24b12778d85800835e2ca409236de281b8ab7b9f"
 const val M2M100_REV = "9c374f0b7aca709787cea97b047bfbbd1559d177"
+const val QWEN3_1_7B_REV = "3231b522c6e703b2f9b3cd8ea27426a1289a02f2"
 
 /**
  * Verified embedded manifest with exact Hugging Face commit revisions, byte sizes, and SHA-256
@@ -181,26 +183,20 @@ val EMBEDDED_TRANSLATION_MODEL_MANIFEST = TranslationModelManifest(
         ),
         ComicTranslationPackKind.MT_LITE.id to TranslationPackSpec(
             id = ComicTranslationPackKind.MT_LITE.id,
-            license = "MIT",
-            displayName = "Translator M2M100-418M (INT8 ONNX)",
+            license = "Apache-2.0",
+            displayName = "Translator Qwen3-1.7B (INT4 ONNX)",
             files = listOf(
                 TranslationModelFileSpec(
-                    localName = "encoder_model_quantized.onnx",
-                    url = "https://huggingface.co/Xenova/m2m100_418M/resolve/$M2M100_REV/onnx/encoder_model_quantized.onnx",
-                    size = 287_856_370L,
-                    sha256 = "13a94e354a9140764eb81102d77d3ec6952d796e6f113c651eeb3c3443da0386",
+                    localName = "qwen3_1_7b_int4.onnx",
+                    url = "https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/$QWEN3_1_7B_REV/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/model.onnx",
+                    size = 1_408_943_689L,
+                    sha256 = "9fddc5a0a7f9c51132c376db8fe44774b17a8e42d721c4d289ade16af87da0bd",
                 ),
                 TranslationModelFileSpec(
-                    localName = "decoder_model_merged_quantized.onnx",
-                    url = "https://huggingface.co/Xenova/m2m100_418M/resolve/$M2M100_REV/onnx/decoder_model_merged_quantized.onnx",
-                    size = 344_128_178L,
-                    sha256 = "007654bcabb6cea6fd3bde34ce933137b431330b3755781145d7b6906270b45a",
-                ),
-                TranslationModelFileSpec(
-                    localName = "vocab.json",
-                    url = "https://huggingface.co/Xenova/m2m100_418M/resolve/$M2M100_REV/vocab.json",
-                    size = 3_708_092L,
-                    sha256 = "b6e77e474aeea8f441363aca7614317c06381f3eacfe10fb9856d5081d1074cc",
+                    localName = "qwen3_tokenizer.json",
+                    url = "https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/$QWEN3_1_7B_REV/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/tokenizer.json",
+                    size = 11_422_648L,
+                    sha256 = "979d160e081df25a1bf7f4e2e8f4c441b5dfdc9a8e84aec9f32e80445e1b59b8",
                 ),
             ),
         ),

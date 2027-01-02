@@ -3177,7 +3177,7 @@
     <string name="comic_tr_settings_status_downloading">Baixando (%1$d%%)…</string>
     <string name="comic_tr_settings_status_needs_install">Pacote necessário</string>
     <string name="comic_tr_settings_status_disabled">Desativado</string>
-    <string name="comic_tr_settings_bundle_base_title">Quadrinhos e BD (~960 MB)</string>
+    <string name="comic_tr_settings_bundle_base_title">Quadrinhos e BD (~1,7 GB)</string>
     <string name="comic_tr_settings_bundle_base_desc">Balões e tradução offline.</string>
     <string name="comic_tr_settings_bundle_manga_title">Mangá e Manhwa (~535 MB)</string>
     <string name="comic_tr_settings_bundle_manga_desc">Japonês, coreano e chinês.</string>
@@ -3186,8 +3186,9 @@
     <string name="comic_tr_settings_llm_auto_title">Aprimorar com %1$s</string>
     <string name="comic_tr_settings_llm_auto_desc">Usa sua IA local para diálogos mais naturais (volta automaticamente para o tradutor integrado se indisponível).</string>
     <string name="comic_tr_settings_advanced_toggle">Opções avançadas</string>
-    <string name="comic_tr_popover_install_base">Instalar pacote de quadrinhos (~960 MB)</string>
+    <string name="comic_tr_popover_install_base">Instalar pacote de quadrinhos (~1,7 GB)</string>
     <string name="comic_tr_popover_install_manga">Adicionar pacote Mangá (~535 MB)</string>
+    <string name="comic_tr_action_delete">Excluir tradução</string>
     <string name="settings_section_local_ai">Inferência local</string>
     <string name="settings_subtitle_local_ai">Pesquisa semântica e tradução de quadrinhos</string>
 </resources>

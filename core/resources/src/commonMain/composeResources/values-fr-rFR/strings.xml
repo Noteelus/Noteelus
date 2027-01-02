@@ -3175,7 +3175,7 @@
     <string name="comic_tr_settings_status_downloading">Téléchargement (%1$d %%)…</string>
     <string name="comic_tr_settings_status_needs_install">Pack requis</string>
     <string name="comic_tr_settings_status_disabled">Désactivé</string>
-    <string name="comic_tr_settings_bundle_base_title">BD &amp; Comics (~960 Mo)</string>
+    <string name="comic_tr_settings_bundle_base_title">BD &amp; Comics (~1,7 Go)</string>
     <string name="comic_tr_settings_bundle_base_desc">Bulles et traduction hors ligne.</string>
     <string name="comic_tr_settings_bundle_manga_title">Manga &amp; Manhwa (~535 Mo)</string>
     <string name="comic_tr_settings_bundle_manga_desc">Japonais, coréen et chinois.</string>
@@ -3184,8 +3184,9 @@
     <string name="comic_tr_settings_llm_auto_title">Améliorer avec %1$s</string>
     <string name="comic_tr_settings_llm_auto_desc">Utilise votre IA locale pour des dialogues plus naturels (bascule automatiquement sur le traducteur intégré si indisponible).</string>
     <string name="comic_tr_settings_advanced_toggle">Options avancées</string>
-    <string name="comic_tr_popover_install_base">Installer le pack BD (~960 Mo)</string>
+    <string name="comic_tr_popover_install_base">Installer le pack BD (~1,7 Go)</string>
     <string name="comic_tr_popover_install_manga">Ajouter le pack Manga (~535 Mo)</string>
+    <string name="comic_tr_action_delete">Supprimer la traduction</string>
     <string name="settings_section_local_ai">Inférence locale</string>
     <string name="settings_subtitle_local_ai">Recherche sémantique et traduction de BD</string>
 </resources>

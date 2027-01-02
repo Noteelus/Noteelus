@@ -103,6 +103,12 @@ interface ComicTranslationService {
         sealedContainerUuid: String? = null,
     ): Boolean = false
 
+    suspend fun deleteTranslation(
+        comicKey: String,
+        targetLang: String?,
+        sealedContainerUuid: String? = null,
+    ): Boolean = false
+
     suspend fun exportTranslatedCbz(
         comicKey: String,
         targetLang: String,

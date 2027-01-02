@@ -3177,7 +3177,7 @@
     <string name="comic_tr_settings_status_downloading">İndiriliyor (%%%1$d)…</string>
     <string name="comic_tr_settings_status_needs_install">Paket gerekli</string>
     <string name="comic_tr_settings_status_disabled">Devre dışı</string>
-    <string name="comic_tr_settings_bundle_base_title">Çizgi Roman ve BD (~960 MB)</string>
+    <string name="comic_tr_settings_bundle_base_title">Çizgi Roman ve BD (~1,7 GB)</string>
     <string name="comic_tr_settings_bundle_base_desc">Balonlar ve çevrimdışı çeviri.</string>
     <string name="comic_tr_settings_bundle_manga_title">Manga ve Manhwa (~535 MB)</string>
     <string name="comic_tr_settings_bundle_manga_desc">Japonca, Korece ve Çince.</string>
@@ -3186,8 +3186,9 @@
     <string name="comic_tr_settings_llm_auto_title">%1$s ile geliştir</string>
     <string name="comic_tr_settings_llm_auto_desc">Daha doğal diyaloglar için yerel yapay zekanızı kullanır (kullanılamıyorsa otomatik olarak yerleşik çevirmene döner).</string>
     <string name="comic_tr_settings_advanced_toggle">Gelişmiş seçenekler</string>
-    <string name="comic_tr_popover_install_base">Çizgi Roman Paketini Yükle (~960 MB)</string>
+    <string name="comic_tr_popover_install_base">Çizgi Roman Paketini Yükle (~1,7 GB)</string>
     <string name="comic_tr_popover_install_manga">Manga Paketi Ekle (~535 MB)</string>
+    <string name="comic_tr_action_delete">Çeviriyi sil</string>
     <string name="settings_section_local_ai">Yerel çıkarım</string>
     <string name="settings_subtitle_local_ai">Anlamsal arama ve çizgi roman çevirisi</string>
 </resources>

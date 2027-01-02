@@ -3180,7 +3180,7 @@
     <string name="comic_tr_settings_status_downloading">Downloading (%1$d%%)…</string>
     <string name="comic_tr_settings_status_needs_install">Pack required</string>
     <string name="comic_tr_settings_status_disabled">Disabled</string>
-    <string name="comic_tr_settings_bundle_base_title">Comics &amp; BD (~960 MB)</string>
+    <string name="comic_tr_settings_bundle_base_title">Comics &amp; BD (~1.7 GB)</string>
     <string name="comic_tr_settings_bundle_base_desc">Bubbles and offline translation.</string>
     <string name="comic_tr_settings_bundle_manga_title">Manga &amp; Manhwa (~535 MB)</string>
     <string name="comic_tr_settings_bundle_manga_desc">Japanese, Korean, and Chinese.</string>
@@ -3189,8 +3189,9 @@
     <string name="comic_tr_settings_llm_auto_title">Enhance with %1$s</string>
     <string name="comic_tr_settings_llm_auto_desc">Uses your local AI for more natural dialogue (automatically falls back to the built-in translator if unavailable).</string>
     <string name="comic_tr_settings_advanced_toggle">Advanced options</string>
-    <string name="comic_tr_popover_install_base">Install Comic Pack (~960 MB)</string>
+    <string name="comic_tr_popover_install_base">Install Comic Pack (~1.7 GB)</string>
     <string name="comic_tr_popover_install_manga">Add Manga Pack (~535 MB)</string>
+    <string name="comic_tr_action_delete">Delete translation</string>
     <string name="settings_section_local_ai">Local inference</string>
     <string name="settings_subtitle_local_ai">Smart search and comic translation</string>
 </resources>

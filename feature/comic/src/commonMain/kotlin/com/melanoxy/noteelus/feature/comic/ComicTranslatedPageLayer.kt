@@ -96,7 +96,7 @@ internal fun rememberComicLetteringFont(
         ComicFontPreset.US_COMICS -> comicNeue
         ComicFontPreset.MANGA -> if (region.style.isBold) comicNeue else patrickHand
         ComicFontPreset.AUTO -> when {
-            region.kind == RegionKind.CAPTION_BOX -> literata
+            region.kind == RegionKind.CAPTION_BOX -> comicNeue
             region.style.isAllCaps -> patrickHandSc
             region.style.isBold -> comicNeue
             else -> patrickHand
@@ -201,13 +201,15 @@ internal fun ComicTranslatedPageLayer(
                 val displayText = if (region.style.isAllCaps) rawText.uppercase() else rawText
 
                 val box = region.textBox
-                val maxW = (box.width * cw * 0.90f).roundToInt().coerceAtLeast(16)
-                val maxH = (box.height * ch * 0.88f).roundToInt().coerceAtLeast(16)
+                val wFactor = if (region.kind == RegionKind.SPEECH_BUBBLE) 0.72f else 0.86f
+                val hFactor = if (region.kind == RegionKind.SPEECH_BUBBLE) 0.70f else 0.84f
+                val maxW = (box.width * cw * wFactor).roundToInt().coerceAtLeast(16)
+                val maxH = (box.height * ch * hFactor).roundToInt().coerceAtLeast(16)
                 val cx = box.centerX * cw
                 val cy = box.centerY * ch
 
                 val weight = if (region.style.isBold) FontWeight.Bold else FontWeight.Normal
-                val fontStyle = if (region.style.isItalic) FontStyle.Italic else FontStyle.Normal
+                val fontStyle = if (region.style.isItalic || region.kind == RegionKind.CAPTION_BOX) FontStyle.Italic else FontStyle.Normal
                 val align = when (region.style.alignment) {
                     TextAlignMode.START -> TextAlign.Start
                     TextAlignMode.END -> TextAlign.End

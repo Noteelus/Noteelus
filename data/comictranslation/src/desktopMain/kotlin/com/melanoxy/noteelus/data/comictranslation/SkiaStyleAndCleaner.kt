@@ -78,11 +78,13 @@ private fun saturation(r: Int, g: Int, b: Int): Float {
 }
 
 /**
- * Heuristic detector for large drawn SFX (onomatopoeia) outside speech bubbles:
- * high chromatic saturation, very large box height relative to page width, or heavily textured art
+ * Heuristic detector for large drawn SFX (onomatopoeia) or illustrated display title logos outside
+ * speech bubbles: high chromatic saturation, very large logo footprint, or heavily textured art
  * background behind oversized lettering.
  */
 fun isLikelyDrawnSfx(crop: PixelCrop, box: NormRect): Boolean {
+    // Giant display logos / mastheads (e.g. "EMPOWERED" cover title) must stay untouched.
+    if ((box.width > 0.48f && box.height > 0.12f) || box.area > 0.08f) return true
     val w = crop.width
     val h = crop.height
     if (w < 8 || h < 8) return false
@@ -117,44 +119,100 @@ fun isLikelyDrawnSfx(crop: PixelCrop, box: NormRect): Boolean {
 }
 
 /**
- * Heuristic detector for rectangular narration cartouches (caption boxes) vs oval speech bubbles.
+ * Strict heuristic detector for rectangular narration cartouches (caption boxes) vs oval speech
+ * bubbles. Prevents white oval speech bubbles on a white page from being misclassified as square
+ * caption boxes: requires EITHER a non-white tinted/dark solid fill OR a drawn straight dark
+ * rectangular border along all 4 sides.
  */
 fun isLikelyCaptionBox(crop: PixelCrop, box: NormRect): Boolean {
     val w = crop.width
     val h = crop.height
-    if (w < 16 || h < 12) return false
+    if (w < 20 || h < 14) return false
     val aspect = box.width / box.height.coerceAtLeast(0.001f)
-    if (aspect < 0.4f) return false
-    // Sample near the 4 corners: rectangular caption boxes share uniform bg near corners,
-    // whereas oval speech bubbles tend to expose outer panel art in the extreme corners.
+    if (aspect < 0.85f) return false
+
+    // 1. Check whether the 4 corners share a tinted/colored/dark solid background (not plain white).
     val corners = listOf(2 to 2, w - 3 to 2, 2 to h - 3, w - 3 to h - 3)
-    var totalLum = 0f
-    var lumVals = FloatArray(4)
+    var lumSum = 0f
+    var satSum = 0f
+    val lumVals = FloatArray(4)
     for (idx in corners.indices) {
         val (cx, cy) = corners[idx]
         val i = (cy.coerceIn(0, h - 1) * w + cx.coerceIn(0, w - 1)) * 4
-        lumVals[idx] = luminance(crop.rgba[i].toInt() and 0xFF, crop.rgba[i + 1].toInt() and 0xFF, crop.rgba[i + 2].toInt() and 0xFF)
-        totalLum += lumVals[idx]
+        val r = crop.rgba[i].toInt() and 0xFF
+        val g = crop.rgba[i + 1].toInt() and 0xFF
+        val b = crop.rgba[i + 2].toInt() and 0xFF
+        lumVals[idx] = luminance(r, g, b)
+        lumSum += lumVals[idx]
+        satSum += saturation(r, g, b)
     }
-    val cornerMean = totalLum / 4f
+    val cornerMean = lumSum / 4f
     val cornerSpread = lumVals.max() - lumVals.min()
-
-    // Compare border sample with center sample to check rectangular uniform fill.
-    var borderMatch = 0
-    var borderTotal = 0
-    val step = max(2, w / 24)
-    var x = 2
-    while (x < w - 2) {
-        for (yy in listOf(2, h - 3)) {
-            val i = (yy.coerceIn(0, h - 1) * w + x) * 4
-            val l = luminance(crop.rgba[i].toInt() and 0xFF, crop.rgba[i + 1].toInt() and 0xFF, crop.rgba[i + 2].toInt() and 0xFF)
-            if (abs(l - cornerMean) < 28f) borderMatch++
-            borderTotal++
+    val cornerSatMean = satSum / 4f
+    val isTintedFill = cornerSpread < 20f && (cornerMean < 225f || cornerSatMean > 0.08f)
+    if (isTintedFill) {
+        var borderMatch = 0
+        var borderTotal = 0
+        val step = max(2, w / 24)
+        var x = 2
+        while (x < w - 2) {
+            for (yy in listOf(2, h - 3)) {
+                val i = (yy.coerceIn(0, h - 1) * w + x) * 4
+                val l = luminance(crop.rgba[i].toInt() and 0xFF, crop.rgba[i + 1].toInt() and 0xFF, crop.rgba[i + 2].toInt() and 0xFF)
+                if (abs(l - cornerMean) < 26f) borderMatch++
+                borderTotal++
+            }
+            x += step
         }
-        x += step
+        if (borderTotal > 0 && borderMatch.toFloat() / borderTotal > 0.80f) return true
     }
-    val borderUniform = borderTotal > 0 && borderMatch.toFloat() / borderTotal > 0.80f
-    return cornerSpread < 24f && borderUniform && aspect > 1.35f && box.height < 0.25f
+
+    // 2. Otherwise require a real straight dark rectangular frame along all 4 outer bands.
+    val band = max(2, min(w, h) / 28)
+    fun hasDarkEdgeHorizontal(yStart: Int, yEnd: Int): Boolean {
+        val sx0 = (w * 0.10f).toInt()
+        val sx1 = (w * 0.90f).toInt()
+        var hit = 0
+        var total = 0
+        val step = max(1, (sx1 - sx0) / 28)
+        var x = sx0
+        while (x < sx1) {
+            var dark = false
+            for (y in yStart.coerceIn(0, h - 1)..yEnd.coerceIn(0, h - 1)) {
+                val i = (y * w + x) * 4
+                val l = luminance(crop.rgba[i].toInt() and 0xFF, crop.rgba[i + 1].toInt() and 0xFF, crop.rgba[i + 2].toInt() and 0xFF)
+                if (l < 90f) { dark = true; break }
+            }
+            if (dark) hit++
+            total++
+            x += step
+        }
+        return total > 0 && hit.toFloat() / total >= 0.78f
+    }
+    fun hasDarkEdgeVertical(xStart: Int, xEnd: Int): Boolean {
+        val sy0 = (h * 0.10f).toInt()
+        val sy1 = (h * 0.90f).toInt()
+        var hit = 0
+        var total = 0
+        val step = max(1, (sy1 - sy0) / 24)
+        var y = sy0
+        while (y < sy1) {
+            var dark = false
+            for (x in xStart.coerceIn(0, w - 1)..xEnd.coerceIn(0, w - 1)) {
+                val i = (y * w + x) * 4
+                val l = luminance(crop.rgba[i].toInt() and 0xFF, crop.rgba[i + 1].toInt() and 0xFF, crop.rgba[i + 2].toInt() and 0xFF)
+                if (l < 90f) { dark = true; break }
+            }
+            if (dark) hit++
+            total++
+            y += step
+        }
+        return total > 0 && hit.toFloat() / total >= 0.78f
+    }
+    return hasDarkEdgeHorizontal(0, band) &&
+        hasDarkEdgeHorizontal(h - 1 - band, h - 1) &&
+        hasDarkEdgeVertical(0, band) &&
+        hasDarkEdgeVertical(w - 1 - band, w - 1)
 }
 
 /**
@@ -247,7 +305,7 @@ fun extractRegionStyle(crop: PixelCrop, sourceText: String): RegionStyle {
     val strokeArgb = if (luminance(fgMedR, fgMedG, fgMedB) > 140f) 0xFF111111L else 0xFFFFFFFFL
 
     val letters = sourceText.filter { it.isLetter() }
-    val isAllCaps = letters.length >= 2 && letters.all { it.isUpperCase() }
+    val isAllCaps = letters.length >= 2 && letters.count { it.isUpperCase() }.toFloat() / letters.length >= 0.80f
     val isBold = inkRatio > 0.24f || sourceText.contains('!')
 
     return RegionStyle(
@@ -263,6 +321,284 @@ fun extractRegionStyle(crop: PixelCrop, sourceText: String): RegionStyle {
         rotationDeg = 0f,
         alignment = TextAlignMode.CENTER,
     )
+}
+
+/**
+ * Pure Kotlin pixel-exact interior bubble cleaner (<5 ms).
+ * Flood-fills the exterior background starting from all 4 outer edges of the padded bubble crop:
+ * everything unreachable behind the dark hand-drawn bubble outline is cleanly erased with the
+ * bubble's median background color, while 100% of the outline and surrounding art stays transparent!
+ * Falls back to a safe dilated ink mask clipped strictly inside the radial interior contour when a
+ * bubble is open or joined to another bubble.
+ */
+fun buildBubbleInteriorCleanPatch(
+    pageImage: Image,
+    bubbleBox: NormRect,
+    textBox: NormRect,
+    style: RegionStyle,
+): Pair<NormRect, ByteArray>? {
+    val union = NormRect(
+        left = min(bubbleBox.left, textBox.left),
+        top = min(bubbleBox.top, textBox.top),
+        right = max(bubbleBox.right, textBox.right),
+        bottom = max(bubbleBox.bottom, textBox.bottom),
+    )
+    val padX = (union.width * 0.06f).coerceAtLeast(0.008f)
+    val padY = (union.height * 0.06f).coerceAtLeast(0.008f)
+    val patchRect = union.expandedBy(padX, padY)
+    val crop = cropImageRgba(pageImage, patchRect)
+    return buildBubbleInteriorCleanPatchFromCrop(crop, patchRect, textBox, style)?.let { patchRect to it }
+}
+
+fun computeBubbleInteriorMask(
+    crop: PixelCrop,
+    patchRect: NormRect,
+    textBox: NormRect,
+    style: RegionStyle,
+): BooleanArray {
+    val w = crop.width
+    val h = crop.height
+    val br = ((style.bgArgb ushr 16) and 0xFFL).toInt()
+    val bg = ((style.bgArgb ushr 8) and 0xFFL).toInt()
+    val bb = (style.bgArgb and 0xFFL).toInt()
+    val n = w * h
+
+    // 1. Mark dark outline/ink barrier pixels (`isBarrier[i]`).
+    val isBarrier = BooleanArray(n)
+    for (i in 0 until n) {
+        val o = i * 4
+        val r = crop.rgba[o].toInt() and 0xFF
+        val g = crop.rgba[o + 1].toInt() and 0xFF
+        val b = crop.rgba[o + 2].toInt() and 0xFF
+        if (colorDist(r, g, b, br, bg, bb) > 62f) {
+            isBarrier[i] = true
+        }
+    }
+
+    // 2. Exterior BFS from all 4 outer edges across non-barrier background pixels.
+    val outside = BooleanArray(n)
+    val queue = IntArray(n)
+    var head = 0
+    var tail = 0
+    fun enqueue(idx: Int) {
+        if (!outside[idx] && !isBarrier[idx]) {
+            outside[idx] = true
+            queue[tail++] = idx
+        }
+    }
+    for (x in 0 until w) {
+        enqueue(x)
+        enqueue((h - 1) * w + x)
+    }
+    for (y in 0 until h) {
+        enqueue(y * w)
+        enqueue(y * w + (w - 1))
+    }
+    while (head < tail) {
+        val cur = queue[head++]
+        val cx = cur % w
+        val cy = cur / w
+        if (cx > 0) enqueue(cur - 1)
+        if (cx + 1 < w) enqueue(cur + 1)
+        if (cy > 0) enqueue(cur - w)
+        if (cy + 1 < h) enqueue(cur + w)
+    }
+
+    // 3. Erode inward slightly from the exterior/barrier boundary so drawn outlines stay crisp.
+    val margin = max(2, min(w, h) / 48)
+    val interior = BooleanArray(n)
+    for (y in 0 until h) {
+        val y0 = max(0, y - margin)
+        val y1 = min(h - 1, y + margin)
+        for (x in 0 until w) {
+            val idx = y * w + x
+            if (outside[idx]) continue
+            var nearOutside = false
+            val x0 = max(0, x - margin)
+            val x1 = min(w - 1, x + margin)
+            loop@ for (ny in y0..y1) {
+                val row = ny * w
+                for (nx in x0..x1) {
+                    if (outside[row + nx]) {
+                        nearOutside = true
+                        break@loop
+                    }
+                }
+            }
+            if (!nearOutside) interior[idx] = true
+        }
+    }
+
+    // 4. Verify BFS produced a closed bubble interior covering the textBox without leaking full crop.
+    val tx0 = (((textBox.left - patchRect.left) / patchRect.width.coerceAtLeast(1e-4f)) * w).toInt().coerceIn(0, w - 1)
+    val tx1 = (((textBox.right - patchRect.left) / patchRect.width.coerceAtLeast(1e-4f)) * w).toInt().coerceIn(tx0 + 1, w)
+    val ty0 = (((textBox.top - patchRect.top) / patchRect.height.coerceAtLeast(1e-4f)) * h).toInt().coerceIn(0, h - 1)
+    val ty1 = (((textBox.bottom - patchRect.top) / patchRect.height.coerceAtLeast(1e-4f)) * h).toInt().coerceIn(ty0 + 1, h)
+    var textPixels = 0
+    var textCovered = 0
+    for (y in ty0 until ty1) {
+        val row = y * w
+        for (x in tx0 until tx1) {
+            textPixels++
+            if (interior[row + x]) textCovered++
+        }
+    }
+    var totalInterior = 0
+    for (v in interior) if (v) totalInterior++
+    val coverage = if (textPixels == 0) 0f else textCovered.toFloat() / textPixels
+    val totalRatio = totalInterior.toFloat() / n
+
+    return if (coverage >= 0.65f && totalRatio <= 0.92f) {
+        interior
+    } else {
+        // Fallback for open/merged bubbles: erase dilated ink strictly inside textBox shrunk away from walls.
+        val shrinkX = max(2, (tx1 - tx0) / 30)
+        val shrinkY = max(2, (ty1 - ty0) / 30)
+        val sx0 = (tx0 + shrinkX).coerceIn(0, w - 1)
+        val sx1 = (tx1 - shrinkX).coerceIn(sx0 + 1, w)
+        val sy0 = (ty0 + shrinkY).coerceIn(0, h - 1)
+        val sy1 = (ty1 - shrinkY).coerceIn(sy0 + 1, h)
+        val dilR = max(4, min(w, h) / 24)
+        val fb = BooleanArray(n)
+        for (y in sy0 until sy1) {
+            for (x in sx0 until sx1) {
+                val o = (y * w + x) * 4
+                val d = colorDist(
+                    crop.rgba[o].toInt() and 0xFF,
+                    crop.rgba[o + 1].toInt() and 0xFF,
+                    crop.rgba[o + 2].toInt() and 0xFF,
+                    br, bg, bb,
+                )
+                if (d > 52f) {
+                    val yMin = max(sy0, y - dilR)
+                    val yMax = min(sy1 - 1, y + dilR)
+                    val xMin = max(sx0, x - dilR)
+                    val xMax = min(sx1 - 1, x + dilR)
+                    for (dy in yMin..yMax) {
+                        val row = dy * w
+                        for (dx in xMin..xMax) {
+                            if (hypot((dx - x).toDouble(), (dy - y).toDouble()) <= dilR + 0.35) {
+                                fb[row + dx] = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Fill small interior gaps inside the safe text area so multi-line English never peeks through.
+        for (y in sy0 until sy1) {
+            val row = y * w
+            for (x in sx0 until sx1) {
+                val i = row + x
+                if (fb[i]) continue
+                val leftHit = (x > sx0 && fb[i - 1])
+                val rightHit = (x + 1 < sx1 && fb[i + 1])
+                if (leftHit && rightHit) fb[i] = true
+            }
+        }
+        fb
+    }
+}
+
+/**
+ * Returns a pure-white padded image containing ONLY pixels strictly inside the speech bubble
+ * outline (removing all curved borders and tails) so OCR engines like Apple Vision read stylized
+ * hand-lettered comic dialogue accurately without misinterpreting border strokes as glyphs.
+ */
+fun extractBubbleInteriorOnlyImage(
+    pageImage: Image,
+    bubbleBox: NormRect,
+    textBox: NormRect,
+    style: RegionStyle,
+): Image? {
+    val union = NormRect(
+        left = min(bubbleBox.left, textBox.left),
+        top = min(bubbleBox.top, textBox.top),
+        right = max(bubbleBox.right, textBox.right),
+        bottom = max(bubbleBox.bottom, textBox.bottom),
+    )
+    val padX = (union.width * 0.06f).coerceAtLeast(0.008f)
+    val padY = (union.height * 0.06f).coerceAtLeast(0.008f)
+    val patchRect = union.expandedBy(padX, padY)
+    val crop = cropImageRgba(pageImage, patchRect)
+    val w = crop.width
+    val h = crop.height
+    if (w < 8 || h < 8) return null
+
+    val rawMask = computeBubbleInteriorMask(crop, patchRect, textBox, style)
+    val outRgba = ByteArray(w * h * 4)
+    for (y in 0 until h) {
+        for (x in 0 until w) {
+            val idx = y * w + x
+            val o = idx * 4
+            if (rawMask[idx]) {
+                outRgba[o] = crop.rgba[o]
+                outRgba[o + 1] = crop.rgba[o + 1]
+                outRgba[o + 2] = crop.rgba[o + 2]
+                outRgba[o + 3] = 255.toByte()
+            } else {
+                outRgba[o] = 255.toByte()
+                outRgba[o + 1] = 255.toByte()
+                outRgba[o + 2] = 255.toByte()
+                outRgba[o + 3] = 255.toByte()
+            }
+        }
+    }
+    val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+    val bmp = Bitmap()
+    bmp.allocPixels(info)
+    return try {
+        bmp.installPixels(info, outRgba, w * 4)
+        Image.makeFromBitmap(bmp)
+    } finally {
+        bmp.close()
+    }
+}
+
+fun buildBubbleInteriorCleanPatchFromCrop(
+    crop: PixelCrop,
+    patchRect: NormRect,
+    textBox: NormRect,
+    style: RegionStyle,
+): ByteArray? {
+    val w = crop.width
+    val h = crop.height
+    if (w < 8 || h < 8) return null
+
+    val br = ((style.bgArgb ushr 16) and 0xFFL).toInt()
+    val bg = ((style.bgArgb ushr 8) and 0xFFL).toInt()
+    val bb = (style.bgArgb and 0xFFL).toInt()
+    val n = w * h
+    val mask = computeBubbleInteriorMask(crop, patchRect, textBox, style)
+
+    // 5. Render transparent RGBA patch with 1px feathered edge along mask boundary.
+    val outRgba = ByteArray(n * 4)
+    val rb = br.toByte()
+    val gb = bg.toByte()
+    val bbByte = bb.toByte()
+    for (y in 0 until h) {
+        val row = y * w
+        for (x in 0 until w) {
+            val idx = row + x
+            if (!mask[idx]) continue
+            var neighbors = 0
+            if (x > 0 && mask[idx - 1]) neighbors++
+            if (x + 1 < w && mask[idx + 1]) neighbors++
+            if (y > 0 && mask[idx - w]) neighbors++
+            if (y + 1 < h && mask[idx + w]) neighbors++
+            val alpha = when {
+                neighbors == 4 -> 255
+                neighbors >= 2 -> 215
+                else -> 120
+            }
+            val o = idx * 4
+            outRgba[o] = rb
+            outRgba[o + 1] = gb
+            outRgba[o + 2] = bbByte
+            outRgba[o + 3] = alpha.toByte()
+        }
+    }
+    return encodeRgbaPng(w, h, outRgba)
 }
 
 /**

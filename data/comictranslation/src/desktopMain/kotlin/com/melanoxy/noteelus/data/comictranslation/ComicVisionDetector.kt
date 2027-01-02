@@ -115,8 +115,8 @@ fun buildComicRegions(
             tb.classId == CLASS_TEXT_BUBBLE || bubbleBox != null -> {
                 if (isLikelyCaption(bubbleBox ?: tb.box)) RegionKind.CAPTION_BOX else RegionKind.SPEECH_BUBBLE
             }
-            isLikelyCaption(tb.box) -> RegionKind.CAPTION_BOX
             isLikelySfx(tb.box) -> RegionKind.SFX_DRAWN
+            isLikelyCaption(tb.box) -> RegionKind.CAPTION_BOX
             else -> RegionKind.FLOATING_TEXT
         }
 

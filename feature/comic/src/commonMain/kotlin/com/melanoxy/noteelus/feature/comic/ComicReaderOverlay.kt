@@ -880,6 +880,7 @@ fun ComicReaderOverlay(
                             sfxMode = trSfxMode,
                             jobState = activeTrJob,
                             hasCurrentPageTranslation = curIdx in translatedPages,
+                            hasAnyTranslation = translatedPages.isNotEmpty(),
                             isTranslatingCurrentPage = translatingPageIndex == curIdx,
                             statusMessage = trStatusMsg,
                             onToggleShowTranslated = { showTranslated = it },
@@ -900,12 +901,6 @@ fun ComicReaderOverlay(
                                     res.onFailure { trStatusMsg = it.message }
                                     translatingPageIndex = null
                                 }
-                            },
-                            onTranslateNext10 = {
-                                val end = (curIdx + 10).coerceAtMost(controller.pageCount)
-                                val req = buildTrRequest((curIdx until end).toList()) ?: return@ComicTranslationPopover
-                                showTranslated = true
-                                ComicTranslationBridge.service.enqueuePages(req)
                             },
                             onTranslateVolume = {
                                 val req = buildTrRequest((0 until controller.pageCount).toList()) ?: return@ComicTranslationPopover
@@ -953,6 +948,16 @@ fun ComicReaderOverlay(
                                             )
                                         }
                                     }
+                                }
+                            },
+                            onDeleteTranslation = {
+                                val key = effectiveTrKey ?: return@ComicTranslationPopover
+                                ComicTranslationBridge.service.cancelJob(key, trTargetLang)
+                                scope.launch {
+                                    ComicTranslationBridge.service.deleteTranslation(key, trTargetLang, sealedContainerUuid)
+                                    translatedPages.clear()
+                                    showTranslated = false
+                                    trStatusMsg = null
                                 }
                             },
                             onInstallBaseBundle = {
