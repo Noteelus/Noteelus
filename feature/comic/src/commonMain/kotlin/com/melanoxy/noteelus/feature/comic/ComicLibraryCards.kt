@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,6 +115,7 @@ import com.melanoxy.noteelus.core.resources.comic_reading_order_stats
 import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -508,7 +510,7 @@ internal fun ComicEditorialListCard(
                     }
                 }
             }
-            if (onToggleHide != null) {
+            if (onToggleHide != null && menuExpanded) {
                 Box {
                     NoteeDropdownMenu(
                         expanded = menuExpanded,
@@ -1008,53 +1010,74 @@ internal fun ComicSubfolderCollectorTile(
             }
 
             if (onToggleHide != null) {
-                val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
-                Box(
+                ComicCardHiddenHoverMenu(
+                    isHoveredState = isHoveredState,
+                    compact = compact,
+                    isHidden = isHidden,
+                    hideLabelRes = Res.string.comic_hidden_hide_collection,
+                    menuExpanded = menuExpanded,
+                    onMenuExpandedChange = { menuExpanded = it },
+                    onToggleHide = onToggleHide,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp),
-                ) {
-                    if (!compact && (isHoveredState.value || menuExpanded)) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.62f))
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .semantics { contentDescription = menuDesc }
-                                .clickable(role = Role.Button) { menuExpanded = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = ActionbarIconPack.Dots,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-                    NoteeDropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        NoteeMenuItem(
-                            label = stringResource(
-                                if (isHidden) Res.string.comic_hidden_unhide
-                                else Res.string.comic_hidden_hide_collection,
-                            ),
-                            icon = ComicEyeOffIcon,
-                            onClick = {
-                                menuExpanded = false
-                                onToggleHide()
-                            },
-                        )
-                    }
-                }
+                )
             }
         }
 
         // Preserve identical grid row height alongside Series & Album titles
         Spacer(modifier = Modifier.height(if (compact) 30.dp else 34.dp))
+    }
+}
+
+@Composable
+private fun ComicCardHiddenHoverMenu(
+    isHoveredState: State<Boolean>,
+    compact: Boolean,
+    isHidden: Boolean,
+    hideLabelRes: StringResource,
+    menuExpanded: Boolean,
+    onMenuExpandedChange: (Boolean) -> Unit,
+    onToggleHide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hovered = isHoveredState.value
+    Box(modifier = modifier) {
+        if (!compact && (hovered || menuExpanded)) {
+            val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .semantics { contentDescription = menuDesc }
+                    .clickable(role = Role.Button) { onMenuExpandedChange(true) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = ActionbarIconPack.Dots,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        if (menuExpanded) {
+            NoteeDropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { onMenuExpandedChange(false) },
+            ) {
+                NoteeMenuItem(
+                    label = stringResource(if (isHidden) Res.string.comic_hidden_unhide else hideLabelRes),
+                    icon = ComicEyeOffIcon,
+                    onClick = {
+                        onMenuExpandedChange(false)
+                        onToggleHide()
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -1222,13 +1245,13 @@ internal fun ComicSeriesStackTile(
                     }
                 }
                 if (onToggleHide != null || semanticBadgeLabel != null) {
-                    val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(6.dp),
                     ) {
                         if (onToggleHide != null && !compact && (isHovered || menuExpanded)) {
+                            val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
                             Box(
                                 modifier = Modifier
                                     .size(24.dp)
@@ -1263,7 +1286,7 @@ internal fun ComicSeriesStackTile(
                                 )
                             }
                         }
-                        if (onToggleHide != null) {
+                        if (onToggleHide != null && menuExpanded) {
                             NoteeDropdownMenu(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false },
@@ -1941,6 +1964,7 @@ internal fun ComicCoverTile(
     onEdit: () -> Unit,
     showSubfolderContext: Boolean = false,
     semanticBadgeLabel: String? = null,
+    isHidden: Boolean = item.isHidden,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
@@ -2027,7 +2051,7 @@ internal fun ComicCoverTile(
                     )
                 }
             }
-            if (item.isHidden) {
+            if (isHidden) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)

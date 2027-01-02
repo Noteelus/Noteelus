@@ -85,6 +85,7 @@ private data class ActiveComicLaunch(
 
 data class LibraryWorkspaceSnapshot(
     val items: List<ComicLibraryItem> = emptyList(),
+    val visibleItems: List<ComicLibraryItem> = items,
     val externalEntryByUniqueKey: Map<String, ComicExternalIndexEntry> = emptyMap(),
 )
 
@@ -157,8 +158,14 @@ internal fun patchSnapshotCoverPaths(
     return if (patchedList == null) {
         prevSnapshot
     } else {
+        val patchedVisible = if (prevSnapshot.visibleItems === prevSnapshot.items) {
+            patchedList
+        } else {
+            patchedList.filterNot { it.isHidden }
+        }
         LibraryWorkspaceSnapshot(
             items = patchedList,
+            visibleItems = patchedVisible,
             externalEntryByUniqueKey = prevSnapshot.externalEntryByUniqueKey,
         )
     }
@@ -179,6 +186,8 @@ fun buildLibraryWorkspaceSnapshot(
     hiddenMatcher: ComicHiddenMatcher? = null,
 ): LibraryWorkspaceSnapshot {
     val activeHidden = hiddenMatcher?.takeIf { !it.isEmpty }
+    val hiddenEvaluator = activeHidden?.createBatchEvaluator()
+    var anyHidden = false
     val internalItems = libraryFiles.mapNotNull { file ->
         val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
         val saved = comicStates[file.storedName]
@@ -209,7 +218,12 @@ fun buildLibraryWorkspaceSnapshot(
             lastReadAt = saved?.lastReadAt ?: 0L,
             updatedAtMillis = file.addedAtMillis,
         ).let { item ->
-            if (activeHidden != null && activeHidden.isItemHidden(item)) item.copy(isHidden = true) else item
+            if (hiddenEvaluator != null && hiddenEvaluator.isItemHidden(item)) {
+                anyHidden = true
+                item.copy(isHidden = true)
+            } else {
+                item
+            }
         }
     }
 
@@ -260,12 +274,20 @@ fun buildLibraryWorkspaceSnapshot(
             driveBackingState = backingState,
             driveUploadProgress = uploadProgress,
         ).let { item ->
-            if (activeHidden != null && activeHidden.isItemHidden(item)) item.copy(isHidden = true) else item
+            if (hiddenEvaluator != null && hiddenEvaluator.isItemHidden(item)) {
+                anyHidden = true
+                item.copy(isHidden = true)
+            } else {
+                item
+            }
         }
     }
 
+    val allItems = internalItems + externalItems
+    val visibleItems = if (!anyHidden) allItems else allItems.filterNot { it.isHidden }
     return LibraryWorkspaceSnapshot(
-        items = internalItems + externalItems,
+        items = allItems,
+        visibleItems = visibleItems,
         externalEntryByUniqueKey = entryByUniqueKey,
     )
 }
@@ -345,7 +367,9 @@ fun ComicLibraryWorkspace(
     var showHiddenUnlockDialog by remember { mutableStateOf(false) }
     var hiddenPasswordDialogMode by remember { mutableStateOf<ComicHiddenPasswordDialogMode?>(null) }
     var pendingHideAction by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val hiddenSystemKind = remember(hiddenLock) { hiddenLock?.availableSystemKind() }
+    var hiddenSystemKind by remember(hiddenLock) {
+        mutableStateOf<com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind?>(null)
+    }
     val requestHideRule: (String, String) -> Unit = { key, label ->
         if (hiddenLock?.needsPasswordSetup == true) {
             pendingHideAction = key to label
@@ -399,6 +423,11 @@ fun ComicLibraryWorkspace(
     var activeComicPlaylist by remember { mutableStateOf<ActiveComicLaunch?>(null) }
     var comicFullScreen by remember { mutableStateOf(false) }
     var sourcesDialogOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(sourcesDialogOpen, hiddenLock) {
+        if (sourcesDialogOpen && hiddenLock != null && hiddenSystemKind == null) {
+            hiddenSystemKind = withContext(IoDispatcher) { hiddenLock.availableSystemKind() }
+        }
+    }
     var offlineRequisitionItemKey by remember { mutableStateOf<String?>(null) }
     var duplicatesDialogOpen by remember { mutableStateOf(false) }
     var metadataBatchProgress by remember { mutableStateOf<ComicMetadataBatchProgress?>(null) }
@@ -713,9 +742,52 @@ fun ComicLibraryWorkspace(
     } else {
         emptyList()
     }
-    val comicLibraryItems = remember(allComicLibraryItems, isHiddenUnlocked, hiddenMatcher) {
-        if (isHiddenUnlocked || hiddenMatcher.isEmpty) allComicLibraryItems
-        else allComicLibraryItems.filterNot { it.isHidden }
+    val comicLibraryItems = if (!isExternalLoaded || isInitialLoading || !isComicStatesLoaded) {
+        emptyList()
+    } else if (isHiddenUnlocked || hiddenMatcher.isEmpty) {
+        workspaceSnapshot.items
+    } else {
+        workspaceSnapshot.visibleItems
+    }
+    val latestAllComicLibraryItems by rememberUpdatedState(allComicLibraryItems)
+    val latestHiddenMatcher by rememberUpdatedState(hiddenMatcher)
+    val latestRequestHideRule by rememberUpdatedState(requestHideRule)
+    val onLockHiddenCb = remember(hiddenLock) { hiddenLock?.let { lock -> { lock.lock() } } }
+    val onToggleHideFolderCb: ((ComicFolderNode) -> Unit)? = remember(hiddenStore) {
+        hiddenStore?.let { store ->
+            { node ->
+                val resolved = resolveFolderNodeHiddenRule(node, latestAllComicLibraryItems)
+                if (resolved != null) {
+                    val (ruleKey, label) = resolved
+                    if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
+                    else latestRequestHideRule(ruleKey, label)
+                }
+            }
+        }
+    }
+    val onToggleHideSeriesCb: ((ComicSeriesGroup, List<String>?) -> Unit)? = remember(hiddenStore) {
+        hiddenStore?.let { store ->
+            { group, folderPath ->
+                val (ruleKey, label) = resolveSeriesHiddenRule(group, folderPath, latestAllComicLibraryItems)
+                if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
+                else latestRequestHideRule(ruleKey, label)
+            }
+        }
+    }
+    val onToggleHideComicCb: ((ComicLibraryItem, Boolean) -> Unit)? = remember(hiddenStore) {
+        hiddenStore?.let { store ->
+            { item, shouldHide ->
+                val ruleKey = hiddenComicKey(item.storedName)
+                if (shouldHide) latestRequestHideRule(ruleKey, cleanComicDisplayTitle(item.effectiveTitle))
+                else store.unhide(ruleKey)
+            }
+        }
+    }
+    val isComicDirectlyHiddenCb: (ComicLibraryItem) -> Boolean = remember {
+        { item -> latestHiddenMatcher.isComicDirectlyHidden(item.storedName) }
+    }
+    val isComicHiddenInheritedCb: (ComicLibraryItem) -> Boolean = remember {
+        { item -> latestHiddenMatcher.isInheritedHiddenForComic(item) }
     }
     val visibleReadingOrders = remember(readingOrders, allComicLibraryItems, isHiddenUnlocked, hiddenMatcher) {
         if (isHiddenUnlocked || hiddenMatcher.isEmpty) readingOrders
@@ -1029,33 +1101,12 @@ fun ComicLibraryWorkspace(
         onOpenDrawer = onOpenDrawer,
         onClose = onClose,
         isHiddenUnlocked = isHiddenUnlocked,
-        onLockHidden = hiddenLock?.let { lock -> { lock.lock() } },
-        onToggleHideFolder = hiddenStore?.let { store ->
-            { node ->
-                val resolved = resolveFolderNodeHiddenRule(node, allComicLibraryItems)
-                if (resolved != null) {
-                    val (ruleKey, label) = resolved
-                    if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
-                    else requestHideRule(ruleKey, label)
-                }
-            }
-        },
-        onToggleHideSeries = hiddenStore?.let { store ->
-            { group, folderPath ->
-                val (ruleKey, label) = resolveSeriesHiddenRule(group, folderPath, allComicLibraryItems)
-                if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
-                else requestHideRule(ruleKey, label)
-            }
-        },
-        onToggleHideComic = hiddenStore?.let { store ->
-            { item, shouldHide ->
-                val ruleKey = hiddenComicKey(item.storedName)
-                if (shouldHide) requestHideRule(ruleKey, cleanComicDisplayTitle(item.effectiveTitle))
-                else store.unhide(ruleKey)
-            }
-        },
-        isComicDirectlyHidden = { item -> hiddenMatcher.isComicDirectlyHidden(item.storedName) },
-        isComicHiddenInherited = { item -> hiddenMatcher.isInheritedHiddenForComic(item) },
+        onLockHidden = onLockHiddenCb,
+        onToggleHideFolder = onToggleHideFolderCb,
+        onToggleHideSeries = onToggleHideSeriesCb,
+        onToggleHideComic = onToggleHideComicCb,
+        isComicDirectlyHidden = isComicDirectlyHiddenCb,
+        isComicHiddenInherited = isComicHiddenInheritedCb,
         modifier = modifier,
     )
 

@@ -2266,6 +2266,7 @@ private fun ComicLibraryScreenImpl(
                                                 onClick = { navigateToFolder(entry.node.path) },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
+                                                isHidden = isHiddenUnlocked && entry.node.isHidden,
                                                 onToggleHide = onToggleHideFolder?.let { fn -> { fn(entry.node) } },
                                             )
                                             is ComicBrowseEntry.Series -> ComicEditorialListCard(
@@ -2278,6 +2279,7 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
+                                                isHidden = isHiddenUnlocked && entry.group.isHidden,
                                                 onToggleHide = onToggleHideSeries?.let { fn -> { fn(entry.group, entry.folderPath) } },
                                             )
                                             is ComicBrowseEntry.Album -> ComicEditorialListCard(
@@ -2290,6 +2292,7 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
                                                 onEdit = { editingItem = entry.item },
+                                                isHidden = isHiddenUnlocked && entry.item.isHidden,
                                                 onToggleHide = onToggleHideComic?.let { fn -> { fn(entry.item, !isComicDirectlyHidden(entry.item)) } },
                                             )
                                         }
@@ -2305,6 +2308,7 @@ private fun ComicLibraryScreenImpl(
                                                 onClick = { openAlbumDetail(single, listOf(single)) },
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 onEdit = { editingItem = single },
+                                                isHidden = isHiddenUnlocked && single.isHidden,
                                                 onToggleHide = onToggleHideComic?.let { fn -> { fn(single, !isComicDirectlyHidden(single)) } },
                                             )
                                         } else {
@@ -2318,6 +2322,7 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
+                                                isHidden = isHiddenUnlocked && group.isHidden,
                                                 onToggleHide = onToggleHideSeries?.let { fn -> { fn(group, null) } },
                                             )
                                         }
@@ -2335,6 +2340,7 @@ private fun ComicLibraryScreenImpl(
                                             },
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             onEdit = { editingItem = comic },
+                                            isHidden = isHiddenUnlocked && comic.isHidden,
                                             onToggleHide = onToggleHideComic?.let { fn -> { fn(comic, !isComicDirectlyHidden(comic)) } },
                                         )
                                     }
@@ -2372,6 +2378,7 @@ private fun ComicLibraryScreenImpl(
                                                 compact = isPhoneGrid,
                                                 loadCover = loadCover,
                                                 onClick = { navigateToFolder(entry.node.path) },
+                                                isHidden = isHiddenUnlocked && entry.node.isHidden,
                                                 onToggleHide = onToggleHideFolder?.let { fn -> { fn(entry.node) } },
                                             )
                                             is ComicBrowseEntry.Series -> ComicSeriesStackTile(
@@ -2382,6 +2389,7 @@ private fun ComicLibraryScreenImpl(
                                                     expandedContinueSeries = null
                                                     expandedFolderSeriesKey = entry.uniqueKey
                                                 },
+                                                isHidden = isHiddenUnlocked && entry.group.isHidden,
                                                 onToggleHide = onToggleHideSeries?.let { fn -> { fn(entry.group, entry.folderPath) } },
                                             )
                                             is ComicBrowseEntry.Album -> ComicCoverTile(
@@ -2394,6 +2402,7 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
                                                 onEdit = { editingItem = entry.item },
+                                                isHidden = isHiddenUnlocked && entry.item.isHidden,
                                             )
                                         }
                                     }
@@ -2411,6 +2420,7 @@ private fun ComicLibraryScreenImpl(
                                                 onEdit = { editingItem = single },
                                                 showSubfolderContext = searchQuery.isNotBlank(),
                                                 semanticBadgeLabel = semBadge,
+                                                isHidden = isHiddenUnlocked && single.isHidden,
                                             )
                                         } else {
                                             ComicSeriesStackTile(
@@ -2422,6 +2432,7 @@ private fun ComicLibraryScreenImpl(
                                                     expandedSeriesKey = group.uniqueKey
                                                 },
                                                 semanticBadgeLabel = semBadge,
+                                                isHidden = isHiddenUnlocked && group.isHidden,
                                                 onToggleHide = onToggleHideSeries?.let { fn -> { fn(group, null) } },
                                             )
                                         }
@@ -2442,6 +2453,7 @@ private fun ComicLibraryScreenImpl(
                                             onEdit = { editingItem = comic },
                                             showSubfolderContext = searchQuery.isNotBlank(),
                                             semanticBadgeLabel = semBadge,
+                                            isHidden = isHiddenUnlocked && comic.isHidden,
                                         )
                                     }
                                 }

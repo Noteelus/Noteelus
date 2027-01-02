@@ -221,4 +221,106 @@ class ComicHiddenStoreTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun nfdAndNfcFolderSegmentsProduceIdenticalKeysAndMatchInBatchEvaluator() {
+        val nfdFolder = "Charmes de l'infirmie\u0300re (Les)"
+        val nfcFolder = "Charmes de l'infirmi\u00e8re (Les)"
+        val nfdKey = hiddenFolderKey("BD", listOf(nfdFolder))
+        val nfcKey = hiddenFolderKey("BD", listOf(nfcFolder))
+        assertEquals(nfcKey, nfdKey)
+        assertEquals("folder|bd/charmes de l infirmiere les", nfcKey)
+
+        val matcher = ComicHiddenMatcher(setOf(nfcKey))
+        assertTrue(matcher.isFolderHidden("BD", "$nfdFolder/T01.cbz"))
+        assertTrue(matcher.isFolderHidden("BD", "$nfcFolder/T01.cbz"))
+
+        val batch = matcher.createBatchEvaluator()
+        val nfdItem = comicItem("k_nfd", "T01", originLabel = "BD", relativePath = "$nfdFolder/T01.cbz")
+        val nfcItem = comicItem("k_nfc", "T01", originLabel = "BD", relativePath = "$nfcFolder/T01.cbz")
+        val otherItem = comicItem("k_other", "T01", originLabel = "BD", relativePath = "Thorgal/T01.cbz")
+        assertTrue(batch.isItemHidden(nfdItem))
+        assertTrue(batch.isItemHidden(nfcItem))
+        assertFalse(batch.isItemHidden(otherItem))
+    }
+
+    @Test
+    fun batchEvaluatorMatchesIsItemHiddenAcrossAllRuleKinds() {
+        val srcItem = comicItem("k_src", "Book", sourceId = "src-2", originLabel = "SecretDisk", relativePath = "Any/Book.cbz")
+        val folderItem = comicItem("k_fld", "Vol 1", originLabel = "BD", relativePath = "Prive/Vol 1.cbz")
+        val nestedItem = comicItem("k_nst", "Vol 2", originLabel = "BD", relativePath = "Prive/Sub/Vol 2.cbz")
+        val seriesItem = comicItem("k_ser", "Elfes T01", series = "Elfes", originLabel = "BD", relativePath = "Fantasy/Elfes T01.cbz")
+        val comicRuleItem = comicItem("k_com", "Solo", originLabel = "BD", relativePath = "Solo.cbz")
+        val visibleItem = comicItem("k_vis", "Thorgal T01", series = "Thorgal", originLabel = "BD", relativePath = "Fantasy/Thorgal T01.cbz")
+
+        val matcher = ComicHiddenMatcher(
+            setOf(
+                hiddenSourceKey("SecretDisk"),
+                hiddenFolderKey("BD", listOf("Prive")),
+                hiddenSeriesKey("Elfes"),
+                hiddenComicKey("k_com"),
+            ),
+        )
+        val batch = matcher.createBatchEvaluator()
+        for (item in listOf(srcItem, folderItem, nestedItem, seriesItem, comicRuleItem, visibleItem)) {
+            assertEquals(matcher.isItemHidden(item), batch.isItemHidden(item), "Mismatch for ${item.storedName}")
+        }
+    }
+
+    @Test
+    fun snapshotPopulatesVisibleItemsAndPatchKeepsItInSync() {
+        val src = ComicExternalSource(id = "src-1", displayName = "BD", path = "/tmp/bd", isAccessible = true)
+        val visEntry = ComicExternalIndexEntry(
+            key = "k_vis",
+            sourceId = "src-1",
+            relativePath = "Fantasy/Thorgal T01.cbz",
+            uriOrPath = "/tmp/bd/Fantasy/Thorgal T01.cbz",
+            fileName = "Thorgal T01.cbz",
+            formatName = "CBZ",
+            parentFolderName = "Fantasy",
+        )
+        val hidEntry = ComicExternalIndexEntry(
+            key = "k_hid",
+            sourceId = "src-1",
+            relativePath = "Adulte/Secret.cbz",
+            uriOrPath = "/tmp/bd/Adulte/Secret.cbz",
+            fileName = "Secret.cbz",
+            formatName = "CBZ",
+            parentFolderName = "Adulte",
+        )
+        val srcMap = mapOf(src.id to src)
+
+        val snapNoHidden = buildLibraryWorkspaceSnapshot(
+            libraryFiles = emptyList(),
+            externalEntries = listOf(visEntry, hidEntry),
+            externalSourceById = srcMap,
+            externalCoverPaths = emptyMap(),
+            comicStates = emptyMap(),
+            comicPosterPaths = emptyMap(),
+            standaloneOriginLabel = "Autonome",
+            hiddenMatcher = ComicHiddenMatcher.EMPTY,
+        )
+        assertTrue(snapNoHidden.visibleItems === snapNoHidden.items)
+        assertEquals(2, snapNoHidden.visibleItems.size)
+
+        val matcher = ComicHiddenMatcher(setOf(hiddenFolderKey("BD", listOf("Adulte"))))
+        val snapWithHidden = buildLibraryWorkspaceSnapshot(
+            libraryFiles = emptyList(),
+            externalEntries = listOf(visEntry, hidEntry),
+            externalSourceById = srcMap,
+            externalCoverPaths = emptyMap(),
+            comicStates = emptyMap(),
+            comicPosterPaths = emptyMap(),
+            standaloneOriginLabel = "Autonome",
+            hiddenMatcher = matcher,
+        )
+        assertEquals(2, snapWithHidden.items.size)
+        assertEquals(listOf("k_vis"), snapWithHidden.visibleItems.map { it.storedName })
+        assertTrue(snapWithHidden.items.first { it.storedName == "k_hid" }.isHidden)
+
+        val patched = patchSnapshotCoverPaths(snapWithHidden, mapOf("k_vis" to "/tmp/cover.jpg"))
+        assertEquals(listOf("k_vis"), patched.visibleItems.map { it.storedName })
+        assertEquals("/tmp/cover.jpg", patched.visibleItems.first().coverPosterPath)
+        assertEquals("/tmp/cover.jpg", patched.items.first { it.storedName == "k_vis" }.coverPosterPath)
+    }
 }

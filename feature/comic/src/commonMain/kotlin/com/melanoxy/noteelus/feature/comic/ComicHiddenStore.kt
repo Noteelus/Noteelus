@@ -31,8 +31,17 @@ fun hiddenRuleKindOf(key: String): ComicHiddenRuleKind = when {
 }
 
 fun normalizeHiddenSegment(raw: String): String {
-    val norm = normalizeComicSearchText(raw)
-    return norm.ifEmpty { raw.trim().lowercase() }
+    val cleaned = if (raw.any { it in '\u0300'..'\u036F' }) {
+        buildString(raw.length) {
+            for (ch in raw) {
+                if (ch !in '\u0300'..'\u036F') append(ch)
+            }
+        }
+    } else {
+        raw
+    }
+    val norm = normalizeComicSearchText(cleaned)
+    return norm.ifEmpty { cleaned.trim().lowercase() }
 }
 
 fun hiddenSourceKey(sourceDisplayName: String): String =
@@ -222,11 +231,76 @@ class ComicHiddenMatcher(
     fun isItemHidden(item: ComicLibraryItem): Boolean {
         if (isEmpty) return false
         if (item.storedName in comicKeys) return true
-        val normSeries = item.normalizedSeries
-        if (normSeries.isNotEmpty() && normSeries in seriesKeys) return true
+        if (seriesKeys.isNotEmpty()) {
+            val normSeries = item.normalizedSeries
+            if (normSeries.isNotEmpty() && normSeries in seriesKeys) return true
+        }
         if (item.isExternal && isFolderHidden(item.originLabel, item.externalRelativePath)) return true
         return false
     }
+
+    /**
+     * Stateful per-snapshot evaluator that caches source and parent-folder lookups so scanning
+     * tens of thousands of external items normalizes each distinct folder path once.
+     */
+    inner class BatchEvaluator internal constructor() {
+        private val sourceHiddenCache = HashMap<String, Boolean>(4)
+        private val foldersForSourceCache = HashMap<String, Set<String>?>(4)
+        private val folderHiddenBySourceAndParent = HashMap<String, HashMap<String, Boolean>>(4)
+
+        fun isItemHidden(item: ComicLibraryItem): Boolean {
+            if (this@ComicHiddenMatcher.isEmpty) return false
+            if (item.storedName in comicKeys) return true
+            if (seriesKeys.isNotEmpty()) {
+                val normSeries = item.normalizedSeries
+                if (normSeries.isNotEmpty() && normSeries in seriesKeys) return true
+            }
+            if (item.isExternal && isFolderHiddenCached(item.originLabel, item.externalRelativePath)) return true
+            return false
+        }
+
+        fun isFolderHiddenCached(sourceDisplayName: String, relativePath: String?): Boolean {
+            if (sourceKeys.isEmpty() && folderPathsBySource.isEmpty()) return false
+            val sourceHidden = sourceHiddenCache.getOrPut(sourceDisplayName) {
+                sourceKeys.isNotEmpty() && normalizeHiddenSegment(sourceDisplayName) in sourceKeys
+            }
+            if (sourceHidden) return true
+            val hiddenFolders = foldersForSourceCache.getOrPut(sourceDisplayName) {
+                folderPathsBySource[normalizeHiddenSegment(sourceDisplayName)]
+            } ?: return false
+            if (relativePath.isNullOrBlank()) return false
+            val slash = maxOf(relativePath.lastIndexOf('/'), relativePath.lastIndexOf('\\'))
+            if (slash <= 0) return false
+            val parentDir = relativePath.substring(0, slash)
+            val parentCache = folderHiddenBySourceAndParent.getOrPut(sourceDisplayName) { HashMap() }
+            return parentCache.getOrPut(parentDir) {
+                val prefix = StringBuilder(parentDir.length)
+                var start = 0
+                val len = parentDir.length
+                while (start <= len) {
+                    var end = start
+                    while (end < len && parentDir[end] != '/' && parentDir[end] != '\\') {
+                        end++
+                    }
+                    if (end > start) {
+                        val rawSeg = parentDir.substring(start, end).trim()
+                        if (rawSeg.isNotEmpty()) {
+                            val seg = normalizeHiddenSegment(rawSeg)
+                            if (seg.isNotEmpty()) {
+                                if (prefix.isNotEmpty()) prefix.append('/')
+                                prefix.append(seg)
+                                if (prefix.toString() in hiddenFolders) return@getOrPut true
+                            }
+                        }
+                    }
+                    start = end + 1
+                }
+                false
+            }
+        }
+    }
+
+    fun createBatchEvaluator(): BatchEvaluator = BatchEvaluator()
 
     fun isExternalEntryHidden(
         entry: ComicExternalIndexEntry,
@@ -252,8 +326,10 @@ class ComicHiddenMatcher(
 
     fun isInheritedHiddenForComic(item: ComicLibraryItem): Boolean {
         if (isEmpty) return false
-        val normSeries = item.normalizedSeries
-        if (normSeries.isNotEmpty() && normSeries in seriesKeys) return true
+        if (seriesKeys.isNotEmpty()) {
+            val normSeries = item.normalizedSeries
+            if (normSeries.isNotEmpty() && normSeries in seriesKeys) return true
+        }
         return item.isExternal && isFolderHidden(item.originLabel, item.externalRelativePath)
     }
 
