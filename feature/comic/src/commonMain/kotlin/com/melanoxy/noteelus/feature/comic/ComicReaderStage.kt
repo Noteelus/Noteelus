@@ -323,17 +323,103 @@ internal fun computeManualDoubleTapZoomPan(
     val localPoint = contentCenterInStage + (tapInStage - contentCenterInStage - basePan) / baseScale
     val viewportCenter = Offset(stageWidth / 2f, stageHeight / 2f)
     val desiredTotalPan = viewportCenter - contentCenterInStage - (localPoint - contentCenterInStage) * targetTotalScale
-    val clampedTotalPan = clampComicPanOffset(
-        pan = desiredTotalPan,
-        stageWidth = stageWidth,
-        stageHeight = stageHeight,
-        contentWidth = contentWidth,
-        contentHeight = contentHeight,
-        contentCenterInStage = contentCenterInStage,
-        zoomScale = targetTotalScale,
-        rotationDegrees = rotationDegrees,
-    )
+    val clampedTotalPan = if (targetTotalScale <= 1.01f) {
+        clampManualPanOffset(
+            pan = desiredTotalPan,
+            stageWidth = stageWidth,
+            stageHeight = stageHeight,
+            contentWidth = contentWidth,
+            contentHeight = contentHeight,
+            contentCenterInStage = contentCenterInStage,
+            scale = targetTotalScale,
+            rotationDegrees = rotationDegrees,
+        )
+    } else {
+        clampComicPanOffset(
+            pan = desiredTotalPan,
+            stageWidth = stageWidth,
+            stageHeight = stageHeight,
+            contentWidth = contentWidth,
+            contentHeight = contentHeight,
+            contentCenterInStage = contentCenterInStage,
+            zoomScale = targetTotalScale,
+            rotationDegrees = rotationDegrees,
+        )
+    }
     return clampedTotalPan - basePan
+}
+
+/**
+ * Returns the maximum ephemeral relative pinch-zoom factor allowed on top of a locked manual
+ * framing scale [baseScale], so users can always zoom in temporarily even from a high manual zoom.
+ */
+internal fun manualMaxEphemeralZoomScale(baseScale: Float): Float {
+    val safeBase = if (baseScale.isFinite()) baseScale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM) else 1f
+    return (maxOf(6f, safeBase * 2f).coerceAtMost(8f) / safeBase).coerceIn(1f, 5f)
+}
+
+/**
+ * Applies a multi-touch pinch/pan gesture delta to the ephemeral per-page zoom state
+ * ([currentZoomScale], [currentPanOffset]) relative to ([baseScale], [basePan]), anchoring the
+ * point under [centroidInStage] and clamping edges cleanly.
+ */
+internal fun applyEphemeralPinchDelta(
+    currentZoomScale: Float,
+    currentPanOffset: Offset,
+    zoomChange: Float,
+    panDeltaPx: Offset,
+    centroidInStage: Offset,
+    stageWidth: Float,
+    stageHeight: Float,
+    contentWidth: Float,
+    contentHeight: Float,
+    contentCenterInStage: Offset,
+    baseScale: Float = 1f,
+    basePan: Offset = Offset.Zero,
+    isManualBase: Boolean = false,
+    rotationDegrees: Int = 0,
+): Pair<Float, Offset> {
+    val safeBaseScale = if (isManualBase) {
+        if (baseScale.isFinite()) baseScale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM) else 1f
+    } else {
+        1f
+    }
+    val maxRelScale = if (isManualBase) manualMaxEphemeralZoomScale(safeBaseScale) else 5f
+    val safeOldScale = if (currentZoomScale.isFinite()) currentZoomScale.coerceIn(1f, maxRelScale) else 1f
+    val safeZoomChange = if (zoomChange.isFinite() && zoomChange > 0f) zoomChange else 1f
+    val nextZoomScale = (safeOldScale * safeZoomChange).coerceIn(1f, maxRelScale)
+    if (nextZoomScale <= 1.02f || stageWidth <= 0f || stageHeight <= 0f) {
+        return nextZoomScale to Offset.Zero
+    }
+    val oldTotalScale = safeBaseScale * safeOldScale
+    val newTotalScale = safeBaseScale * nextZoomScale
+    val ratio = newTotalScale / oldTotalScale
+    val oldTotalPan = basePan + currentPanOffset
+    val rawTotalPan = oldTotalPan * ratio + (centroidInStage - contentCenterInStage) * (1f - ratio) + panDeltaPx
+    val clampedTotalPan = if (isManualBase && newTotalScale <= 1.01f) {
+        clampManualPanOffset(
+            pan = rawTotalPan,
+            stageWidth = stageWidth,
+            stageHeight = stageHeight,
+            contentWidth = contentWidth,
+            contentHeight = contentHeight,
+            contentCenterInStage = contentCenterInStage,
+            scale = newTotalScale,
+            rotationDegrees = rotationDegrees,
+        )
+    } else {
+        clampComicPanOffset(
+            pan = rawTotalPan,
+            stageWidth = stageWidth,
+            stageHeight = stageHeight,
+            contentWidth = contentWidth,
+            contentHeight = contentHeight,
+            contentCenterInStage = contentCenterInStage,
+            zoomScale = newTotalScale,
+            rotationDegrees = rotationDegrees,
+        )
+    }
+    return nextZoomScale to (clampedTotalPan - basePan)
 }
 
 /**
@@ -851,39 +937,65 @@ internal fun ComicReaderStage(
                                     }
                                 }
                             }
-                            if (controller.fitMode == ComicFitMode.MANUAL) {
-                                // Locked manual framing strictly holds its zoom & position on pinch.
-                                event.changes.forEach { it.consume() }
-                            } else {
-                                val zoomChange = event.calculateZoom()
-                                val panChange = event.calculatePan()
-                                if (zoomChange != 1f || panChange != Offset.Zero) {
-                                    val nextScale = (controller.zoomScale * zoomChange).coerceIn(1f, 5f)
-                                    controller.zoomScale = nextScale
-                                    if (nextScale <= 1.02f) {
-                                        controller.panOffset = Offset.Zero
-                                    } else {
-                                        val effStageW = if (stageWidthPx > 0f) stageWidthPx else size.width.toFloat()
-                                        val effStageH = if (stageHeightPx > 0f) stageHeightPx else size.height.toFloat()
-                                        val center = if (activeContentSize.width > 0 && activeContentSize.height > 0) {
-                                            activeContentCenterInStage
-                                        } else {
-                                            Offset(effStageW / 2f, effStageH / 2f)
-                                        }
-                                        controller.panOffset = clampComicPanOffset(
-                                            pan = controller.panOffset + panChange,
-                                            stageWidth = effStageW,
-                                            stageHeight = effStageH,
-                                            contentWidth = activeContentSize.width.toFloat(),
-                                            contentHeight = activeContentSize.height.toFloat(),
-                                            contentCenterInStage = center,
-                                            zoomScale = nextScale,
-                                            rotationDegrees = controller.adjustments.rotationDegrees,
-                                        )
-                                    }
-                                    event.changes.forEach { it.consume() }
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            if (zoomChange != 1f || panChange != Offset.Zero) {
+                                val effStageW = if (stageWidthPx > 0f) stageWidthPx else size.width.toFloat()
+                                val effStageH = if (stageHeightPx > 0f) stageHeightPx else size.height.toFloat()
+                                val center = if (activeContentSize.width > 0 && activeContentSize.height > 0) {
+                                    activeContentCenterInStage
+                                } else {
+                                    Offset(effStageW / 2f, effStageH / 2f)
                                 }
+                                val centroid = event.calculateCentroid(useCurrent = true)
+                                val effCentroid = if (centroid != Offset.Unspecified) {
+                                    centroid
+                                } else {
+                                    Offset(effStageW / 2f, effStageH / 2f)
+                                }
+                                val isManualBase = controller.fitMode == ComicFitMode.MANUAL
+                                val lockedScale = if (isManualBase) {
+                                    controller.manualTransform.scale.coerceIn(COMIC_MANUAL_MIN_ZOOM, COMIC_MANUAL_MAX_ZOOM)
+                                } else {
+                                    1f
+                                }
+                                val lockedPan = if (isManualBase) {
+                                    clampManualPanOffset(
+                                        pan = Offset(
+                                            controller.manualTransform.offsetXNorm * effStageW,
+                                            controller.manualTransform.offsetYNorm * effStageH,
+                                        ),
+                                        stageWidth = effStageW,
+                                        stageHeight = effStageH,
+                                        contentWidth = activeContentSize.width.toFloat(),
+                                        contentHeight = activeContentSize.height.toFloat(),
+                                        contentCenterInStage = center,
+                                        scale = lockedScale,
+                                        rotationDegrees = controller.adjustments.rotationDegrees,
+                                    )
+                                } else {
+                                    Offset.Zero
+                                }
+                                val (nextScale, nextPan) = applyEphemeralPinchDelta(
+                                    currentZoomScale = controller.zoomScale,
+                                    currentPanOffset = controller.panOffset,
+                                    zoomChange = zoomChange,
+                                    panDeltaPx = panChange,
+                                    centroidInStage = effCentroid,
+                                    stageWidth = effStageW,
+                                    stageHeight = effStageH,
+                                    contentWidth = activeContentSize.width.toFloat(),
+                                    contentHeight = activeContentSize.height.toFloat(),
+                                    contentCenterInStage = center,
+                                    baseScale = lockedScale,
+                                    basePan = lockedPan,
+                                    isManualBase = isManualBase,
+                                    rotationDegrees = controller.adjustments.rotationDegrees,
+                                )
+                                controller.zoomScale = nextScale
+                                controller.panOffset = nextPan
                             }
+                            event.changes.forEach { it.consume() }
                         } else if (pressedCount == 1 && !multiTouch) {
                             val active = pressedChanges[0]
                             val dx = active.position.x - prevPos.x
@@ -922,16 +1034,31 @@ internal fun ComicReaderStage(
                                             scale = lockedScale,
                                             rotationDegrees = controller.adjustments.rotationDegrees,
                                         )
-                                        val clamped = clampComicPanOffset(
-                                            pan = lockedPan + controller.panOffset + Offset(dx, dy),
-                                            stageWidth = effStageW,
-                                            stageHeight = effStageH,
-                                            contentWidth = activeContentSize.width.toFloat(),
-                                            contentHeight = activeContentSize.height.toFloat(),
-                                            contentCenterInStage = center,
-                                            zoomScale = lockedScale * controller.zoomScale,
-                                            rotationDegrees = controller.adjustments.rotationDegrees,
-                                        )
+                                        val totalScale = lockedScale * controller.zoomScale
+                                        val desiredTotalPan = lockedPan + controller.panOffset + Offset(dx, dy)
+                                        val clamped = if (totalScale <= 1.01f) {
+                                            clampManualPanOffset(
+                                                pan = desiredTotalPan,
+                                                stageWidth = effStageW,
+                                                stageHeight = effStageH,
+                                                contentWidth = activeContentSize.width.toFloat(),
+                                                contentHeight = activeContentSize.height.toFloat(),
+                                                contentCenterInStage = center,
+                                                scale = totalScale,
+                                                rotationDegrees = controller.adjustments.rotationDegrees,
+                                            )
+                                        } else {
+                                            clampComicPanOffset(
+                                                pan = desiredTotalPan,
+                                                stageWidth = effStageW,
+                                                stageHeight = effStageH,
+                                                contentWidth = activeContentSize.width.toFloat(),
+                                                contentHeight = activeContentSize.height.toFloat(),
+                                                contentCenterInStage = center,
+                                                zoomScale = totalScale,
+                                                rotationDegrees = controller.adjustments.rotationDegrees,
+                                            )
+                                        }
                                         controller.panOffset = clamped - lockedPan
                                     } else {
                                         controller.panOffset = clampComicPanOffset(
@@ -976,6 +1103,11 @@ internal fun ComicReaderStage(
                             }
                         }
                     } while (event.changes.any { it.pressed })
+
+                    if (multiTouch && controller.zoomScale <= 1.05f) {
+                        controller.zoomScale = 1f
+                        controller.panOffset = Offset.Zero
+                    }
 
                     val currentOffset = if (isDraggingSwipe) dragOffsetX else swipeOffsetAnim.value
                     if ((horizontalSwipeLocked || abs(currentOffset) > 0.5f) && !multiTouch) {

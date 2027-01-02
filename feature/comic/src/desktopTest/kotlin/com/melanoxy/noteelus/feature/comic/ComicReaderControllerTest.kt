@@ -604,6 +604,184 @@ class ComicReaderControllerTest {
     }
 
     @Test
+    fun applyEphemeralPinchDeltaZoomsAroundCentroidInManualAndStandardModes() {
+        val stageW = 1000f
+        val stageH = 1200f
+        val center = Offset(stageW / 2f, stageH / 2f)
+        val baseScale = 1.5f
+        val basePan = Offset(-80f, 60f)
+        val centroid = Offset(680f, 440f)
+
+        // Manual mode: pinch anchors the point under the centroid and preserves base transform
+        val localBefore = center + (centroid - center - basePan) / baseScale
+        val (relScale, relPan) = applyEphemeralPinchDelta(
+            currentZoomScale = 1f,
+            currentPanOffset = Offset.Zero,
+            zoomChange = 1.6f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = centroid,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            baseScale = baseScale,
+            basePan = basePan,
+            isManualBase = true,
+        )
+        val totalScaleAfter = baseScale * relScale
+        val totalPanAfter = basePan + relPan
+        val mappedAfter = center + (localBefore - center) * totalScaleAfter + totalPanAfter
+        assertEquals(1.6f, relScale, 0.001f)
+        assertEquals(centroid.x, mappedAfter.x, 0.05f)
+        assertEquals(centroid.y, mappedAfter.y, 0.05f)
+
+        // Small 120 Hz pinch increments must accumulate past 1.02f instead of getting stuck at 1.0f
+        var accScale = 1f
+        var accPan = Offset.Zero
+        repeat(3) {
+            val step = applyEphemeralPinchDelta(
+                currentZoomScale = accScale,
+                currentPanOffset = accPan,
+                zoomChange = 1.01f,
+                panDeltaPx = Offset.Zero,
+                centroidInStage = centroid,
+                stageWidth = stageW,
+                stageHeight = stageH,
+                contentWidth = stageW,
+                contentHeight = stageH,
+                contentCenterInStage = center,
+                baseScale = baseScale,
+                basePan = basePan,
+                isManualBase = true,
+            )
+            accScale = step.first
+            accPan = step.second
+        }
+        assertTrue(accScale > 1.02f, "Expected accumulated pinch scale > 1.02f, got $accScale")
+
+        // Pinching out returns cleanly to 1.0x and Offset.Zero
+        val (resetScale, resetPan) = applyEphemeralPinchDelta(
+            currentZoomScale = 2.0f,
+            currentPanOffset = Offset(-120f, 80f),
+            zoomChange = 0.2f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = center,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            baseScale = baseScale,
+            basePan = basePan,
+            isManualBase = true,
+        )
+        assertEquals(1f, resetScale, 0.0001f)
+        assertEquals(Offset.Zero, resetPan)
+
+        // Zoomed-out manual base (0.6f) pinched to 1.4f (total 0.84f <= 1.01f) must not jump to Offset.Zero
+        val lowBasePan = Offset(80f, 40f)
+        val (lowRelScale, lowRelPan) = applyEphemeralPinchDelta(
+            currentZoomScale = 1f,
+            currentPanOffset = Offset.Zero,
+            zoomChange = 1.4f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = center,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            baseScale = 0.6f,
+            basePan = lowBasePan,
+            isManualBase = true,
+        )
+        assertEquals(1.4f, lowRelScale, 0.001f)
+        assertEquals(0.6f * 1.4f, (lowBasePan + lowRelPan).x / (80f / 0.6f), 0.01f)
+        assertEquals(0.6f * 1.4f, (lowBasePan + lowRelPan).y / (40f / 0.6f), 0.01f)
+
+        // Standard mode: anchors centroid and clamps to [1f, 5f]
+        val stdCentroid = Offset(620f, 500f)
+        val stdLocalBefore = center + (stdCentroid - center) / 1f
+        val (stdScale, stdPan) = applyEphemeralPinchDelta(
+            currentZoomScale = 1f,
+            currentPanOffset = Offset.Zero,
+            zoomChange = 2.0f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = stdCentroid,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            isManualBase = false,
+        )
+        val stdMapped = center + (stdLocalBefore - center) * stdScale + stdPan
+        assertEquals(2.0f, stdScale, 0.001f)
+        assertEquals(stdCentroid.x, stdMapped.x, 0.05f)
+        assertEquals(stdCentroid.y, stdMapped.y, 0.05f)
+
+        val (clampedStdScale, _) = applyEphemeralPinchDelta(
+            currentZoomScale = 4.0f,
+            currentPanOffset = Offset.Zero,
+            zoomChange = 3.0f,
+            panDeltaPx = Offset.Zero,
+            centroidInStage = center,
+            stageWidth = stageW,
+            stageHeight = stageH,
+            contentWidth = stageW,
+            contentHeight = stageH,
+            contentCenterInStage = center,
+            isManualBase = false,
+        )
+        assertEquals(5f, clampedStdScale, 0.0001f)
+    }
+
+    @Test
+    fun ephemeralZoomInManualModeResetsOnPageTurnWithoutAlteringManualTransform() = runTest {
+        val prefs = ComicReaderPreferences(InMemoryDeviceSettings())
+        val controller = ComicReaderController(
+            scope = this,
+            preferences = prefs,
+            comicKey = "comic-manual-ephemeral",
+        )
+        controller.viewportWidthPx = 1000f
+        controller.viewportHeightPx = 1200f
+        controller.attachSession(FakeComicSession(pageCount = 5, manga = ComicMangaMode.NO))
+        testScheduler.advanceUntilIdle()
+
+        val locked = ComicManualViewTransform(scale = 1.6f, offsetXNorm = 0.12f, offsetYNorm = -0.08f)
+        controller.setFit(ComicFitMode.MANUAL)
+        controller.updateManualAdjustDraft(locked)
+        controller.confirmManualAdjust()
+        assertFalse(controller.isManualAdjusting)
+        assertEquals(locked, controller.manualTransform)
+
+        // Apply ephemeral zoom on the current page, then turn via stepForward()
+        controller.zoomScale = 2.2f
+        controller.panOffset = Offset(-90f, 45f)
+        assertTrue(controller.stepForward())
+        assertEquals(1, controller.currentPageIndex)
+        assertEquals(1f, controller.zoomScale, 0.0001f)
+        assertEquals(Offset.Zero, controller.panOffset)
+        assertEquals(ComicFitMode.MANUAL, controller.fitMode)
+        assertEquals(locked, controller.manualTransform)
+
+        // Apply ephemeral zoom again, then jump via goToPage()
+        controller.zoomScale = 2.2f
+        controller.panOffset = Offset(-90f, 45f)
+        controller.goToPage(3)
+        assertEquals(3, controller.currentPageIndex)
+        assertEquals(1f, controller.zoomScale, 0.0001f)
+        assertEquals(Offset.Zero, controller.panOffset)
+        assertEquals(ComicFitMode.MANUAL, controller.fitMode)
+        assertEquals(locked, controller.manualTransform)
+
+        controller.close()
+        testScheduler.advanceUntilIdle()
+    }
+
+    @Test
     fun spreadsAreCachedAcrossReadsAndInvalidateOnLayoutOrDimensionChange() = runTest {
         val controller = ComicReaderController(
             scope = this,
