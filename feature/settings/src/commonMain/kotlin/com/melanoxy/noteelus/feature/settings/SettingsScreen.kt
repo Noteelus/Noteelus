@@ -173,6 +173,9 @@ import com.melanoxy.noteelus.data.drive.DriveSync
 import com.melanoxy.noteelus.data.drive.DriveSyncState
 import com.melanoxy.noteelus.data.mcp.DesktopMcpBridge
 import com.melanoxy.noteelus.data.mcp.McpServerRunState
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationPackKind
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationPackState
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.feature.shell.drive.LocalDriveConflictQueue
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -360,10 +363,10 @@ import com.melanoxy.noteelus.core.resources.settings_section_capture
 import com.melanoxy.noteelus.core.resources.settings_section_editor
 import com.melanoxy.noteelus.core.resources.settings_section_general
 import com.melanoxy.noteelus.core.resources.settings_section_google
+import com.melanoxy.noteelus.core.resources.settings_section_local_ai
 import com.melanoxy.noteelus.core.resources.settings_section_lock
 import com.melanoxy.noteelus.core.resources.settings_section_mcp
 import com.melanoxy.noteelus.core.resources.settings_section_notes_and_data
-import com.melanoxy.noteelus.core.resources.settings_section_semantic
 import com.melanoxy.noteelus.core.resources.settings_section_shortcuts
 import com.melanoxy.noteelus.core.resources.settings_section_window
 import com.melanoxy.noteelus.core.resources.settings_subtitle_about
@@ -371,12 +374,10 @@ import com.melanoxy.noteelus.core.resources.settings_subtitle_capture
 import com.melanoxy.noteelus.core.resources.settings_subtitle_general
 import com.melanoxy.noteelus.core.resources.settings_subtitle_google
 import com.melanoxy.noteelus.core.resources.settings_subtitle_keychain
+import com.melanoxy.noteelus.core.resources.settings_subtitle_local_ai
 import com.melanoxy.noteelus.core.resources.settings_subtitle_lock
 import com.melanoxy.noteelus.core.resources.settings_subtitle_mcp
 import com.melanoxy.noteelus.core.resources.settings_subtitle_notes_data
-import com.melanoxy.noteelus.core.resources.settings_subtitle_semantic
-import com.melanoxy.noteelus.core.resources.settings_subtitle_semantic_ready
-import com.melanoxy.noteelus.core.resources.settings_subtitle_semantic_synced
 import com.melanoxy.noteelus.core.resources.settings_subtitle_shortcuts
 import com.melanoxy.noteelus.core.resources.settings_subtitle_window
 import com.melanoxy.noteelus.core.resources.settings_shortcut_agenda
@@ -435,7 +436,7 @@ enum class SettingsSection {
     KEYCHAIN,
     CAPTURE,
     MCP,
-    SEMANTIC,
+    LOCAL_AI,
     APPEARANCE,
     EDITOR,
     WINDOW,
@@ -572,6 +573,9 @@ fun SettingsScreen(
     val showMcpSection = platformIsDesktop() && !platformIsWeb() && mcpState.isAvailable && DesktopMcpBridge.controller != null
     val semanticState by SemanticSearchBridge.settingsFlow.collectAsState()
     val showSemanticSection = !platformIsWeb() && SemanticSearchBridge.controller != null
+    val comicTrState by ComicTranslationBridge.settingsFlow.collectAsState()
+    val showComicTrSection = !platformIsWeb() && ComicTranslationBridge.controller != null
+    val showLocalAiSection = showSemanticSection || showComicTrSection
 
     var searchQuery by remember { mutableStateOf(initialSearchQuery) }
     val trimmedSearchQuery = searchQuery.trim()
@@ -592,7 +596,7 @@ fun SettingsScreen(
         showKeychainSection = showKeychainSection,
         showCaptureSection = showCaptureSection,
         showMcpSection = showMcpSection,
-        showSemanticSection = showSemanticSection,
+        showSemanticSection = showLocalAiSection,
         hasPhoneInstaller = phoneInstaller != null && platformIsDesktop(),
         showDesktopInstall = showDesktopInstall,
         hasAppUpdater = appUpdater != null,
@@ -1128,7 +1132,7 @@ fun SettingsScreen(
                         SettingsSection.KEYCHAIN to showKeychainSection,
                         SettingsSection.CAPTURE to showCaptureSection,
                         SettingsSection.MCP to showMcpSection,
-                        SettingsSection.SEMANTIC to showSemanticSection,
+                        SettingsSection.LOCAL_AI to showLocalAiSection,
                     )
                 ) {
                     SettingsGroupCard(
@@ -1147,7 +1151,7 @@ fun SettingsScreen(
                                     SettingsSection.KEYCHAIN to showKeychainSection,
                                     SettingsSection.CAPTURE to showCaptureSection,
                                     SettingsSection.MCP to showMcpSection,
-                                    SettingsSection.SEMANTIC to showSemanticSection,
+                                    SettingsSection.LOCAL_AI to showLocalAiSection,
                                 ),
                             ) {
                                 if (appLock != null) LockSection(appLock, showHeader = false)
@@ -1167,7 +1171,7 @@ fun SettingsScreen(
                                 showDivider = hasLaterVisibleSection(
                                     SettingsSection.CAPTURE to showCaptureSection,
                                     SettingsSection.MCP to showMcpSection,
-                                    SettingsSection.SEMANTIC to showSemanticSection,
+                                    SettingsSection.LOCAL_AI to showLocalAiSection,
                                 ),
                             ) {
                                 KeychainSettingsSection(clipboardController!!, showHeader = false)
@@ -1182,7 +1186,7 @@ fun SettingsScreen(
                                 icon = SettingsSectionIcons.Capture,
                                 showDivider = hasLaterVisibleSection(
                                     SettingsSection.MCP to showMcpSection,
-                                    SettingsSection.SEMANTIC to showSemanticSection,
+                                    SettingsSection.LOCAL_AI to showLocalAiSection,
                                 ),
                             ) {
                                 CaptureSettingsSection(showHeader = false)
@@ -1216,37 +1220,39 @@ fun SettingsScreen(
                                 subtitle = mcpSubtitle,
                                 icon = SettingsSectionIcons.Mcp,
                                 badgeDotColor = mcpBadgeColor,
-                                showDivider = isSectionVisible(SettingsSection.SEMANTIC, showSemanticSection),
+                                showDivider = isSectionVisible(SettingsSection.LOCAL_AI, showLocalAiSection),
                             ) {
                                 McpSettingsSection(showHeader = false)
                             }
                         }
 
-                        if (isSectionVisible(SettingsSection.SEMANTIC, showSemanticSection)) {
-                            val semanticBadgeColor = when {
-                                semanticState.indexProgress.isIndexing -> SettingsStatusAmber
-                                semanticState.isTextReady -> SettingsStatusGreen
-                                !semanticState.isDesktopEngineSupported && semanticState.totalVectors > 0 -> SettingsStatusGreen
+                        if (isSectionVisible(SettingsSection.LOCAL_AI, showLocalAiSection)) {
+                            val comicDownloading = comicTrState.isBaseBundleDownloading ||
+                                comicTrState.packs[ComicTranslationPackKind.OCR_CJK] is ComicTranslationPackState.Downloading
+                            val localAiBadgeColor = when {
+                                semanticState.indexProgress.isIndexing || comicDownloading -> SettingsStatusAmber
+                                semanticState.isTextReady ||
+                                    (!semanticState.isDesktopEngineSupported && semanticState.totalVectors > 0) ||
+                                    comicTrState.canTranslateOnDevice -> SettingsStatusGreen
                                 else -> null
                             }
-                            val semanticSubtitle = when {
-                                semanticState.isDesktopEngineSupported && semanticState.isTextReady ->
-                                    stringResource(Res.string.settings_subtitle_semantic_ready, semanticState.totalVectors)
-                                !semanticState.isDesktopEngineSupported && semanticState.totalVectors > 0 ->
-                                    stringResource(Res.string.settings_subtitle_semantic_synced, semanticState.totalVectors)
-                                else -> stringResource(Res.string.settings_subtitle_semantic)
-                            }
                             SectionBlock(
-                                section = SettingsSection.SEMANTIC,
-                                title = stringResource(Res.string.settings_section_semantic),
-                                subtitle = semanticSubtitle,
+                                section = SettingsSection.LOCAL_AI,
+                                title = stringResource(Res.string.settings_section_local_ai),
+                                subtitle = stringResource(Res.string.settings_subtitle_local_ai),
                                 icon = SettingsSectionIcons.Semantic,
-                                badgeDotColor = semanticBadgeColor,
+                                badgeDotColor = localAiBadgeColor,
                                 showDivider = false,
                             ) {
-                                SemanticSettingsSection(showHeader = false)
-                                androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
-                                ComicTranslationSettingsSection(showHeader = true)
+                                if (showSemanticSection) {
+                                    SemanticSettingsSection(showHeader = true)
+                                }
+                                if (showSemanticSection && showComicTrSection) {
+                                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                                }
+                                if (showComicTrSection) {
+                                    ComicTranslationSettingsSection(showHeader = true)
+                                }
                             }
                         }
                     }
@@ -2798,7 +2804,7 @@ private fun iconForSettingsSection(section: SettingsSection) = when (section) {
     SettingsSection.KEYCHAIN -> SettingsSectionIcons.Keychain
     SettingsSection.CAPTURE -> SettingsSectionIcons.Capture
     SettingsSection.MCP -> SettingsSectionIcons.Mcp
-    SettingsSection.SEMANTIC -> SettingsSectionIcons.Semantic
+    SettingsSection.LOCAL_AI -> SettingsSectionIcons.Semantic
     SettingsSection.APPEARANCE -> SettingsSectionIcons.Appearance
     SettingsSection.EDITOR -> SettingsSectionIcons.Editor
     SettingsSection.WINDOW -> SettingsSectionIcons.Window

@@ -13,6 +13,7 @@ import com.melanoxy.noteelus.data.comictranslation.ComicTranslationEngineKind
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationJobState
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationManifest
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationPackKind
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationPackState
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationPageUpdate
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationRequest
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationScheduler
@@ -20,16 +21,22 @@ import com.melanoxy.noteelus.data.comictranslation.ComicTranslationService
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationSettingsSnapshot
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationSettingsStore
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationStore
+import com.melanoxy.noteelus.data.comictranslation.DEFAULT_LM_STUDIO_ENDPOINT
+import com.melanoxy.noteelus.data.comictranslation.DEFAULT_OLLAMA_ENDPOINT
 import com.melanoxy.noteelus.data.comictranslation.DesktopComicTranslationPipeline
+import com.melanoxy.noteelus.data.comictranslation.EMBEDDED_TRANSLATION_MODEL_MANIFEST
 import com.melanoxy.noteelus.data.comictranslation.LocalLlmStatus
 import com.melanoxy.noteelus.data.comictranslation.SealedTranslationCipher
 import com.melanoxy.noteelus.data.comictranslation.SfxDisplayMode
 import com.melanoxy.noteelus.data.comictranslation.TranslationModelManager
 import com.melanoxy.noteelus.data.comictranslation.exportTranslatedComicCbz
+import com.melanoxy.noteelus.data.comictranslation.pickBestComicTranslationModel
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,6 +49,12 @@ import kotlinx.coroutines.launch
 import org.koin.core.Koin
 import java.awt.GraphicsEnvironment
 import java.io.File
+
+private val BASE_BUNDLE_PACKS = listOf(
+    ComicTranslationPackKind.VISION_CORE,
+    ComicTranslationPackKind.OCR_LATIN,
+    ComicTranslationPackKind.MT_LITE,
+)
 
 /**
  * Desktop orchestrator for Noteelus-native local comic translation (ONNX + Skia + Ollama/LM Studio).
@@ -89,11 +102,21 @@ class DesktopComicTranslationCoordinator(
 
     private val _cacheSize = MutableStateFlow(0L)
     private val _llmStatus = MutableStateFlow(LocalLlmStatus.UNKNOWN)
+    private val _detectedProvider = MutableStateFlow<String?>(null)
+    private val _detectedEndpoint = MutableStateFlow<String?>(null)
+    private val _isBaseBundleInstalling = MutableStateFlow(false)
     private val _discoveredModels = MutableStateFlow<List<String>>(emptyList())
     private val _llmError = MutableStateFlow<String?>(null)
     private val _lastError = MutableStateFlow<String?>(null)
     private val _settings = MutableStateFlow(ComicTranslationSettingsSnapshot(isDesktopEngineSupported = true))
     override val settingsFlow: StateFlow<ComicTranslationSettingsSnapshot> = _settings.asStateFlow()
+
+    @Volatile
+    private var baseBundleJob: Job? = null
+    @Volatile
+    private var mangaBundleJob: Job? = null
+    @Volatile
+    private var autoDetectJob: Job? = null
 
     fun isEnabledEnvironment(): Boolean = !GraphicsEnvironment.isHeadless()
 
@@ -136,23 +159,44 @@ class DesktopComicTranslationCoordinator(
         ComicTranslationBridge.attach(this, this, _settings.value)
 
         scope.launch {
-            combine(
+            val coreFlow = combine(
                 settingsStore.configFlow,
                 modelManager.packStatesFlow,
                 scheduler.jobsFlow,
                 _cacheSize,
+                _isBaseBundleInstalling,
+            ) { cfg, packs, jobs, cacheBytes, baseInstalling ->
+                Triple(cfg to packs, jobs to cacheBytes, baseInstalling)
+            }
+            val llmFlow = combine(
                 _llmStatus,
-            ) { cfg, packs, jobs, cacheBytes, llmStat ->
+                _detectedProvider,
+                _detectedEndpoint,
+                _discoveredModels,
+                _llmError,
+            ) { llmStat, provider, endpoint, models, llmErr ->
+                Triple(llmStat to provider, endpoint to models, llmErr)
+            }
+            combine(coreFlow, llmFlow) { core, llm ->
+                val (cfg, packs) = core.first
+                val (jobs, cacheBytes) = core.second
+                val baseInstalling = core.third
+                val (llmStat, provider) = llm.first
+                val (endpoint, models) = llm.second
+                val llmErr = llm.third
                 ComicTranslationBridge.updateJobs(jobs)
                 ComicTranslationSettingsSnapshot(
                     isDesktopEngineSupported = true,
                     config = cfg,
                     packs = packs,
+                    baseBundleState = computeBaseBundleState(packs, baseInstalling),
                     activeJobs = jobs,
                     cacheSizeBytes = cacheBytes,
                     llmStatus = llmStat,
-                    discoveredLlmModels = _discoveredModels.value,
-                    llmError = _llmError.value,
+                    detectedLocalLlmProvider = provider,
+                    detectedLocalLlmEndpoint = endpoint,
+                    discoveredLlmModels = models,
+                    llmError = llmErr,
                     lastError = _lastError.value,
                 )
             }.collect { snap ->
@@ -329,7 +373,9 @@ class DesktopComicTranslationCoordinator(
 
     // ---- ComicTranslationController ----
 
-    override fun setEnabled(enabled: Boolean) { settingsStore.setEnabled(enabled) }
+    override fun setEnabled(enabled: Boolean) {
+        settingsStore.setEnabled(enabled)
+    }
     override fun setEngineKind(kind: ComicTranslationEngineKind) { settingsStore.setEngineKind(kind) }
     override fun setDefaultSourceLang(lang: String) { settingsStore.setDefaultSourceLang(lang) }
     override fun setDefaultTargetLang(lang: String) { settingsStore.setDefaultTargetLang(lang) }
@@ -355,6 +401,174 @@ class DesktopComicTranslationCoordinator(
         scope.launch(Dispatchers.IO) {
             modelManager.removePack(pack)
         }
+    }
+
+    override fun installBaseBundle() {
+        if (!settingsStore.current.enabled) {
+            settingsStore.setEnabled(true)
+        }
+        if (baseBundleJob?.isActive == true) return
+        baseBundleJob = scope.launch(Dispatchers.IO) {
+            _isBaseBundleInstalling.value = true
+            try {
+                downloadMissingBasePacks()
+            } finally {
+                _isBaseBundleInstalling.value = false
+                pushSnapshot()
+            }
+        }
+    }
+
+    override fun cancelBaseBundle() {
+        baseBundleJob?.cancel()
+        baseBundleJob = null
+        _isBaseBundleInstalling.value = false
+        for (pack in BASE_BUNDLE_PACKS) {
+            modelManager.cancelDownload(pack)
+        }
+        modelManager.refreshLocalStates()
+        pushSnapshot()
+    }
+
+    override fun removeBaseBundle() {
+        cancelBaseBundle()
+        scope.launch(Dispatchers.IO) {
+            for (pack in BASE_BUNDLE_PACKS) {
+                modelManager.removePack(pack)
+            }
+            pushSnapshot()
+        }
+    }
+
+    override fun installMangaPack() {
+        if (!settingsStore.current.enabled) {
+            settingsStore.setEnabled(true)
+        }
+        if (mangaBundleJob?.isActive == true) return
+        mangaBundleJob = scope.launch(Dispatchers.IO) {
+            val missingBase = BASE_BUNDLE_PACKS.any { !modelManager.isPackInstalled(it) }
+            if (missingBase) {
+                _isBaseBundleInstalling.value = true
+                val baseOk = try {
+                    downloadMissingBasePacks()
+                } finally {
+                    _isBaseBundleInstalling.value = false
+                    pushSnapshot()
+                }
+                if (!baseOk) return@launch
+            }
+            if (!modelManager.isPackInstalled(ComicTranslationPackKind.OCR_CJK)) {
+                modelManager.downloadPack(ComicTranslationPackKind.OCR_CJK)
+            }
+            pushSnapshot()
+        }
+    }
+
+    override fun cancelMangaPack() {
+        mangaBundleJob?.cancel()
+        mangaBundleJob = null
+        _isBaseBundleInstalling.value = false
+        modelManager.cancelDownload(ComicTranslationPackKind.OCR_CJK)
+        for (pack in BASE_BUNDLE_PACKS) {
+            modelManager.cancelDownload(pack)
+        }
+        modelManager.refreshLocalStates()
+        pushSnapshot()
+    }
+
+    override fun removeMangaPack() {
+        mangaBundleJob?.cancel()
+        mangaBundleJob = null
+        scope.launch(Dispatchers.IO) {
+            modelManager.removePack(ComicTranslationPackKind.OCR_CJK)
+            pushSnapshot()
+        }
+    }
+
+    override fun autoDetectLocalLlm() {
+        if (autoDetectJob?.isActive == true) return
+        autoDetectJob = scope.launch(Dispatchers.IO) {
+            val candidates = listOf(
+                "Ollama" to DEFAULT_OLLAMA_ENDPOINT,
+                "LM Studio" to DEFAULT_LM_STUDIO_ENDPOINT,
+            )
+            for ((provider, endpoint) in candidates) {
+                val models = pipeline.llmClient.probeLocalServer(endpoint, timeoutMs = 1_200L)
+                if (!models.isNullOrEmpty()) {
+                    _detectedProvider.value = provider
+                    _detectedEndpoint.value = endpoint
+                    _discoveredModels.value = models
+                    _llmStatus.value = LocalLlmStatus.REACHABLE
+                    _llmError.value = null
+                    pushSnapshot()
+                    return@launch
+                }
+            }
+            _detectedProvider.value = null
+            _detectedEndpoint.value = null
+            _llmError.value = null
+            pushSnapshot()
+        }
+    }
+
+    override fun setUseDetectedLocalLlm(enabled: Boolean) {
+        if (enabled) {
+            val cfg = settingsStore.current
+            val targetEndpoint = _detectedEndpoint.value ?: cfg.localLlmEndpoint
+            settingsStore.setLocalLlmEndpoint(targetEndpoint)
+            val models = _discoveredModels.value
+            if (cfg.localLlmModel.isBlank() || (models.isNotEmpty() && cfg.localLlmModel !in models)) {
+                pickBestComicTranslationModel(models)?.let { settingsStore.setLocalLlmModel(it) }
+            }
+            settingsStore.setEngineKind(ComicTranslationEngineKind.LOCAL_LLM)
+        } else {
+            settingsStore.setEngineKind(ComicTranslationEngineKind.ONNX_BUILTIN)
+        }
+        pushSnapshot()
+    }
+
+    private suspend fun downloadMissingBasePacks(): Boolean {
+        for (pack in BASE_BUNDLE_PACKS) {
+            if (modelManager.isPackInstalled(pack)) continue
+            val res = try {
+                modelManager.downloadPack(pack)
+            } catch (ce: CancellationException) {
+                throw ce
+            }
+            if (res.isFailure) return false
+        }
+        return true
+    }
+
+    private fun computeBaseBundleState(
+        packs: Map<ComicTranslationPackKind, ComicTranslationPackState>,
+        isInstalling: Boolean,
+    ): ComicTranslationPackState {
+        val totalBytes = BASE_BUNDLE_PACKS.sumOf { modelManager.packSizeBytes(it) }
+        val states = BASE_BUNDLE_PACKS.map { it to (packs[it] ?: ComicTranslationPackState.NotInstalled) }
+        if (states.all { it.second is ComicTranslationPackState.Installed }) {
+            return ComicTranslationPackState.Installed(
+                version = EMBEDDED_TRANSLATION_MODEL_MANIFEST.version,
+                sizeBytes = totalBytes,
+            )
+        }
+        val anyDownloading = states.any { it.second is ComicTranslationPackState.Downloading }
+        if (isInstalling || anyDownloading) {
+            val downloadedBytes = states.sumOf { (pack, st) ->
+                when (st) {
+                    is ComicTranslationPackState.Installed -> modelManager.packSizeBytes(pack)
+                    is ComicTranslationPackState.Downloading -> st.downloadedBytes
+                    else -> 0L
+                }
+            }
+            return ComicTranslationPackState.Downloading(
+                downloadedBytes = downloadedBytes.coerceAtMost(totalBytes),
+                totalBytes = totalBytes,
+            )
+        }
+        val firstError = states.mapNotNull { it.second as? ComicTranslationPackState.Error }.firstOrNull()
+        if (firstError != null) return firstError
+        return ComicTranslationPackState.NotInstalled
     }
 
     override fun testAndDiscoverLocalLlm() {
@@ -396,13 +610,17 @@ class DesktopComicTranslationCoordinator(
     }
 
     private fun pushSnapshot() {
+        val packs = modelManager.packStatesFlow.value
         val snap = ComicTranslationSettingsSnapshot(
             isDesktopEngineSupported = true,
             config = settingsStore.current,
-            packs = modelManager.packStatesFlow.value,
+            packs = packs,
+            baseBundleState = computeBaseBundleState(packs, _isBaseBundleInstalling.value),
             activeJobs = scheduler.jobsFlow.value,
             cacheSizeBytes = _cacheSize.value,
             llmStatus = _llmStatus.value,
+            detectedLocalLlmProvider = _detectedProvider.value,
+            detectedLocalLlmEndpoint = _detectedEndpoint.value,
             discoveredLlmModels = _discoveredModels.value,
             llmError = _llmError.value,
             lastError = _lastError.value,

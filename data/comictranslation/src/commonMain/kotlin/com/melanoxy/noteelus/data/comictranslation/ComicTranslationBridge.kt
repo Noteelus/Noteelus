@@ -131,6 +131,14 @@ interface ComicTranslationController {
     fun downloadPack(pack: ComicTranslationPackKind)
     fun cancelDownload(pack: ComicTranslationPackKind)
     fun removePack(pack: ComicTranslationPackKind)
+    fun installBaseBundle() {}
+    fun cancelBaseBundle() {}
+    fun removeBaseBundle() {}
+    fun installMangaPack() { downloadPack(ComicTranslationPackKind.OCR_CJK) }
+    fun cancelMangaPack() { cancelDownload(ComicTranslationPackKind.OCR_CJK) }
+    fun removeMangaPack() { removePack(ComicTranslationPackKind.OCR_CJK) }
+    fun autoDetectLocalLlm() {}
+    fun setUseDetectedLocalLlm(enabled: Boolean) {}
     fun testAndDiscoverLocalLlm()
     fun clearCache(comicKey: String? = null)
     fun refreshState()

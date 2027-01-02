@@ -12,6 +12,7 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -94,6 +95,13 @@ class LocalLlmTranslationClient(
                 .distinct()
                 .sorted()
         }
+    }
+
+    suspend fun probeLocalServer(
+        endpoint: String,
+        timeoutMs: Long = 1_200L,
+    ): List<String>? = withTimeoutOrNull(timeoutMs) {
+        discoverModels(endpoint, allowNonLoopback = false).getOrNull()
     }
 
     suspend fun translatePage(
@@ -256,4 +264,23 @@ fun parseLlmTranslationJson(raw: String): List<LlmTranslationOutputItem>? {
             LlmTranslationOutputItem(id = id, translation = tr, sfxGloss = gloss)
         }
     }.getOrNull()
+}
+
+private val EMBEDDING_MODEL_MARKERS = listOf("embed", "bge", "e5-", "minilm", "rerank")
+private val PREFERRED_CHAT_MARKERS = listOf("qwen", "gemma", "llama", "mistral", "deepseek", "phi", "claude", "gpt")
+
+/**
+ * Picks a sensible default model for comic translation from a discovered local LLM model list,
+ * filtering out obvious embedding-only models when alternatives exist.
+ */
+fun pickBestComicTranslationModel(models: List<String>): String? {
+    if (models.isEmpty()) return null
+    val candidates = models.filterNot { model ->
+        val lower = model.lowercase()
+        EMBEDDING_MODEL_MARKERS.any { lower.contains(it) }
+    }.ifEmpty { models }
+    return candidates.firstOrNull { model ->
+        val lower = model.lowercase()
+        PREFERRED_CHAT_MARKERS.any { lower.contains(it) }
+    } ?: candidates.firstOrNull()
 }

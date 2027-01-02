@@ -197,28 +197,10 @@ val EMBEDDED_TRANSLATION_MODEL_MANIFEST = TranslationModelManifest(
                     sha256 = "007654bcabb6cea6fd3bde34ce933137b431330b3755781145d7b6906270b45a",
                 ),
                 TranslationModelFileSpec(
-                    localName = "tokenizer.json",
-                    url = "https://huggingface.co/Xenova/m2m100_418M/resolve/$M2M100_REV/tokenizer.json",
-                    size = 7_988_527L,
-                    sha256 = "03d9e111731c2d71f39a2c2a88499743e4c251385d07f0384b4349a23ba54363",
-                ),
-                TranslationModelFileSpec(
                     localName = "vocab.json",
                     url = "https://huggingface.co/Xenova/m2m100_418M/resolve/$M2M100_REV/vocab.json",
                     size = 3_708_092L,
                     sha256 = "b6e77e474aeea8f441363aca7614317c06381f3eacfe10fb9856d5081d1074cc",
-                ),
-                TranslationModelFileSpec(
-                    localName = "tokenizer_config.json",
-                    url = "https://huggingface.co/Xenova/m2m100_418M/resolve/$M2M100_REV/tokenizer_config.json",
-                    size = 1_813L,
-                    sha256 = "bacfd4b9da25a61e017abe660465f616c9a1a3f5e23ab9ad3326c3788f2d9f",
-                ),
-                TranslationModelFileSpec(
-                    localName = "config.json",
-                    url = "https://huggingface.co/Xenova/m2m100_418M/resolve/$M2M100_REV/config.json",
-                    size = 908L,
-                    sha256 = "1dbdf77ddc7809acd4c54ccf0eab46f840b40174afb1b6f6de8787244e832938",
                 ),
             ),
         ),

@@ -40,9 +40,8 @@ import com.melanoxy.noteelus.core.resources.mcp_settings_write_toast
 import com.melanoxy.noteelus.core.resources.mcp_settings_manual_title
 import com.melanoxy.noteelus.core.resources.mcp_settings_spaces
 import com.melanoxy.noteelus.core.resources.semantic_pack_audio_title
+import com.melanoxy.noteelus.core.resources.comic_tr_settings_bundle_base_title
 import com.melanoxy.noteelus.core.resources.comic_tr_settings_header
-import com.melanoxy.noteelus.core.resources.comic_tr_settings_llm_header
-import com.melanoxy.noteelus.core.resources.comic_tr_settings_packs_header
 import com.melanoxy.noteelus.core.resources.semantic_pack_text_title
 import com.melanoxy.noteelus.core.resources.semantic_pack_vision_title
 import com.melanoxy.noteelus.core.resources.semantic_settings_drive_sync
@@ -89,10 +88,10 @@ import com.melanoxy.noteelus.core.resources.settings_sharing_group_outgoing
 import com.melanoxy.noteelus.core.resources.settings_lan_ask_confirm
 import com.melanoxy.noteelus.core.resources.settings_lan_default_dest
 import com.melanoxy.noteelus.core.resources.settings_lan_disk_folder_choose
+import com.melanoxy.noteelus.core.resources.settings_section_local_ai
 import com.melanoxy.noteelus.core.resources.settings_section_lock
 import com.melanoxy.noteelus.core.resources.settings_section_mcp
 import com.melanoxy.noteelus.core.resources.settings_section_notes_and_data
-import com.melanoxy.noteelus.core.resources.settings_section_semantic
 import com.melanoxy.noteelus.core.resources.settings_section_shortcuts
 import com.melanoxy.noteelus.core.resources.settings_section_window
 import com.melanoxy.noteelus.core.resources.settings_show_identifiers
@@ -445,7 +444,7 @@ fun rememberSettingsSearchEntries(
     val secKeychain = stringResource(Res.string.keychain_settings_section_title)
     val secCapture = stringResource(Res.string.settings_section_capture)
     val secMcp = stringResource(Res.string.settings_section_mcp)
-    val secSemantic = stringResource(Res.string.settings_section_semantic)
+    val secLocalAi = stringResource(Res.string.settings_section_local_ai)
     val secAppearance = stringResource(Res.string.settings_section_appearance)
     val secEditor = stringResource(Res.string.settings_section_editor)
     val secWindow = stringResource(Res.string.settings_section_window)
@@ -503,8 +502,7 @@ fun rememberSettingsSearchEntries(
     val tSemDrive = stringResource(Res.string.semantic_settings_drive_sync)
     val tSemReindex = stringResource(Res.string.semantic_settings_reindex)
     val tComicTrHeader = stringResource(Res.string.comic_tr_settings_header)
-    val tComicTrPacks = stringResource(Res.string.comic_tr_settings_packs_header)
-    val tComicTrLlm = stringResource(Res.string.comic_tr_settings_llm_header)
+    val tComicTrBase = stringResource(Res.string.comic_tr_settings_bundle_base_title)
 
     val tTheme = stringResource(Res.string.settings_theme)
     val tDarkBg = stringResource(Res.string.settings_dark_background)
@@ -562,7 +560,7 @@ fun rememberSettingsSearchEntries(
         secKeychain,
         secCapture,
         secMcp,
-        secSemantic,
+        secLocalAi,
         secAppearance,
         secEditor,
         secWindow,
@@ -634,14 +632,13 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("mcp_lock_clip", SettingsSection.MCP, "$tMcpWriteToast · $tMcpClipboard", "", secMcp, "toast notification vault locked pause clipboard read", isAvailable = showMcpSection))
             add(SettingsSearchEntry("mcp_clients", SettingsSection.MCP, "$tMcpClients · $tMcpManual", "", secMcp, "claude code cursor antigravity install config json", isAvailable = showMcpSection))
 
-            // SEMANTIC
-            add(SettingsSearchEntry("sem_enable", SettingsSection.SEMANTIC, tSemEnable, "", secSemantic, "embedding gemma onnx local ai deep search vector carte notes map", isAvailable = showSemanticSection))
-            add(SettingsSearchEntry("sem_packs", SettingsSection.SEMANTIC, "$tSemText · $tSemVision · $tSemAudio", "", secSemantic, "model download q4 pack multimodal image photo video voice mp3 onnx", isAvailable = showSemanticSection))
-            add(SettingsSearchEntry("sem_drive_sync", SettingsSection.SEMANTIC, tSemDrive, "", secSemantic, "phone mobile vector index sync android ios google drive", isAvailable = showSemanticSection))
-            add(SettingsSearchEntry("sem_reindex", SettingsSection.SEMANTIC, tSemReindex, "", secSemantic, "rebuild vectors model updates notes map réindexer vecteurs mise à jour", isAvailable = showSemanticSection))
-            add(SettingsSearchEntry("comic_tr_enable", SettingsSection.SEMANTIC, tComicTrHeader, "", secSemantic, "comic bd manga webtoon translate traduction vf vo onomatopée sfx onnx local", isAvailable = showSemanticSection))
-            add(SettingsSearchEntry("comic_tr_packs", SettingsSection.SEMANTIC, tComicTrPacks, "", secSemantic, "onnx model download rt-detr pp-ocr manga-ocr lama m2m100 cjk latin pack", isAvailable = showSemanticSection))
-            add(SettingsSearchEntry("comic_tr_llm", SettingsSection.SEMANTIC, tComicTrLlm, "", secSemantic, "ollama lm studio local llm vision vlm localhost openai", isAvailable = showSemanticSection))
+            // LOCAL_AI
+            add(SettingsSearchEntry("sem_enable", SettingsSection.LOCAL_AI, tSemEnable, "", secLocalAi, "embedding gemma onnx local ai deep search vector carte notes map ia locale", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("sem_packs", SettingsSection.LOCAL_AI, "$tSemText · $tSemVision · $tSemAudio", "", secLocalAi, "model download q4 pack multimodal image photo video voice mp3 onnx", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("sem_drive_sync", SettingsSection.LOCAL_AI, tSemDrive, "", secLocalAi, "phone mobile vector index sync android ios google drive", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("sem_reindex", SettingsSection.LOCAL_AI, tSemReindex, "", secLocalAi, "rebuild vectors model updates notes map réindexer vecteurs mise à jour", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("comic_tr_enable", SettingsSection.LOCAL_AI, tComicTrHeader, "", secLocalAi, "comic bd manga webtoon translate traduction vf vo onomatopée sfx onnx local ia", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("comic_tr_packs", SettingsSection.LOCAL_AI, tComicTrBase, "", secLocalAi, "onnx model download bd comics manga manhwa pack traduction", isAvailable = showSemanticSection))
 
             // APPEARANCE
             add(SettingsSearchEntry("app_theme", SettingsSection.APPEARANCE, tTheme, "", secAppearance, "light dark system mode thème clair sombre système"))

@@ -121,52 +121,11 @@ class DesktopComicTranslationPipeline(
                 }
             }
 
-            // Stage 3: Hybrid Translation (Local LLM full-page context OR built-in M2M100 ONNX)
-            val manifest = store.readManifest(request.comicKey, targetLang, request.sealedContainerUuid)
-            val glossary = manifest?.glossary
+            // Stage 3: Built-in offline M2M100 ONNX translation (external LLM disabled)
             val translatedById = LinkedHashMap<String, Pair<String, String?>>()
-
-            val useLlm = config.engineKind == ComicTranslationEngineKind.LOCAL_LLM &&
-                config.localLlmModel.isNotBlank() &&
-                (request.sealedContainerUuid == null || config.allowLlmForSealedComics)
-
-            if (useLlm && drafts.isNotEmpty()) {
-                val llmInputs = drafts.map { d ->
-                    val charBudget = max(12, (d.sourceText.length * 1.25f).toInt())
-                    LlmTranslationInputRegion(
-                        id = d.detected.id,
-                        kind = d.detected.kind,
-                        sourceText = d.sourceText,
-                        charBudget = charBudget,
-                        isShouting = d.style.isBold || d.sourceText.contains('!'),
-                        isCaption = d.detected.kind == RegionKind.CAPTION_BOX,
-                    )
-                }
-                val annotatedJpeg = if (config.localLlmVisionEnabled) {
-                    renderAnnotatedThumbnailJpeg(img, drafts.map { it.detected })
-                } else null
-                val llmResult = llmClient.translatePage(
-                    config = config,
-                    sourceLang = sourceLang,
-                    targetLang = targetLang,
-                    regions = llmInputs,
-                    previousPagesContext = previousPagesContext,
-                    glossary = glossary,
-                    isSealedComic = request.sealedContainerUuid != null,
-                    annotatedPageJpeg = annotatedJpeg,
-                ).getOrNull()
-                if (llmResult != null) {
-                    for (item in llmResult) {
-                        translatedById[item.id] = item.translation to item.sfxGloss
-                    }
-                }
-            }
-
-            // Fill any missing regions using built-in ONNX M2M100 (or throw if neither engine ready).
             for (d in drafts) {
-                if (d.detected.id in translatedById) continue
                 if (!m2mTranslator.isReady()) {
-                    throw IllegalStateException("Neither a reachable local LLM nor the M2M100 ONNX pack is available.")
+                    throw IllegalStateException("Built-in ONNX translation pack is not installed.")
                 }
                 val tr = m2mTranslator.translate(d.sourceText, sourceLang, targetLang)
                 val gloss = if (d.detected.kind == RegionKind.SFX_DRAWN) tr.take(24) else null
@@ -214,8 +173,8 @@ class DesktopComicTranslationPipeline(
                 regions = finalRegions,
                 updatedAtMillis = System.currentTimeMillis(),
             )
-            val modelTag = if (useLlm) "llm:${config.localLlmModel}" else "onnx:m2m100-418m"
-            val engineKind = if (useLlm) ComicTranslationEngineKind.LOCAL_LLM else ComicTranslationEngineKind.ONNX_BUILTIN
+            val modelTag = "onnx:m2m100-418m"
+            val engineKind = ComicTranslationEngineKind.ONNX_BUILTIN
             store.writePage(
                 comicKey = request.comicKey,
                 targetLang = targetLang,

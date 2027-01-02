@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -40,8 +38,6 @@ import com.melanoxy.noteelus.core.resources.comic_tr_action_page
 import com.melanoxy.noteelus.core.resources.comic_tr_action_pause
 import com.melanoxy.noteelus.core.resources.comic_tr_action_resume
 import com.melanoxy.noteelus.core.resources.comic_tr_action_volume
-import com.melanoxy.noteelus.core.resources.comic_tr_engine_llm
-import com.melanoxy.noteelus.core.resources.comic_tr_engine_onnx
 import com.melanoxy.noteelus.core.resources.comic_tr_font_auto
 import com.melanoxy.noteelus.core.resources.comic_tr_font_clean
 import com.melanoxy.noteelus.core.resources.comic_tr_font_fb
@@ -50,7 +46,9 @@ import com.melanoxy.noteelus.core.resources.comic_tr_font_title
 import com.melanoxy.noteelus.core.resources.comic_tr_font_us
 import com.melanoxy.noteelus.core.resources.comic_tr_mode_vf
 import com.melanoxy.noteelus.core.resources.comic_tr_mode_vo
-import com.melanoxy.noteelus.core.resources.comic_tr_not_ready
+import com.melanoxy.noteelus.core.resources.comic_tr_popover_install_base
+import com.melanoxy.noteelus.core.resources.comic_tr_popover_install_manga
+import com.melanoxy.noteelus.core.resources.comic_tr_settings_status_downloading
 import com.melanoxy.noteelus.core.resources.comic_tr_sfx_hidden
 import com.melanoxy.noteelus.core.resources.comic_tr_sfx_hover
 import com.melanoxy.noteelus.core.resources.comic_tr_sfx_note
@@ -59,14 +57,15 @@ import com.melanoxy.noteelus.core.resources.comic_tr_source_lang
 import com.melanoxy.noteelus.core.resources.comic_tr_target_lang
 import com.melanoxy.noteelus.core.resources.comic_tr_title
 import com.melanoxy.noteelus.data.comictranslation.ComicFontPreset
-import com.melanoxy.noteelus.data.comictranslation.ComicTranslationEngineKind
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationJobState
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationPackKind
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationPackState
 import com.melanoxy.noteelus.data.comictranslation.ComicTranslationSettingsSnapshot
-import com.melanoxy.noteelus.data.comictranslation.LocalLlmStatus
 import com.melanoxy.noteelus.data.comictranslation.SUPPORTED_COMIC_TRANSLATION_SOURCE_LANGUAGES
 import com.melanoxy.noteelus.data.comictranslation.SUPPORTED_COMIC_TRANSLATION_TARGET_LANGUAGES
 import com.melanoxy.noteelus.data.comictranslation.SfxDisplayMode
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 @Composable
 internal fun ComicTranslationPopover(
@@ -83,7 +82,6 @@ internal fun ComicTranslationPopover(
     onToggleShowTranslated: (Boolean) -> Unit,
     onSourceLangChange: (String) -> Unit,
     onTargetLangChange: (String) -> Unit,
-    onEngineChange: (ComicTranslationEngineKind) -> Unit,
     onFontPresetChange: (ComicFontPreset) -> Unit,
     onSfxModeChange: (SfxDisplayMode) -> Unit,
     onTranslatePage: () -> Unit,
@@ -93,6 +91,10 @@ internal fun ComicTranslationPopover(
     onCancelJob: () -> Unit,
     onEditPage: () -> Unit,
     onExportCbz: () -> Unit,
+    onInstallBaseBundle: () -> Unit = {},
+    onCancelBaseBundle: () -> Unit = {},
+    onInstallMangaPack: () -> Unit = {},
+    onCancelMangaPack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -137,33 +139,6 @@ internal fun ComicTranslationPopover(
                 }
             }
 
-            // Engine switch
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                CompactChoiceChip(
-                    label = stringResource(Res.string.comic_tr_engine_onnx),
-                    selected = settings.config.engineKind == ComicTranslationEngineKind.ONNX_BUILTIN,
-                    onClick = { onEngineChange(ComicTranslationEngineKind.ONNX_BUILTIN) },
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    CompactChoiceChip(
-                        label = stringResource(Res.string.comic_tr_engine_llm),
-                        selected = settings.config.engineKind == ComicTranslationEngineKind.LOCAL_LLM,
-                        onClick = { onEngineChange(ComicTranslationEngineKind.LOCAL_LLM) },
-                    )
-                    if (settings.config.engineKind == ComicTranslationEngineKind.LOCAL_LLM) {
-                        val dotColor = when (settings.llmStatus) {
-                            LocalLlmStatus.REACHABLE -> Color(0xFF34D399)
-                            LocalLlmStatus.CHECKING -> Color(0xFFFBBF24)
-                            else -> Color(0xFFF87171)
-                        }
-                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-                    }
-                }
-            }
-
             // Source / Target language rows
             Text(
                 text = stringResource(Res.string.comic_tr_source_lang),
@@ -202,10 +177,100 @@ internal fun ComicTranslationPopover(
             HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
 
             if (!settings.canTranslateOnDevice && settings.isDesktopEngineSupported) {
-                Text(
-                    text = stringResource(Res.string.comic_tr_not_ready),
-                    style = NoteeStyle().copy(fontSize = 11.sp, color = Color(0xFFFBBF24)),
-                )
+                when (val base = settings.baseBundleState) {
+                    is ComicTranslationPackState.Downloading -> {
+                        val frac = if (base.totalBytes > 0L) {
+                            (base.downloadedBytes.toFloat() / base.totalBytes.toFloat()).coerceIn(0f, 1f)
+                        } else 0f
+                        val pct = (frac * 100f).roundToInt().coerceIn(0, 100)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.comic_tr_settings_status_downloading, pct),
+                                    style = NoteeStyle().copy(fontSize = 11.sp, color = Color(0xFFFBBF24)),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.comic_tr_action_cancel),
+                                    style = NoteeStyle().copy(fontSize = 11.sp, color = Color(0xFFF87171)),
+                                    modifier = Modifier.clickable(onClick = onCancelBaseBundle),
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                color = Notee.colors.accent,
+                                trackColor = Color.White.copy(alpha = 0.14f),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    is ComicTranslationPackState.Error -> {
+                        Text(
+                            text = base.message,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = NoteeStyle().copy(fontSize = 10.5.sp, color = Color(0xFFF87171)),
+                        )
+                        ActionPillButton(
+                            label = stringResource(Res.string.comic_tr_popover_install_base),
+                            primary = true,
+                            enabled = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onInstallBaseBundle,
+                        )
+                    }
+                    else -> {
+                        ActionPillButton(
+                            label = stringResource(Res.string.comic_tr_popover_install_base),
+                            primary = true,
+                            enabled = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onInstallBaseBundle,
+                        )
+                    }
+                }
+            } else if (settings.isDesktopEngineSupported && sourceLang in setOf("ja", "ko", "zh") && !settings.isOcrCjkInstalled) {
+                val mangaState = settings.packs[ComicTranslationPackKind.OCR_CJK]
+                if (mangaState is ComicTranslationPackState.Downloading) {
+                    val frac = if (mangaState.totalBytes > 0L) {
+                        (mangaState.downloadedBytes.toFloat() / mangaState.totalBytes.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val pct = (frac * 100f).roundToInt().coerceIn(0, 100)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_tr_settings_status_downloading, pct),
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Color(0xFFFBBF24)),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_tr_action_cancel),
+                                style = NoteeStyle().copy(fontSize = 11.sp, color = Color(0xFFF87171)),
+                                modifier = Modifier.clickable(onClick = onCancelMangaPack),
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { frac },
+                            color = Notee.colors.accent,
+                            trackColor = Color.White.copy(alpha = 0.14f),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    ActionPillButton(
+                        label = stringResource(Res.string.comic_tr_popover_install_manga),
+                        primary = false,
+                        enabled = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onInstallMangaPack,
+                    )
+                }
             }
 
             // Actions

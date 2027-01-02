@@ -343,4 +343,91 @@ class ComicTranslationCoreTest {
             tmp.deleteRecursively()
         }
     }
+
+    @Test
+    fun embeddedManifestFilesHaveValidSha256AndTrustedUrls() {
+        assertTrue(EMBEDDED_TRANSLATION_MODEL_MANIFEST.packs.isNotEmpty())
+        for ((packId, spec) in EMBEDDED_TRANSLATION_MODEL_MANIFEST.packs) {
+            assertEquals(packId, spec.id)
+            assertTrue(spec.files.isNotEmpty(), "Pack $packId must declare at least one file")
+            for (file in spec.files) {
+                assertTrue(
+                    file.localName.isNotBlank() && '/' !in file.localName && ".." !in file.localName,
+                    "Invalid localName '${file.localName}' in pack $packId",
+                )
+                assertTrue(
+                    file.size > 0L,
+                    "File '${file.localName}' in pack $packId must have positive size",
+                )
+                assertTrue(
+                    isValidTranslationFileSha256(file.sha256),
+                    "Invalid SHA-256 metadata for '${file.localName}' in pack $packId: '${file.sha256}'",
+                )
+                assertTrue(
+                    isTrustedTranslationModelUrl(file.url),
+                    "Untrusted URL for '${file.localName}' in pack $packId: '${file.url}'",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun pickBestModelFiltersEmbeddingsAndPrefersChatModels() {
+        assertEquals(
+            "qwen2.5:7b",
+            pickBestComicTranslationModel(listOf("bge-m3:latest", "nomic-embed-text", "qwen2.5:7b", "tiny-model")),
+        )
+        assertEquals(
+            "gemma3:4b",
+            pickBestComicTranslationModel(listOf("minilm-l6", "gemma3:4b")),
+        )
+        assertEquals(
+            "custom-local",
+            pickBestComicTranslationModel(listOf("custom-local")),
+        )
+        assertEquals(
+            "bge-m3:latest",
+            pickBestComicTranslationModel(listOf("bge-m3:latest")),
+        )
+        assertNull(pickBestComicTranslationModel(emptyList()))
+    }
+
+    @Test
+    fun canTranslateOnDeviceRequiresBuiltInOnnxPacks() {
+        val basePacks = mapOf(
+            ComicTranslationPackKind.VISION_CORE to ComicTranslationPackState.Installed("v1", 1L),
+            ComicTranslationPackKind.OCR_LATIN to ComicTranslationPackState.Installed("v1", 1L),
+            ComicTranslationPackKind.MT_LITE to ComicTranslationPackState.Installed("v1", 1L),
+        )
+        val readySnap = ComicTranslationSettingsSnapshot(
+            isDesktopEngineSupported = true,
+            config = ComicTranslationConfig(
+                enabled = true,
+                engineKind = ComicTranslationEngineKind.ONNX_BUILTIN,
+            ),
+            packs = basePacks,
+            baseBundleState = ComicTranslationPackState.Installed("v1", 3L),
+        )
+        assertTrue(readySnap.canTranslateOnDevice)
+        assertTrue(readySnap.isBaseBundleInstalled)
+
+        val missingMt = readySnap.copy(
+            packs = mapOf(
+                ComicTranslationPackKind.VISION_CORE to ComicTranslationPackState.Installed("v1", 1L),
+            ),
+            config = ComicTranslationConfig(
+                enabled = true,
+                engineKind = ComicTranslationEngineKind.LOCAL_LLM,
+                localLlmModel = "qwen2.5:7b",
+            ),
+        )
+        assertFalse(missingMt.canTranslateOnDevice)
+
+        val missingVision = readySnap.copy(
+            packs = mapOf(
+                ComicTranslationPackKind.MT_LITE to ComicTranslationPackState.Installed("v1", 1L),
+            ),
+        )
+        assertFalse(missingVision.canTranslateOnDevice)
+    }
 }

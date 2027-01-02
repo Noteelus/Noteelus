@@ -69,9 +69,12 @@ data class ComicTranslationSettingsSnapshot(
     val isDesktopEngineSupported: Boolean = false,
     val config: ComicTranslationConfig = ComicTranslationConfig(),
     val packs: Map<ComicTranslationPackKind, ComicTranslationPackState> = emptyMap(),
+    val baseBundleState: ComicTranslationPackState = ComicTranslationPackState.NotInstalled,
     val activeJobs: Map<String, ComicTranslationJobState> = emptyMap(),
     val cacheSizeBytes: Long = 0L,
     val llmStatus: LocalLlmStatus = LocalLlmStatus.UNKNOWN,
+    val detectedLocalLlmProvider: String? = null,
+    val detectedLocalLlmEndpoint: String? = null,
     val discoveredLlmModels: List<String> = emptyList(),
     val llmError: String? = null,
     val lastError: String? = null,
@@ -84,11 +87,14 @@ data class ComicTranslationSettingsSnapshot(
         get() = packs[ComicTranslationPackKind.OCR_CJK] is ComicTranslationPackState.Installed
     val isMtLiteInstalled: Boolean
         get() = packs[ComicTranslationPackKind.MT_LITE] is ComicTranslationPackState.Installed
+    val isBaseBundleInstalled: Boolean
+        get() = baseBundleState is ComicTranslationPackState.Installed
+    val isBaseBundleDownloading: Boolean
+        get() = baseBundleState is ComicTranslationPackState.Downloading
+    val isLocalLlmActive: Boolean
+        get() = config.engineKind == ComicTranslationEngineKind.LOCAL_LLM && config.localLlmModel.isNotBlank()
     val canTranslateOnDevice: Boolean
-        get() = isDesktopEngineSupported && config.enabled && (
-            (config.engineKind == ComicTranslationEngineKind.ONNX_BUILTIN && isVisionCoreInstalled && isMtLiteInstalled) ||
-                (config.engineKind == ComicTranslationEngineKind.LOCAL_LLM && isVisionCoreInstalled && config.localLlmModel.isNotBlank())
-            )
+        get() = isDesktopEngineSupported && config.enabled && isVisionCoreInstalled && isMtLiteInstalled
 }
 
 class ComicTranslationSettingsStore(
@@ -170,9 +176,6 @@ class ComicTranslationSettingsStore(
     }
 
     private fun readFromSettings(): ComicTranslationConfig {
-        val engineName = settings.string(ComicTranslationSettingKeys.ENGINE_KIND)
-        val engine = ComicTranslationEngineKind.entries.firstOrNull { it.name == engineName }
-            ?: ComicTranslationEngineKind.ONNX_BUILTIN
         val sfxName = settings.string(ComicTranslationSettingKeys.DEFAULT_SFX_MODE)
         val sfx = SfxDisplayMode.entries.firstOrNull { it.name == sfxName }
             ?: SfxDisplayMode.DISCREET_NOTE
@@ -182,7 +185,7 @@ class ComicTranslationSettingsStore(
         val rawEndpoint = settings.string(ComicTranslationSettingKeys.LOCAL_LLM_ENDPOINT)?.trim()
         return ComicTranslationConfig(
             enabled = settings.boolean(ComicTranslationSettingKeys.ENABLED) ?: false,
-            engineKind = engine,
+            engineKind = ComicTranslationEngineKind.ONNX_BUILTIN,
             defaultSourceLang = settings.string(ComicTranslationSettingKeys.DEFAULT_SOURCE_LANG)
                 ?.let(::normalizeTranslationLangCode) ?: "auto",
             defaultTargetLang = settings.string(ComicTranslationSettingKeys.DEFAULT_TARGET_LANG)

@@ -875,7 +875,6 @@ fun ComicReaderOverlay(
                             onToggleShowTranslated = { showTranslated = it },
                             onSourceLangChange = { trSourceLang = it },
                             onTargetLangChange = { trTargetLang = it },
-                            onEngineChange = { ComicTranslationBridge.controller?.setEngineKind(it) },
                             onFontPresetChange = { trFontPreset = it },
                             onSfxModeChange = { trSfxMode = it },
                             onTranslatePage = {
@@ -945,6 +944,18 @@ fun ComicReaderOverlay(
                                         }
                                     }
                                 }
+                            },
+                            onInstallBaseBundle = {
+                                ComicTranslationBridge.controller?.installBaseBundle()
+                            },
+                            onCancelBaseBundle = {
+                                ComicTranslationBridge.controller?.cancelBaseBundle()
+                            },
+                            onInstallMangaPack = {
+                                ComicTranslationBridge.controller?.installMangaPack()
+                            },
+                            onCancelMangaPack = {
+                                ComicTranslationBridge.controller?.cancelMangaPack()
                             },
                         )
                     }
