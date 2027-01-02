@@ -2090,81 +2090,98 @@ private fun ComicLibraryScreenImpl(
                                     onNavigate = navigateToFolder,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
-                                if (folderReadingOrders.isEmpty() && folderSeriesGroups.isNotEmpty() && onSaveReadingOrder != null) {
-                                    @OptIn(ExperimentalUuidApi::class)
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.11f))
-                                            .border(1.dp, colors.accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
-                                            .pointerHoverIcon(PointerIcon.Hand)
-                                            .clickable(role = Role.Button) {
-                                                val draft = buildReadingOrderFromSeriesGroups(
-                                                    id = "ro_${Uuid.random()}",
-                                                    title = currentFolderPath.last(),
-                                                    groups = folderSeriesGroups,
-                                                    sortRule = com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto.SORT_RULE_DATE,
-                                                    includeMissing = true,
-                                                )
-                                                folderStudioDraft = draft to false
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = ActionbarIconPack.Plus,
-                                            contentDescription = null,
-                                            tint = colors.accent,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = stringResource(Res.string.comic_reading_order_title),
-                                            color = colors.accent,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
-                                        )
-                                    }
-                                }
+                                val showFolderReadingOrder = folderReadingOrders.isEmpty() && folderSeriesGroups.isNotEmpty() && onSaveReadingOrder != null
                                 val hasExternalInCurrentFolder = remember(folderItems) {
                                     folderItems.any { it.isExternal }
                                 }
-                                if (onToggleHideFolderPath != null &&
+                                val showFolderHide = onToggleHideFolderPath != null &&
                                     effectiveFolderPath == currentFolderPath &&
                                     hasExternalInCurrentFolder
-                                ) {
-                                    val folderDirectlyHidden = isFolderPathDirectlyHidden(currentFolderPath, folderItems)
-                                    val hideFolderDesc = stringResource(
-                                        if (folderDirectlyHidden) Res.string.comic_hidden_unhide
-                                        else Res.string.comic_hidden_hide_collection,
-                                    )
+                                if (showFolderReadingOrder || showFolderHide) {
+                                    val actionShape = RoundedCornerShape(7.dp)
+                                    val actionBg = if (colors.isDark) colors.menuBg else colors.cardBg
                                     Box(
                                         modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(
-                                                if (folderDirectlyHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                                                else colors.insetBg,
-                                            )
-                                            .border(
-                                                1.dp,
-                                                if (folderDirectlyHidden) colors.accent.copy(alpha = 0.45f) else colors.cardBorder,
-                                                RoundedCornerShape(7.dp),
-                                            )
-                                            .pointerHoverIcon(PointerIcon.Hand)
-                                            .semantics { contentDescription = hideFolderDesc }
-                                            .clickable(role = Role.Button) {
-                                                onToggleHideFolderPath(currentFolderPath, folderItems)
-                                            },
-                                        contentAlignment = Alignment.Center,
+                                            .width(1.dp)
+                                            .height(16.dp)
+                                            .background(colors.dividerSoft),
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(
-                                            imageVector = ComicEyeOffIcon,
-                                            contentDescription = null,
-                                            tint = if (folderDirectlyHidden) colors.accent else colors.textMuted,
-                                            modifier = Modifier.size(13.dp),
-                                        )
+                                        if (showFolderReadingOrder) {
+                                            @OptIn(ExperimentalUuidApi::class)
+                                            Row(
+                                                modifier = Modifier
+                                                    .height(28.dp)
+                                                    .clip(actionShape)
+                                                    .background(actionBg)
+                                                    .border(1.dp, colors.cardBorder, actionShape)
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .clickable(role = Role.Button) {
+                                                        val draft = buildReadingOrderFromSeriesGroups(
+                                                            id = "ro_${Uuid.random()}",
+                                                            title = currentFolderPath.last(),
+                                                            groups = folderSeriesGroups,
+                                                            sortRule = com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto.SORT_RULE_DATE,
+                                                            includeMissing = true,
+                                                        )
+                                                        folderStudioDraft = draft to false
+                                                    }
+                                                    .padding(horizontal = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = ComicReadingOrderIcon,
+                                                    contentDescription = null,
+                                                    tint = colors.icon,
+                                                    modifier = Modifier.size(13.dp),
+                                                )
+                                                Text(
+                                                    text = stringResource(Res.string.comic_reading_order_title),
+                                                    color = colors.text,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                                                )
+                                            }
+                                        }
+                                        if (showFolderHide) {
+                                            val folderDirectlyHidden = isFolderPathDirectlyHidden(currentFolderPath, folderItems)
+                                            val hideFolderDesc = stringResource(
+                                                if (folderDirectlyHidden) Res.string.comic_hidden_unhide
+                                                else Res.string.comic_hidden_hide_collection,
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(actionShape)
+                                                    .background(
+                                                        if (folderDirectlyHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                                                        else actionBg,
+                                                    )
+                                                    .border(
+                                                        1.dp,
+                                                        if (folderDirectlyHidden) colors.accent.copy(alpha = 0.50f) else colors.cardBorder,
+                                                        actionShape,
+                                                    )
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .semantics { contentDescription = hideFolderDesc }
+                                                    .clickable(role = Role.Button) {
+                                                        onToggleHideFolderPath(currentFolderPath, folderItems)
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = ComicEyeOffIcon,
+                                                    contentDescription = null,
+                                                    tint = if (folderDirectlyHidden) colors.accent else colors.icon,
+                                                    modifier = Modifier.size(13.5.dp),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                                 Spacer(modifier = Modifier.weight(1f))
