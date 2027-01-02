@@ -8,6 +8,13 @@
   <updated>2027-01-02T00:00:00Z</updated>
   <author><name>Noteelus</name></author>
   <entry>
+    <id>https://noteelus.github.io/release-notes/#v1.0.373</id>
+    <title>Noteelus v1.0.373</title>
+    <updated>2027-01-02T00:00:00Z</updated>
+    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.373"/>
+    <summary type="text">- Local Comic/BD/Manga/Webtoon translation (Desktop ONNX + Local LLM): new :data:comictranslation module with optional SHA-256 verified ONNX model packs (RT-DETR-v2 detector, PP-OCRv5 Latin/Korean/Chinese, Manga-OCR, LaMa inpainting, M2M100-418M) configurable in Settings → Semantic Search → Comic translation (local), plus optional Ollama / LM Studio full-page contextual translation with series glossaries. Includes non-destructive persistent VO/VF sidecar layers (V toggle, Shift+V popover, hold O to peek VO), bundled SIL OFL comic fonts (Patrick Hand, Patrick Hand SC, Comic Neue), inline retouc</summary>
+  </entry>
+  <entry>
     <id>https://noteelus.github.io/release-notes/#v1.0.371</id>
     <title>Noteelus v1.0.371</title>
     <updated>2027-01-02T00:00:00Z</updated>
@@ -174,12 +181,5 @@
     <updated>2026-12-28T00:00:00Z</updated>
     <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.316"/>
     <summary type="text">- Mobile Explorer Space swipe fix: moved pull-to-refresh inside each vertical list and only onto the active HorizontalPager page (plus deferred drift-snapping with collectLatest), restoring smooth left/right touch Space switching without interfering with Drive pull-to-sync.</summary>
-  </entry>
-  <entry>
-    <id>https://noteelus.github.io/release-notes/#v1.0.315</id>
-    <title>Noteelus v1.0.315</title>
-    <updated>2026-12-26T00:00:00Z</updated>
-    <link rel="alternate" href="https://noteelus.github.io/release-notes/#v1.0.315"/>
-    <summary type="text">- List crash fix (#8): fixed an IllegalStateException that could occur when scrolling or removing list items containing clickable links by reading FirstBaseline strictly during layout instead of after layout or during disposal (also fixed the same latent read on block frames).</summary>
   </entry>
 </feed>

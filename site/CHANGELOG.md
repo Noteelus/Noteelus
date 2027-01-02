@@ -2,6 +2,10 @@
 
 All notable releases of Noteelus are documented here.
 
+## [1.0.373] - 2027-01-02
+- **Local Comic/BD/Manga/Webtoon translation (Desktop ONNX + Local LLM)**: new `:data:comictranslation` module with optional SHA-256 verified ONNX model packs (RT-DETR-v2 detector, PP-OCRv5 Latin/Korean/Chinese, Manga-OCR, LaMa inpainting, M2M100-418M) configurable in **Settings → Semantic Search → Comic translation (local)**, plus optional Ollama / LM Studio full-page contextual translation with series glossaries. Includes non-destructive persistent VO/VF sidecar layers (`V` toggle, `Shift+V` popover, hold `O` to peek VO), bundled SIL OFL comic fonts (`Patrick Hand`, `Patrick Hand SC`, `Comic Neue`), inline retouch mode (with 1-click drawn SFX → LaMa conversion), standalone translated `.cbz` export, AES-256-GCM encryption for sealed containers, and LAN/Drive zero-ML viewing bridges for mobile devices.
+- **Markdown table layout & Comic Reader polish**: propagate resized table column widths and row heights across all columns/rows, adapt embedded cell images to available cell size, use grey highlight for table resize handles, and display a solid blue Reading Order button when a saved order exists.
+
 ## [1.0.371] - 2027-01-02
 - **Per-comic manual reader framing & ephemeral pinch-zoom**: lock custom zoom and framing per comic across page turns while keeping temporary per-page pinch-to-zoom, one-finger pan, and double-tap zoom that reset on page turn, plus zero-freeze page-turn swipes.
 - **Continue Reading details & Library scroll preservation**: added a direct **Details** CTA on the active Continue Reading card, moved Mark Read / Put away / Ignore into a top-right overflow menu, preserved per-folder scroll position when returning to the Library, and reset scroll cleanly on search, filter, sort, and layout changes.
