@@ -2157,4 +2157,263 @@ class ComicExternalLibraryStoreTest {
             tempHome.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun tracksAddedAtMillisAcrossInitialScanIncrementalMoveMigrationAndSync() = runTest {
+        val tempHome = Files.createTempDirectory("noteelus-ext-added-at-test")
+        val tempPortableHome = Files.createTempDirectory("noteelus-ext-added-at-portable-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val samplePng = ByteArrayOutputStream().also {
+                ImageIO.write(BufferedImage(32, 48, BufferedImage.TYPE_INT_RGB), "png", it)
+            }.toByteArray()
+            val sampleCover = com.melanoxy.noteelus.core.platform.decodeComicImageBitmap(samplePng, 64)!!
+
+            var nowMs = 1_700_000_000_000L
+            val fakeClock = object : kotlin.time.Clock {
+                override fun now(): kotlin.time.Instant = kotlin.time.Instant.fromEpochMilliseconds(nowMs)
+            }
+            val source = ComicExternalSource(
+                id = "src_added_at_test",
+                displayName = "BD",
+                path = "/fake/bd",
+            )
+            val fpOld = "fp_111111111111111111111111"
+            val fpNew = "fp_222222222222222222222222"
+            val fpFsAdded = "fp_333333333333333333333333"
+            val fpFallback = "fp_444444444444444444444444"
+
+            val fpByName = mapOf(
+                "Old.cbz" to fpOld,
+                "OldMoved.cbz" to fpOld,
+                "NewWithOldMtime.cbz" to fpNew,
+                "NewWithFsAdded.cbz" to fpFsAdded,
+                "Fallback.cbz" to fpFallback,
+            )
+            var currentEntries = listOf(
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Alpha/Old.cbz",
+                    uriOrPath = "/fake/bd/Alpha/Old.cbz",
+                    fileName = "Old.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 100L,
+                    lastModifiedMillis = 1_500_000_000_000L,
+                    addedAtMillis = 1_600_000_000_000L,
+                ),
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Alpha/Fallback.cbz",
+                    uriOrPath = "/fake/bd/Alpha/Fallback.cbz",
+                    fileName = "Fallback.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 100L,
+                    lastModifiedMillis = 1_550_000_000_000L,
+                    addedAtMillis = 0L,
+                ),
+            )
+            var portableIndexBytes: ByteArray? = null
+            val portableCovers = mutableMapOf<String, ByteArray>()
+            var infoCalls = 0
+            var coverCalls = 0
+            var fpCalls = 0
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(currentEntries, isAccessible = true)
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String {
+                    fpCalls++
+                    return fpByName.getValue(entry.fileName)
+                }
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo {
+                    infoCalls++
+                    return ComicBookInfo(entry.format, 40, 0.7f, ComicBookMetadata(title = entry.fileName.substringBeforeLast('.')))
+                }
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage {
+                    coverCalls++
+                    return sampleCover
+                }
+                override suspend fun readPortableIndexBytes(source: ComicExternalSource): ByteArray? = portableIndexBytes
+                override suspend fun writePortableIndexBytes(source: ComicExternalSource, bytes: ByteArray): Boolean {
+                    portableIndexBytes = bytes
+                    return true
+                }
+                override suspend fun streamPortableCovers(
+                    source: ComicExternalSource,
+                    shouldDecode: (key: String) -> Boolean,
+                    onCover: suspend (key: String, jpegBytes: ByteArray) -> Unit,
+                ): Int {
+                    var imported = 0
+                    for ((k, bytes) in portableCovers) {
+                        if (shouldDecode(k)) {
+                            onCover(k, bytes)
+                            imported++
+                        }
+                    }
+                    return imported
+                }
+                override suspend fun writePortableCovers(
+                    source: ComicExternalSource,
+                    keys: List<String>,
+                    readCoverBytes: suspend (key: String) -> ByteArray?,
+                ): Boolean {
+                    portableCovers.clear()
+                    for (k in keys) {
+                        val b = readCoverBytes(k) ?: continue
+                        portableCovers[k] = b
+                    }
+                    return true
+                }
+            }
+
+            // 1. Initial scan uses fileEntry.addedAtMillis (or falls back to lastModifiedMillis), NOT nowMs
+            val store = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener, clock = fakeClock)
+            assertNotNull(store.addFolder())
+            val byKey1 = store.entries.value.associateBy { it.key }
+            assertEquals(1_600_000_000_000L, byKey1.getValue(fpOld).addedAtMillis)
+            assertEquals(1_550_000_000_000L, byKey1.getValue(fpFallback).addedAtMillis)
+
+            // 2. Incremental rescan discovering newly added comics:
+            //    - Old mtime + old addedAtMillis -> stamped with nowMs
+            //    - Old mtime + fs addedAtMillis in (lastScannedAt, nowMs] -> keeps fs addedAtMillis
+            //    - Moving/renaming an existing comic (same fp_) preserves original addedAtMillis
+            val fsNewAddedMs = 1_700_050_000_000L
+            nowMs = 1_700_100_000_000L
+            currentEntries = listOf(
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Beta/OldMoved.cbz",
+                    uriOrPath = "/fake/bd/Beta/OldMoved.cbz",
+                    fileName = "OldMoved.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 100L,
+                    lastModifiedMillis = 1_500_000_000_000L,
+                    addedAtMillis = 1_700_090_000_000L,
+                ),
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Alpha/Fallback.cbz",
+                    uriOrPath = "/fake/bd/Alpha/Fallback.cbz",
+                    fileName = "Fallback.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 100L,
+                    lastModifiedMillis = 1_550_000_000_000L,
+                    addedAtMillis = 0L,
+                ),
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Gamma/NewWithOldMtime.cbz",
+                    uriOrPath = "/fake/bd/Gamma/NewWithOldMtime.cbz",
+                    fileName = "NewWithOldMtime.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 100L,
+                    lastModifiedMillis = 1_400_000_000_000L,
+                    addedAtMillis = 1_400_000_000_000L,
+                ),
+                ComicExternalFileEntry(
+                    sourceId = source.id,
+                    relativePath = "Gamma/NewWithFsAdded.cbz",
+                    uriOrPath = "/fake/bd/Gamma/NewWithFsAdded.cbz",
+                    fileName = "NewWithFsAdded.cbz",
+                    format = ComicFormat.CBZ,
+                    sizeBytes = 100L,
+                    lastModifiedMillis = 1_400_000_000_000L,
+                    addedAtMillis = fsNewAddedMs,
+                ),
+            )
+            store.rescanAll()
+            val byKey2 = store.entries.value.associateBy { it.key }
+            assertEquals(1_600_000_000_000L, byKey2.getValue(fpOld).addedAtMillis)
+            assertEquals(nowMs, byKey2.getValue(fpNew).addedAtMillis)
+            assertEquals(fsNewAddedMs, byKey2.getValue(fpFsAdded).addedAtMillis)
+            assertEquals(1_550_000_000_000L, byKey2.getValue(fpFallback).addedAtMillis)
+
+            // Sorting snapshot items by ComicLibrarySort.UPDATED orders by effectiveAddedAtMillis desc
+            val snapshot = buildLibraryWorkspaceSnapshot(
+                libraryFiles = emptyList(),
+                externalEntries = store.entries.value,
+                externalSourceById = store.sources.value.associateBy { it.id },
+                externalCoverPaths = store.coverPaths.value,
+                comicStates = emptyMap(),
+                comicPosterPaths = emptyMap(),
+                standaloneOriginLabel = "Standalone",
+            )
+            assertEquals(
+                listOf("NewWithOldMtime.cbz", "NewWithFsAdded.cbz", "OldMoved.cbz", "Fallback.cbz"),
+                sortComicItems(snapshot.items, ComicLibrarySort.UPDATED).map { it.fileName },
+            )
+
+            // 3. Round-trip addedAtMillis through LAN catalog and Cloud catalog exports
+            val lanPayload = store.exportAccessibleLanCatalog("Mac", "mac_1")
+            assertEquals(nowMs, lanPayload.entries.first { it.key == fpNew }.addedAtMillis)
+            assertEquals(fsNewAddedMs, lanPayload.entries.first { it.key == fpFsAdded }.addedAtMillis)
+
+            val cloudSources = store.exportLocalCatalogSources()
+            val cloudEntries = cloudSources.single().entries.associateBy { it.key }
+            assertEquals(nowMs, cloudEntries.getValue(fpNew).addedAtMillis)
+            assertEquals(fsNewAddedMs, cloudEntries.getValue(fpFsAdded).addedAtMillis)
+
+            // 4. Round-trip addedAtMillis through portable cache on a fresh device
+            assertNotNull(portableIndexBytes)
+            appDataDirectoryOverride = tempPortableHome.toFile()
+            val storageB = FileStorageManagerImpl()
+            val storeB = ComicExternalLibraryStore(storageB, fakeAccess, UnsupportedComicBookOpener, clock = fakeClock)
+            val infoBeforeB = infoCalls
+            val coverBeforeB = coverCalls
+            val fpBeforeB = fpCalls
+            assertNotNull(storeB.addFolder())
+            assertEquals(infoBeforeB, infoCalls)
+            assertEquals(coverBeforeB, coverCalls)
+            assertEquals(fpBeforeB, fpCalls)
+            val byKeyB = storeB.entries.value.associateBy { it.key }
+            assertEquals(nowMs, byKeyB.getValue(fpNew).addedAtMillis)
+            assertEquals(fsNewAddedMs, byKeyB.getValue(fpFsAdded).addedAtMillis)
+            assertEquals(1_600_000_000_000L, byKeyB.getValue(fpOld).addedAtMillis)
+
+            // 5. Legacy index entry backfill (addedAtMillis == 0L) updates without re-indexing
+            appDataDirectoryOverride = tempHome.toFile()
+            val indexText = storage.readFile("${storage.getStoragePath()}/$COMIC_EXTERNAL_INDEX_FILE")!!.decodeToString()
+            val legacyText = indexText.replace("\"addedAtMillis\":1600000000000", "\"addedAtMillis\":0")
+            assertTrue(legacyText != indexText)
+            storage.saveFileNamed(COMIC_EXTERNAL_INDEX_FILE, legacyText.encodeToByteArray())
+            // Also clear portable index so backfill comes from fileEntry.addedAtMillis
+            portableIndexBytes = null
+            val migratedFsAddedMs = 1_650_000_000_000L
+            currentEntries = currentEntries.map {
+                if (it.fileName == "OldMoved.cbz") it.copy(addedAtMillis = migratedFsAddedMs) else it
+            }
+            val storeReloaded = ComicExternalLibraryStore(storage, fakeAccess, UnsupportedComicBookOpener, clock = fakeClock)
+            val infoBeforeM = infoCalls
+            val coverBeforeM = coverCalls
+            val fpBeforeM = fpCalls
+            storeReloaded.rescanAll()
+            assertEquals(infoBeforeM, infoCalls)
+            assertEquals(coverBeforeM, coverCalls)
+            assertEquals(fpBeforeM, fpCalls)
+            assertEquals(migratedFsAddedMs, storeReloaded.entries.value.first { it.key == fpOld }.addedAtMillis)
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+            tempPortableHome.toFile().deleteRecursively()
+        }
+    }
 }

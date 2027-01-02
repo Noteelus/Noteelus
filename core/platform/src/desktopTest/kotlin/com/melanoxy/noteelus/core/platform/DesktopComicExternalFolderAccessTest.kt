@@ -210,6 +210,37 @@ class DesktopComicExternalFolderAccessTest {
         }
     }
 
+    @Test
+    fun readsNativeDateAddedSeparatelyFromBackdatedMtimeForUnicodePath() = runTest {
+        val root = Files.createTempDirectory("noteelus-ext-date-added-test")
+        try {
+            val file = root.resolve("Astérix - T01.cbz")
+            Files.write(file, buildTestCbz("Astérix", "1"))
+            val backdatedMillis = 1_500_000_000_000L // 2017-07-14
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(backdatedMillis))
+
+            val access = DesktopComicExternalFolderAccess()
+            val source = ComicExternalSource(
+                id = externalComicSourceId(root.toString()),
+                displayName = "BD",
+                path = root.toString(),
+            )
+            val entry = access.scanFolder(source).entries.single()
+            assertEquals(backdatedMillis, entry.lastModifiedMillis)
+            val isMac = System.getProperty("os.name").orEmpty().lowercase().contains("mac")
+            if (isMac) {
+                assertTrue(
+                    entry.addedAtMillis > 1_700_000_000_000L,
+                    "Expected macOS ATTR_CMN_ADDEDTIME to reflect real date added, got ${entry.addedAtMillis}",
+                )
+            } else {
+                assertTrue(entry.addedAtMillis >= backdatedMillis)
+            }
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
     private fun buildTestCbz(series: String, number: String): ByteArray {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->

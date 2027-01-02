@@ -39,6 +39,7 @@ data class CloudComicEntryDto(
     val formatName: String,
     val sizeBytes: Long? = null,
     val lastModifiedMillis: Long = 0L,
+    val addedAtMillis: Long = 0L,
     val pageCount: Int = 0,
     val metadata: CloudComicMetadataDto? = null,
 )

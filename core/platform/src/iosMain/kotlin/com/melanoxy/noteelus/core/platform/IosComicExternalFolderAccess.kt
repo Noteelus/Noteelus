@@ -33,8 +33,10 @@ import platform.Foundation.NSFileTypeDirectory
 import platform.Foundation.NSLock
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLAddedToDirectoryDateKey
 import platform.Foundation.NSURLBookmarkCreationMinimalBookmark
 import platform.Foundation.NSURLContentModificationDateKey
+import platform.Foundation.NSURLCreationDateKey
 import platform.Foundation.NSURLFileSizeKey
 import platform.Foundation.NSURLIsDirectoryKey
 import platform.Foundation.create
@@ -297,6 +299,8 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
                 NSURLIsDirectoryKey,
                 NSURLFileSizeKey,
                 NSURLContentModificationDateKey,
+                NSURLAddedToDirectoryDateKey,
+                NSURLCreationDateKey,
             ),
             options = NSDirectoryEnumerationSkipsHiddenFiles,
             error = null,
@@ -332,6 +336,11 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
                 val modMillis = modFromUrl
                     ?: ((attrs?.get(NSFileModificationDate) as? NSDate)?.timeIntervalSince1970?.times(1000.0))?.toLong()
                     ?: 0L
+                val addedFromUrl = (resourceValue(childUrl, NSURLAddedToDirectoryDateKey) as? NSDate)
+                    ?.timeIntervalSince1970?.times(1000.0)?.toLong()?.takeIf { it > 0L }
+                val createdFromUrl = (resourceValue(childUrl, NSURLCreationDateKey) as? NSDate)
+                    ?.timeIntervalSince1970?.times(1000.0)?.toLong()?.takeIf { it > 0L }
+                val addedMillis = addedFromUrl ?: maxOf(createdFromUrl ?: 0L, modMillis)
                 out += ComicExternalFileEntry(
                     sourceId = sourceId,
                     relativePath = relPath,
@@ -340,6 +349,7 @@ class IosComicExternalFolderAccess : ComicExternalFolderAccess {
                     format = format,
                     sizeBytes = size,
                     lastModifiedMillis = modMillis,
+                    addedAtMillis = addedMillis,
                 )
             }
         }

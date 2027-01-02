@@ -142,6 +142,7 @@ data class ComicExternalIndexEntry(
     val formatName: String,
     val sizeBytes: Long? = null,
     val lastModifiedMillis: Long = 0L,
+    val addedAtMillis: Long = 0L,
     val pageCount: Int = 0,
     val metadata: ComicExternalMetadataDto? = null,
     val parentFolderName: String? = null,
@@ -154,6 +155,9 @@ data class ComicExternalIndexEntry(
     val uniqueKey: String
         get() = "ext|$sourceId|$relativePath|$key"
 
+    val effectiveAddedAtMillis: Long
+        get() = if (addedAtMillis > 0L) addedAtMillis else lastModifiedMillis
+
     fun toFileEntry(): ComicExternalFileEntry = ComicExternalFileEntry(
         sourceId = sourceId,
         relativePath = relativePath,
@@ -162,6 +166,7 @@ data class ComicExternalIndexEntry(
         format = format,
         sizeBytes = sizeBytes,
         lastModifiedMillis = lastModifiedMillis,
+        addedAtMillis = addedAtMillis,
     )
 }
 
@@ -189,6 +194,7 @@ private data class PortableComicIndexEntry(
     val formatName: String,
     val sizeBytes: Long? = null,
     val lastModifiedMillis: Long = 0L,
+    val addedAtMillis: Long = 0L,
     val pageCount: Int = 0,
     val metadata: ComicExternalMetadataDto? = null,
     val infoFailed: Boolean = false,
@@ -221,6 +227,7 @@ private fun portableEntriesEquivalent(
             a.formatName != b.formatName ||
             a.sizeBytes != b.sizeBytes ||
             abs(a.lastModifiedMillis - b.lastModifiedMillis) > PORTABLE_MTIME_TOLERANCE_MS ||
+            abs(a.addedAtMillis - b.addedAtMillis) > PORTABLE_MTIME_TOLERANCE_MS ||
             a.pageCount != b.pageCount ||
             a.metadata != b.metadata ||
             a.infoFailed != b.infoFailed ||
@@ -230,6 +237,22 @@ private fun portableEntriesEquivalent(
         }
     }
     return true
+}
+
+private fun resolveNewEntryAddedAtMillis(
+    fileEntry: ComicExternalFileEntry,
+    portableAddedAtMillis: Long,
+    isIncrementalRescan: Boolean,
+    lastScannedAtMillis: Long,
+    nowMillis: Long,
+): Long {
+    if (portableAddedAtMillis > 0L) return portableAddedAtMillis
+    val fsAddedAt = fileEntry.addedAtMillis.takeIf { it > 0L } ?: fileEntry.lastModifiedMillis
+    if (!isIncrementalRescan) return fsAddedAt
+    if (lastScannedAtMillis > 0L && fileEntry.addedAtMillis > lastScannedAtMillis && fileEntry.addedAtMillis <= nowMillis) {
+        return fileEntry.addedAtMillis
+    }
+    return nowMillis
 }
 
 /**
@@ -520,6 +543,7 @@ class ComicExternalLibraryStore(
                         formatName = le.formatName,
                         sizeBytes = le.sizeBytes,
                         lastModifiedMillis = le.lastModifiedMillis,
+                        addedAtMillis = le.addedAtMillis,
                         pageCount = le.pageCount,
                         metadata = le.metadata?.toExternalMetadataDto(),
                         parentFolderName = parentFolderNameOfRelativePath(le.relativePath),
@@ -588,6 +612,7 @@ class ComicExternalLibraryStore(
                     formatName = ce.formatName,
                     sizeBytes = ce.sizeBytes,
                     lastModifiedMillis = ce.lastModifiedMillis,
+                    addedAtMillis = ce.addedAtMillis,
                     pageCount = ce.pageCount,
                     metadata = ce.metadata?.toExternalMetadataDto(),
                     parentFolderName = parentFolderNameOfRelativePath(ce.relativePath),
@@ -671,6 +696,7 @@ class ComicExternalLibraryStore(
                         formatName = e.formatName,
                         sizeBytes = e.sizeBytes,
                         lastModifiedMillis = e.lastModifiedMillis,
+                        addedAtMillis = e.effectiveAddedAtMillis,
                         pageCount = e.pageCount,
                         metadata = e.metadata?.toLanMetadataDto(),
                     )
@@ -680,7 +706,7 @@ class ComicExternalLibraryStore(
             val sig = buildString(entriesDto.size * 24 + 64) {
                 append(serverId).append('|').append(maxUpdated).append('|').append(entriesDto.size)
                 for (e in entriesDto) {
-                    append('|').append(e.key).append(':').append(e.relativePath).append(':').append(e.lastModifiedMillis).append(':').append(e.pageCount)
+                    append('|').append(e.key).append(':').append(e.relativePath).append(':').append(e.lastModifiedMillis).append(':').append(e.addedAtMillis).append(':').append(e.pageCount)
                 }
             }
             ComicLanCatalogPayload(
@@ -764,6 +790,7 @@ class ComicExternalLibraryStore(
                         formatName = entry.formatName,
                         sizeBytes = entry.sizeBytes,
                         lastModifiedMillis = entry.lastModifiedMillis,
+                        addedAtMillis = entry.effectiveAddedAtMillis,
                         pageCount = entry.pageCount,
                         metadata = entry.metadata?.toCloudMetadataDto(),
                     )
@@ -1152,6 +1179,7 @@ class ComicExternalLibraryStore(
         }
 
         val total = scan.entries.size
+        val isIncrementalRescan = source.lastScannedAtMillis > 0L || sourceEntries.isNotEmpty()
         val resolvedByIndex = arrayOfNulls<ComicExternalIndexEntry>(total)
         val workIndices = ArrayList<Int>()
         val portableSeeded = ArrayList<Pair<Int, ComicExternalIndexEntry>>()
@@ -1168,9 +1196,16 @@ class ComicExternalLibraryStore(
                 prev.sizeBytes == fileEntry.sizeBytes &&
                 prev.lastModifiedMillis == fileEntry.lastModifiedMillis
             if (statsMatch && prev.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX) && hasInfo && hasCover) {
-                resolvedByIndex[idx] = if (prev.uriOrPath != fileEntry.uriOrPath) {
+                val resolvedAddedAt = if (prev.addedAtMillis > 0L) {
+                    prev.addedAtMillis
+                } else {
+                    fileEntry.addedAtMillis.takeIf { it > 0L }
+                        ?: portableByRelPath[fileEntry.relativePath]?.addedAtMillis?.takeIf { it > 0L }
+                        ?: fileEntry.lastModifiedMillis
+                }
+                resolvedByIndex[idx] = if (prev.uriOrPath != fileEntry.uriOrPath || prev.addedAtMillis != resolvedAddedAt) {
                     anyMetadataOrPathChanged = true
-                    prev.copy(uriOrPath = fileEntry.uriOrPath)
+                    prev.copy(uriOrPath = fileEntry.uriOrPath, addedAtMillis = resolvedAddedAt)
                 } else {
                     prev
                 }
@@ -1197,6 +1232,13 @@ class ComicExternalLibraryStore(
                         formatName = fileEntry.format.name,
                         sizeBytes = fileEntry.sizeBytes,
                         lastModifiedMillis = fileEntry.lastModifiedMillis,
+                        addedAtMillis = resolveNewEntryAddedAtMillis(
+                            fileEntry = fileEntry,
+                            portableAddedAtMillis = portable.addedAtMillis,
+                            isIncrementalRescan = isIncrementalRescan,
+                            lastScannedAtMillis = source.lastScannedAtMillis,
+                            nowMillis = now,
+                        ),
                         pageCount = portable.pageCount,
                         metadata = portable.metadata,
                         parentFolderName = parentFolderNameOfRelativePath(fileEntry.relativePath),
@@ -1392,6 +1434,20 @@ class ComicExternalLibraryStore(
                                     (sameContent && prev.coverFailed) ||
                                     (portableMatch != null && portableMatch.coverFailed)
                                 val parentFolder = parentFolderNameOfRelativePath(fileEntry.relativePath)
+                                val resolvedAddedAt = when {
+                                    prev != null && prev.addedAtMillis > 0L -> prev.addedAtMillis
+                                    prev != null ->
+                                        fileEntry.addedAtMillis.takeIf { it > 0L }
+                                            ?: portableMatch?.addedAtMillis?.takeIf { it > 0L }
+                                            ?: fileEntry.lastModifiedMillis
+                                    else -> resolveNewEntryAddedAtMillis(
+                                        fileEntry = fileEntry,
+                                        portableAddedAtMillis = portableMatch?.addedAtMillis ?: 0L,
+                                        isIncrementalRescan = isIncrementalRescan,
+                                        lastScannedAtMillis = source.lastScannedAtMillis,
+                                        nowMillis = now,
+                                    )
+                                }
 
                                 val indexedEntry: ComicExternalIndexEntry
                                 val entryModified: Boolean
@@ -1407,6 +1463,7 @@ class ComicExternalLibraryStore(
                                             formatName = fileEntry.format.name,
                                             sizeBytes = fileEntry.sizeBytes,
                                             lastModifiedMillis = fileEntry.lastModifiedMillis,
+                                            addedAtMillis = resolvedAddedAt,
                                             parentFolderName = parentFolder,
                                         )
                                     } else {
@@ -1420,6 +1477,7 @@ class ComicExternalLibraryStore(
                                             formatName = fileEntry.format.name,
                                             sizeBytes = fileEntry.sizeBytes,
                                             lastModifiedMillis = fileEntry.lastModifiedMillis,
+                                            addedAtMillis = resolvedAddedAt,
                                             pageCount = pm.pageCount,
                                             metadata = pm.metadata,
                                             parentFolderName = parentFolder,
@@ -1505,6 +1563,7 @@ class ComicExternalLibraryStore(
                                         formatName = fileEntry.format.name,
                                         sizeBytes = fileEntry.sizeBytes,
                                         lastModifiedMillis = fileEntry.lastModifiedMillis,
+                                        addedAtMillis = resolvedAddedAt,
                                         pageCount = pageCount,
                                         metadata = metaDto,
                                         parentFolderName = parentFolder,
@@ -1681,6 +1740,7 @@ class ComicExternalLibraryStore(
                 formatName = entry.formatName,
                 sizeBytes = entry.sizeBytes,
                 lastModifiedMillis = entry.lastModifiedMillis,
+                addedAtMillis = entry.effectiveAddedAtMillis,
                 pageCount = entry.pageCount,
                 metadata = entry.metadata,
                 infoFailed = entry.infoFailed,

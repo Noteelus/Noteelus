@@ -116,6 +116,7 @@ data class ComicExternalFileEntry(
     val format: ComicFormat,
     val sizeBytes: Long?,
     val lastModifiedMillis: Long,
+    val addedAtMillis: Long = 0L,
 ) {
     val key: String get() = externalComicKey(sourceId, relativePath)
     val parentFolderName: String? get() = parentFolderNameOfRelativePath(relativePath)

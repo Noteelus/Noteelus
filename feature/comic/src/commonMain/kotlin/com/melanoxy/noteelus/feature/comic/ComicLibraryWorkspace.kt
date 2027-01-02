@@ -244,7 +244,7 @@ fun buildLibraryWorkspaceSnapshot(
             coverPosterPath = externalCoverPaths[entry.key],
             progress = progress,
             lastReadAt = saved?.lastReadAt ?: 0L,
-            updatedAtMillis = entry.lastModifiedMillis,
+            updatedAtMillis = entry.effectiveAddedAtMillis,
             comicInfo = meta,
             isExternal = true,
             externalSourceId = entry.sourceId,

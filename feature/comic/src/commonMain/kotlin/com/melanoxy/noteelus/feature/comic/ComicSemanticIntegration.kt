@@ -220,9 +220,10 @@ fun buildComicSemanticSeriesInputs(
 
         val coverItem = group.items.firstOrNull { !it.coverPosterPath.isNullOrBlank() } ?: lead
         val coverPath = coverItem.coverPosterPath?.takeIf { it.isNotBlank() }
+        val coverMtime = externalEntryByUniqueKey[coverItem.uniqueKey]?.lastModifiedMillis ?: coverItem.updatedAtMillis
         val textHash = sha256Hex(textDoc)
         val visualHash = coverPath?.let { path ->
-            sha256Hex("$path|${coverItem.sizeBytes ?: 0L}|${coverItem.updatedAtMillis}")
+            sha256Hex("$path|${coverItem.sizeBytes ?: 0L}|$coverMtime")
         }
 
         val sampler: (suspend () -> List<ByteArray>)? = if (

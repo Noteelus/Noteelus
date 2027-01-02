@@ -3,6 +3,9 @@ package com.melanoxy.noteelus.core.platform
 import com.melanoxy.noteelus.core.common.randomUUID
 import com.melanoxy.noteelus.core.crypto.RandomAccessByteSource
 import com.melanoxy.noteelus.core.filekit.core.FileKit
+import com.sun.jna.Library
+import com.sun.jna.Native
+import com.sun.jna.NativeLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okio.buffer
@@ -11,6 +14,7 @@ import okio.source
 import java.awt.Desktop
 import java.io.File
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
@@ -56,6 +60,7 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
             return@withContext ComicExternalScanResult(emptyList(), isAccessible = false)
         }
         val entries = mutableListOf<ComicExternalFileEntry>()
+        val macAddedScratch = ByteArray(32)
         val ok = runCatching {
             Files.walk(rootPath, MAX_EXTERNAL_SCAN_DEPTH).use { stream ->
                 for (candidate in stream.asSequence()) {
@@ -67,6 +72,10 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
                     if (!candidate.isRegularFile()) continue
                     val format = ComicFormat.fromFileName(candidate.name) ?: continue
                     val attrs = runCatching { Files.readAttributes(candidate, java.nio.file.attribute.BasicFileAttributes::class.java) }.getOrNull()
+                    val lastModifiedMillis = attrs?.lastModifiedTime()?.toMillis() ?: 0L
+                    val macAddedMillis = MacAddedTimeReader.readAddedAtMillis(candidate.toString(), macAddedScratch)
+                    val creationMillis = attrs?.creationTime()?.toMillis()?.takeIf { it > 0L } ?: 0L
+                    val addedAtMillis = if (macAddedMillis > 0L) macAddedMillis else maxOf(creationMillis, lastModifiedMillis)
                     val relStr = rel.toString().replace('\\', '/')
                     entries += ComicExternalFileEntry(
                         sourceId = source.id,
@@ -75,7 +84,8 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
                         fileName = candidate.name,
                         format = format,
                         sizeBytes = attrs?.size(),
-                        lastModifiedMillis = attrs?.lastModifiedTime()?.toMillis() ?: 0L,
+                        lastModifiedMillis = lastModifiedMillis,
+                        addedAtMillis = addedAtMillis,
                     )
                 }
             }
@@ -236,6 +246,58 @@ class DesktopComicExternalFolderAccess : ComicExternalFolderAccess {
                 break
             }
         }
+    }
+}
+
+private object MacAddedTimeReader {
+    private const val ATTR_BIT_MAP_COUNT: Short = 5
+    private const val ATTR_CMN_ADDEDTIME: Int = 0x10000000
+    private const val MIN_VALID_EPOCH_SECONDS: Long = 946_684_800L // 2000-01-01T00:00:00Z
+
+    private interface LibSystem : Library {
+        fun getattrlist(
+            path: ByteArray,
+            attrList: ByteArray,
+            attrBuf: ByteArray,
+            attrBufSize: NativeLong,
+            options: NativeLong,
+        ): Int
+    }
+
+    private val isMacOs: Boolean = System.getProperty("os.name").orEmpty().lowercase().contains("mac")
+    private val lib: LibSystem? by lazy {
+        if (!isMacOs) return@lazy null
+        runCatching { Native.load("System", LibSystem::class.java) }.getOrNull()
+    }
+    private val attrListBytes: ByteArray = ByteBuffer.allocate(24)
+        .order(ByteOrder.nativeOrder())
+        .putShort(ATTR_BIT_MAP_COUNT)
+        .putShort(0)
+        .putInt(ATTR_CMN_ADDEDTIME)
+        .putInt(0)
+        .putInt(0)
+        .putInt(0)
+        .putInt(0)
+        .array()
+    private val zeroOptions: NativeLong = NativeLong(0L)
+    private val bufSize: NativeLong = NativeLong(32L)
+
+    fun readAddedAtMillis(path: String, scratchBuf: ByteArray): Long {
+        val system = lib ?: return 0L
+        val utf8 = path.encodeToByteArray()
+        val cstr = ByteArray(utf8.size + 1)
+        utf8.copyInto(cstr)
+        val rc = runCatching {
+            system.getattrlist(cstr, attrListBytes, scratchBuf, bufSize, zeroOptions)
+        }.getOrDefault(-1)
+        if (rc != 0) return 0L
+        val bb = ByteBuffer.wrap(scratchBuf).order(ByteOrder.nativeOrder())
+        val len = bb.int
+        if (len < 20) return 0L
+        val tvSec = bb.long
+        val tvNsec = bb.long
+        if (tvSec < MIN_VALID_EPOCH_SECONDS) return 0L
+        return tvSec * 1_000L + (tvNsec.coerceIn(0L, 999_999_999L) / 1_000_000L)
     }
 }
 
