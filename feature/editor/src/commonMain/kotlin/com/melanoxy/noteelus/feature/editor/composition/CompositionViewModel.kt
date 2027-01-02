@@ -266,6 +266,8 @@ import com.melanoxy.noteelus.core.notee.noteeFormulasReadingTable
 import com.melanoxy.noteelus.core.notee.noteeCellsCleared
 import com.melanoxy.noteelus.core.notee.noteeCellsColoured
 import com.melanoxy.noteelus.core.notee.noteeColumnColoured
+import com.melanoxy.noteelus.core.notee.noteeColumnResized
+import com.melanoxy.noteelus.core.notee.noteeRowResized
 import com.melanoxy.noteelus.core.notee.noteeRowColoured
 import com.melanoxy.noteelus.core.notee.noteeCellsFilledDown
 import com.melanoxy.noteelus.core.notee.noteeCellsPasted
@@ -3851,13 +3853,19 @@ class CompositionViewModel(
         val renderedRows = ArrayList<List<AnnotatedString>>(table.rows.size)
         val sources = ArrayList<List<String>>(table.rows.size)
         val backgrounds = ArrayList<List<NoteeColor?>>(table.rows.size)
+        val rowHeights = ArrayList<Int?>(table.rows.size)
         val formulaResults = ArrayList<Pair<Int, AnnotatedString>>()
         var hasAnyImage = false
         var hasAnyCheckbox = false
+        var hasAnyRowHeight = false
         val emptyRowBySize = HashMap<Int, List<Nothing?>>()
         fun emptyNullRow(size: Int): List<Nothing?> = emptyRowBySize.getOrPut(size) { List(size) { null } }
 
         table.rows.forEachIndexed { row, rowBlock ->
+            val rowHeight = rowBlock.heightDp
+            if (rowHeight != null) hasAnyRowHeight = true
+            rowHeights += rowHeight
+
             val reusableOldRow = rowBase?.table?.rows?.getOrNull(row)
             val canReuseRow = rowBase != null &&
                 reusableOldRow != null &&
@@ -3995,6 +4003,8 @@ class CompositionViewModel(
                     a.header.text == b.header.text &&
                     '$' !in a.header.text &&
                     a.header.settings?.background == b.header.settings?.background &&
+                    a.header.settings?.widthDp == b.header.settings?.widthDp &&
+                    a.header.settings?.heightDp == b.header.settings?.heightDp &&
                     a.header.settings?.hasIgnoredKeys == b.header.settings?.hasIgnoredKeys
             }
 
@@ -4015,6 +4025,18 @@ class CompositionViewModel(
             rowBase.uiState.headerBackgrounds
         } else {
             table.columns.map { it.header.background }
+        }
+        val uiColumnWidthsDp = if (canReuseHeaderAndCaption) {
+            rowBase.uiState.columnWidthsDp
+        } else if (table.columns.any { it.widthDp != null }) {
+            table.columns.map { it.widthDp }
+        } else {
+            emptyList()
+        }
+        val uiHeaderHeightDp = if (canReuseHeaderAndCaption) {
+            rowBase.uiState.headerHeightDp
+        } else {
+            table.headerHeightDp
         }
 
         val hasAnyIgnoredCellKeys = table.columns.any { it.header.settings?.hasIgnoredKeys == true } ||
@@ -4039,6 +4061,9 @@ class CompositionViewModel(
             sources = sources,
             backgrounds = backgrounds,
             headerBackgrounds = uiHeaderBgs,
+            columnWidthsDp = uiColumnWidthsDp,
+            headerHeightDp = uiHeaderHeightDp,
+            rowHeightsDp = if (hasAnyRowHeight) rowHeights else emptyList(),
             cellImages = if (hasAnyImage) cellImages else emptyList(),
             cellCheckboxes = if (hasAnyCheckbox) cellCheckboxes else emptyList(),
             allViewerFiles = viewerFiles,
@@ -4337,6 +4362,8 @@ class CompositionViewModel(
                 is NoteeTableAction.ColourCells -> noteeCellsColoured(table, action.rect, action.colour)
                 is NoteeTableAction.ColourRow -> noteeRowColoured(table, action.row, action.colour)
                 is NoteeTableAction.ColourColumn -> noteeColumnColoured(table, action.column, action.colour)
+                is NoteeTableAction.ResizeColumn -> noteeColumnResized(table, action.column, action.widthDp)
+                is NoteeTableAction.ResizeRow -> noteeRowResized(table, action.row, action.heightDp)
             }
             focus = when (action) {
                 is NoteeTableAction.InsertRow -> (if (action.below) action.row + 1 else action.row) to 0

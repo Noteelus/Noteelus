@@ -55,6 +55,13 @@ import org.jetbrains.compose.resources.stringResource
 internal class GridLines {
     var columns = IntArray(1)
     var rows = IntArray(1)
+    // Natural content heights (before custom row minHeight), indexed by grid row (0 = header, 1+r = body row r)
+    var naturalRowHeights = IntArray(0)
+
+    fun naturalRowHeightPx(row: Int): Int {
+        val gridRow = row + 1
+        return naturalRowHeights.getOrNull(gridRow) ?: 0
+    }
 
     // The body cell under a point, or near it: a drag past the grid's edge reaches its last cell. The
     // header is no body cell: null over it, unless near, where it is the first row
@@ -95,9 +102,11 @@ internal fun Modifier.cellSelection(
     onSelect: (CellSelection, isTouch: Boolean) -> Unit,
     onEnd: () -> Unit,
     onDragAway: () -> Unit,
+    isResizing: () -> Boolean = { false },
 ): Modifier = if (!isEnabled) this else pointerInput(lines) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (down.isConsumed || isResizing()) return@awaitEachGesture
         val event = currentEvent
         val cell = lines.bodyCellAt(down.position)
         if (event.buttons.isSecondaryPressed) {

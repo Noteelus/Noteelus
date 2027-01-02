@@ -31,6 +31,7 @@ import com.melanoxy.noteelus.core.resources.composition_table_align_center
 import com.melanoxy.noteelus.core.resources.composition_table_align_left
 import com.melanoxy.noteelus.core.resources.composition_table_align_right
 import com.melanoxy.noteelus.core.resources.composition_table_column_align
+import com.melanoxy.noteelus.core.resources.composition_table_column_auto_width
 import com.melanoxy.noteelus.core.resources.composition_table_column_delete
 import com.melanoxy.noteelus.core.resources.composition_table_column_insert_left
 import com.melanoxy.noteelus.core.resources.composition_table_column_insert_right
@@ -38,6 +39,7 @@ import com.melanoxy.noteelus.core.resources.composition_table_column_move_left
 import com.melanoxy.noteelus.core.resources.composition_table_column_move_right
 import com.melanoxy.noteelus.core.resources.composition_table_column
 import com.melanoxy.noteelus.core.resources.composition_table_row
+import com.melanoxy.noteelus.core.resources.composition_table_row_auto_height
 import com.melanoxy.noteelus.core.resources.composition_table_row_delete
 import com.melanoxy.noteelus.core.resources.composition_table_row_duplicate
 import com.melanoxy.noteelus.core.resources.composition_table_row_insert_above
@@ -58,16 +60,18 @@ internal fun tableRowMenuEntries(
     rowColours: List<NoteeColor?>,
     columnColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
+    hasCustomHeight: Boolean = false,
+    hasCustomWidth: Boolean = false,
 ): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_row),
         icon = ActionbarIconPack.RowInsertBottom,
-        entries = tableRowEntries(row, rowCount, rowColours, onAction),
+        entries = tableRowEntries(row, rowCount, rowColours, onAction, hasCustomHeight),
     ),
     NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_column),
         icon = ActionbarIconPack.ColumnInsertRight,
-        entries = tableHeaderMenuEntries(column, columnCount, columnColours, onAction),
+        entries = tableHeaderMenuEntries(column, columnCount, columnColours, onAction, hasCustomWidth),
     ),
 )
 
@@ -110,45 +114,66 @@ internal fun tableRowEntries(
     rowCount: Int,
     rowColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
-): List<NoteeMenuEntry> = listOf(
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_row_insert_above),
-        icon = ActionbarIconPack.RowInsertTop,
-        onClick = { onAction(NoteeTableAction.InsertRow(row, below = false)) },
-    ),
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_row_insert_below),
-        icon = ActionbarIconPack.RowInsertBottom,
-        onClick = { onAction(NoteeTableAction.InsertRow(row, below = true)) },
-    ),
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_row_duplicate),
-        icon = ActionbarIconPack.Files,
-        onClick = { onAction(NoteeTableAction.DuplicateRow(row)) },
-    ),
-    NoteeMenuEntry.Divider,
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_row_move_up),
-        icon = ActionbarIconPack.ArrowMoveUp,
-        isEnabled = row > 0,
-        onClick = { onAction(NoteeTableAction.MoveRow(row, down = false)) },
-    ),
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_row_move_down),
-        icon = ActionbarIconPack.ArrowMoveDown,
-        isEnabled = row < rowCount - 1,
-        onClick = { onAction(NoteeTableAction.MoveRow(row, down = true)) },
-    ),
-    NoteeMenuEntry.Divider,
-    tableColourEntry(rowColours) { colour -> onAction(NoteeTableAction.ColourRow(row, colour)) },
-    NoteeMenuEntry.Divider,
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_row_delete),
-        icon = ActionbarIconPack.Trash,
-        isDestructive = true,
-        onClick = { onAction(NoteeTableAction.DeleteRow(row)) },
-    ),
-)
+    hasCustomHeight: Boolean = false,
+): List<NoteeMenuEntry> = buildList {
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_row_insert_above),
+            icon = ActionbarIconPack.RowInsertTop,
+            onClick = { onAction(NoteeTableAction.InsertRow(row, below = false)) },
+        ),
+    )
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_row_insert_below),
+            icon = ActionbarIconPack.RowInsertBottom,
+            onClick = { onAction(NoteeTableAction.InsertRow(row, below = true)) },
+        ),
+    )
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_row_duplicate),
+            icon = ActionbarIconPack.Files,
+            onClick = { onAction(NoteeTableAction.DuplicateRow(row)) },
+        ),
+    )
+    add(NoteeMenuEntry.Divider)
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_row_move_up),
+            icon = ActionbarIconPack.ArrowMoveUp,
+            isEnabled = row > 0,
+            onClick = { onAction(NoteeTableAction.MoveRow(row, down = false)) },
+        ),
+    )
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_row_move_down),
+            icon = ActionbarIconPack.ArrowMoveDown,
+            isEnabled = row < rowCount - 1,
+            onClick = { onAction(NoteeTableAction.MoveRow(row, down = true)) },
+        ),
+    )
+    add(NoteeMenuEntry.Divider)
+    add(tableColourEntry(rowColours) { colour -> onAction(NoteeTableAction.ColourRow(row, colour)) })
+    if (hasCustomHeight) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_row_auto_height),
+                onClick = { onAction(NoteeTableAction.ResizeRow(row, null)) },
+            ),
+        )
+    }
+    add(NoteeMenuEntry.Divider)
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_row_delete),
+            icon = ActionbarIconPack.Trash,
+            isDestructive = true,
+            onClick = { onAction(NoteeTableAction.DeleteRow(row)) },
+        ),
+    )
+}
 
 // The menu entries of a column header of the table. The colours are the backgrounds of the column's
 // cells, its header first
@@ -158,60 +183,81 @@ internal fun tableHeaderMenuEntries(
     columnCount: Int,
     columnColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
-): List<NoteeMenuEntry> = listOf(
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_column_insert_left),
-        icon = ActionbarIconPack.ColumnInsertLeft,
-        onClick = { onAction(NoteeTableAction.InsertColumn(column, right = false)) },
-    ),
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_column_insert_right),
-        icon = ActionbarIconPack.ColumnInsertRight,
-        onClick = { onAction(NoteeTableAction.InsertColumn(column, right = true)) },
-    ),
-    NoteeMenuEntry.Divider,
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_column_move_left),
-        icon = ActionbarIconPack.ArrowLeft,
-        isEnabled = column > 0,
-        onClick = { onAction(NoteeTableAction.MoveColumn(column, right = false)) },
-    ),
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_column_move_right),
-        icon = ActionbarIconPack.ArrowRight,
-        isEnabled = column < columnCount - 1,
-        onClick = { onAction(NoteeTableAction.MoveColumn(column, right = true)) },
-    ),
+    hasCustomWidth: Boolean = false,
+): List<NoteeMenuEntry> = buildList {
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_column_insert_left),
+            icon = ActionbarIconPack.ColumnInsertLeft,
+            onClick = { onAction(NoteeTableAction.InsertColumn(column, right = false)) },
+        ),
+    )
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_column_insert_right),
+            icon = ActionbarIconPack.ColumnInsertRight,
+            onClick = { onAction(NoteeTableAction.InsertColumn(column, right = true)) },
+        ),
+    )
+    add(NoteeMenuEntry.Divider)
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_column_move_left),
+            icon = ActionbarIconPack.ArrowLeft,
+            isEnabled = column > 0,
+            onClick = { onAction(NoteeTableAction.MoveColumn(column, right = false)) },
+        ),
+    )
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_column_move_right),
+            icon = ActionbarIconPack.ArrowRight,
+            isEnabled = column < columnCount - 1,
+            onClick = { onAction(NoteeTableAction.MoveColumn(column, right = true)) },
+        ),
+    )
     // How the column looks, in a group of its own as a row's « Couleur »
-    NoteeMenuEntry.Divider,
-    NoteeMenuEntry.SubMenu(
-        label = stringResource(Res.string.composition_table_column_align),
-        icon = ActionbarIconPack.AlignLeft,
-        entries = listOf(
-            NoteeMenuEntry.Action(
-                label = stringResource(Res.string.composition_table_align_left),
-                icon = ActionbarIconPack.AlignLeft,
-                onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Left)) },
-            ),
-            NoteeMenuEntry.Action(
-                label = stringResource(Res.string.composition_table_align_center),
-                icon = ActionbarIconPack.AlignCenter,
-                onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Center)) },
-            ),
-            NoteeMenuEntry.Action(
-                label = stringResource(Res.string.composition_table_align_right),
-                icon = ActionbarIconPack.AlignRight,
-                onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Right)) },
+    add(NoteeMenuEntry.Divider)
+    add(
+        NoteeMenuEntry.SubMenu(
+            label = stringResource(Res.string.composition_table_column_align),
+            icon = ActionbarIconPack.AlignLeft,
+            entries = listOf(
+                NoteeMenuEntry.Action(
+                    label = stringResource(Res.string.composition_table_align_left),
+                    icon = ActionbarIconPack.AlignLeft,
+                    onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Left)) },
+                ),
+                NoteeMenuEntry.Action(
+                    label = stringResource(Res.string.composition_table_align_center),
+                    icon = ActionbarIconPack.AlignCenter,
+                    onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Center)) },
+                ),
+                NoteeMenuEntry.Action(
+                    label = stringResource(Res.string.composition_table_align_right),
+                    icon = ActionbarIconPack.AlignRight,
+                    onClick = { onAction(NoteeTableAction.AlignColumn(column, NoteeTableAlignment.Right)) },
+                ),
             ),
         ),
-    ),
-    tableColourEntry(columnColours) { colour -> onAction(NoteeTableAction.ColourColumn(column, colour)) },
-    NoteeMenuEntry.Divider,
-    NoteeMenuEntry.Action(
-        label = stringResource(Res.string.composition_table_column_delete),
-        icon = ActionbarIconPack.Trash,
-        isDestructive = true,
-        isEnabled = columnCount > 1,
-        onClick = { onAction(NoteeTableAction.DeleteColumn(column)) },
-    ),
-)
+    )
+    add(tableColourEntry(columnColours) { colour -> onAction(NoteeTableAction.ColourColumn(column, colour)) })
+    if (hasCustomWidth) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_column_auto_width),
+                onClick = { onAction(NoteeTableAction.ResizeColumn(column, null)) },
+            ),
+        )
+    }
+    add(NoteeMenuEntry.Divider)
+    add(
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.composition_table_column_delete),
+            icon = ActionbarIconPack.Trash,
+            isDestructive = true,
+            isEnabled = columnCount > 1,
+            onClick = { onAction(NoteeTableAction.DeleteColumn(column)) },
+        ),
+    )
+}

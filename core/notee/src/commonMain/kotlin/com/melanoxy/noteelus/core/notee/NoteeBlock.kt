@@ -37,7 +37,10 @@ sealed class NoteeBlock {
         val caption: NoteeTableCaption?,
         val columns: List<NoteeTableColumn>,
         val rows: List<NoteeTableRow>,
-    ) : NoteeBlock()
+    ) : NoteeBlock() {
+        // The explicit minimum height of the header row in dp, from {h=...} on a header cell
+        val headerHeightDp: Int? get() = columns.firstNotNullOfOrNull { it.header.heightDp }
+    }
 
     // ::name[label]{attributes} alone on its line, from its start to its ] or its }, as
     // ::var[Budget]{budget=80}. The name is in small letters, its levels in it: var-ro-num. The label
@@ -150,7 +153,10 @@ data class NoteeTableColumn(
     val header: NoteeTableCell,
     val alignment: NoteeTableAlignment,
     val name: String?,
-)
+) {
+    // The explicit width of this column in dp, from {w=...} on its header, null for auto
+    val widthDp: Int? get() = header.widthDp
+}
 
 // One row of a table under its |---| line, from the start of its line to its end. A footer is its
 // total: one of its cells reads its own column of its own table, as =sum(t.prix) in Prix
@@ -161,7 +167,10 @@ data class NoteeTableRow(
     val isFooter: Boolean,
     // How many of its cells its line writes: the ones after them are added empty, at the end of the line
     val writtenCells: Int = cells.size,
-)
+) {
+    // The explicit minimum height of this row in dp, from {h=...} on one of its cells, null for auto
+    val heightDp: Int? get() = cells.firstNotNullOfOrNull { it.heightDp }
+}
 
 // One cell of a table: what it holds as typed, \| and \= in, without the spaces around it and
 // without the {settings} that may end it, which are its own part. An empty cell added to a short row
@@ -178,17 +187,24 @@ data class NoteeTableCell(
     // The colour of its background, null when it has none
     val background: NoteeColor? get() = settings?.background
 
+    // The explicit width (header cells only) or height in dp, null when unset
+    val widthDp: Int? get() = settings?.widthDp
+    val heightDp: Int? get() = settings?.heightDp
+
     // Where what it writes ends, its settings included
     val writtenEnd get() = settings?.end ?: end
 }
 
-// The {…} group that ends a cell after a space, as {bg=yellow} (4.11): where it is, the colour its bg
-// key names, and whether it holds anything else, which is kept and ignored with the warning dot
+// The {…} group that ends a cell after a space, as {bg=yellow} (4.11) or {w=180 h=60}: where it is,
+// the colour its bg key names, optional explicit width/height in dp, and whether it holds anything
+// else, which is kept and ignored with the warning dot
 data class NoteeCellSettings(
     val start: Int,
     val end: Int,
     val background: NoteeColor?,
     val hasIgnoredKeys: Boolean,
+    val widthDp: Int? = null,
+    val heightDp: Int? = null,
 )
 
 // How the cells of a column line up, as its cell of the |---| line says: :--- left, :-: centre,

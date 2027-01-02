@@ -1020,6 +1020,10 @@
     <string name="composition_table_clear_keys">Del</string>
     <string name="composition_table_colour">颜色</string>
     <string name="composition_table_colour_none">无</string>
+    <string name="composition_table_column_auto_width">自动宽度</string>
+    <string name="composition_table_row_auto_height">自动高度</string>
+    <string name="composition_table_resize_column">调整列宽</string>
+    <string name="composition_table_resize_row">调整行高</string>
     <plurals name="composition_warning_formulas_read">
         <item quantity="other">仍有 %1$d 个公式读取 %2$s</item>
     </plurals>

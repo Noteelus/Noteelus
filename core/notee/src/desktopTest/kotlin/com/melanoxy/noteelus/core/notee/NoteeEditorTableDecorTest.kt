@@ -235,6 +235,29 @@ class NoteeEditorTableDecorTest {
         assertEquals("| A {bg=blue} | B |\n|---|---|\n| 1 {bg=blue} | 2 |\n| 3 {bg=blue} | 4 |", colouredCol)
     }
 
+    @Test
+    fun sizingTagsFoldAndSkipInvalidValues() {
+        val table = """
+            | Série {w=180} | Tome {bg=blue w=200} | Notes |
+            |---|---|---|
+            | Nains {h=72} | T12 | ok {bg=green h=60} |
+            | Gardé | x | bad {w=2} |
+        """.trimIndent()
+        val folds = noteeTableDecorFoldsOf(table)
+        val foldedSlices = folds.map { table.substring(it.start, it.end) }
+        assertEquals(
+            listOf(" {w=180}", " {bg=blue w=200}", " {h=72}", " {bg=green h=60}"),
+            foldedSlices,
+        )
+        assertTrue(folds.all { it.kind == NoteeFoldKind.TableBg && it.shown.isEmpty() })
+        val shown = shownTextOf(table)
+        assertFalse("{w=180}" in shown)
+        assertFalse("{bg=blue w=200}" in shown)
+        assertFalse("{h=72}" in shown)
+        assertFalse("{bg=green h=60}" in shown)
+        assertTrue("{w=2}" in shown)
+    }
+
     private fun <T : Any> notNull(value: T?): T {
         assertNotNull(value)
         return value

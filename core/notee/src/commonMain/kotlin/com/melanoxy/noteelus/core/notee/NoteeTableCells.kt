@@ -254,7 +254,7 @@ private fun withGroup(text: String, group: String) = when {
 
 // The cell written again from its text to the end of its group, with this text and this group. An
 // empty cell, as |  |, gets them between its two spaces, as | x |, and not after them
-private fun cellRewritten(table: String, cell: NoteeTableCell, text: String, group: String): NoteeEdit {
+internal fun cellRewritten(table: String, cell: NoteeTableCell, text: String, group: String): NoteeEdit {
     val raw = withGroup(text, group)
     val isBetweenSpaces = cell.settings == null && cell.start == cell.end && cell.start >= 2 && table[cell.start - 1] == ' ' && table[cell.start - 2] == ' '
     return if (isBetweenSpaces && raw.isNotEmpty()) NoteeEdit(cell.start - 1, cell.end, "$raw ") else NoteeEdit(cell.start, cell.writtenEnd, raw)

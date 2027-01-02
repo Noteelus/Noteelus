@@ -461,14 +461,16 @@ private class GoogleDocRenderer(
 
         sb.append("<table style=\"border-collapse: collapse; width: 100%; margin: 4pt 0 10pt 0;\">")
         if (block.columns.isNotEmpty()) {
-            sb.append("<thead><tr>")
+            val headerHeightCss = block.headerHeightDp?.let { " style=\"height: ${it}px;\"" }.orEmpty()
+            sb.append("<thead><tr$headerHeightCss>")
             for (col in block.columns) {
                 val bg = col.header.background?.let(palette::cellBackgroundHex) ?: DOC_TABLE_HEADER_BG
                 val alignCss = col.alignment.toCssAlign()?.let { " text-align: $it;" }.orEmpty()
+                val widthCss = col.widthDp?.let { " width: ${it}px;" }.orEmpty()
                 sb.append(
                     "<th style=\"border: 1pt solid ${palette.border}; padding: 6pt 8pt; " +
                         "background-color: $bg; font-family: $DOC_FONT_SANS; font-size: 10pt; " +
-                        "font-weight: bold; color: $DOC_TEXT_COLOR; vertical-align: top;$alignCss\">"
+                        "font-weight: bold; color: $DOC_TEXT_COLOR; vertical-align: top;$alignCss$widthCss\">"
                 )
                 sb.append(renderTableCellContent(col.header.text, isFormula = false, block = null, rowIdx = -1, colIdx = -1))
                 sb.append("</th>")
@@ -480,7 +482,8 @@ private class GoogleDocRenderer(
             sb.append("<tbody>")
             block.rows.forEachIndexed { rIdx, row ->
                 val isFooter = row.isFooter
-                sb.append("<tr>")
+                val rowHeightCss = row.heightDp?.let { " style=\"height: ${it}px;\"" }.orEmpty()
+                sb.append("<tr$rowHeightCss>")
                 for (cIdx in block.columns.indices) {
                     val cell = row.cells.getOrNull(cIdx)
                     val alignCss = block.columns[cIdx].alignment.toCssAlign()?.let { " text-align: $it;" }.orEmpty()

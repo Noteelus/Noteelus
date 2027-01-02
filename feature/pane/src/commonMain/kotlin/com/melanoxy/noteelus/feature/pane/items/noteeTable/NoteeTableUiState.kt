@@ -30,6 +30,10 @@ data class NoteeTableUiState(
     // The background colour of each cell of the rows, and of each header, null for none
     val backgrounds: List<List<NoteeColor?>> = emptyList(),
     val headerBackgrounds: List<NoteeColor?> = emptyList(),
+    // Explicit column widths ({w=<dp>} on header cells) and row minimum heights ({h=<dp>} on row cells); empty when none set
+    val columnWidthsDp: List<Int?> = emptyList(),
+    val headerHeightDp: Int? = null,
+    val rowHeightsDp: List<Int?> = emptyList(),
     // Resolved image embeds and checkboxes for each body cell (empty when the table has none)
     val cellImages: List<List<NoteeTableCellImage?>> = emptyList(),
     val cellCheckboxes: List<List<Boolean?>> = emptyList(),
@@ -120,4 +124,7 @@ sealed interface NoteeTableAction {
     data class ColourCells(val rect: NoteeCellRect, val colour: NoteeColor?) : NoteeTableAction
     data class ColourRow(val row: Int, val colour: NoteeColor?) : NoteeTableAction
     data class ColourColumn(val column: Int, val colour: NoteeColor?) : NoteeTableAction
+    // Explicit width (in dp) for a column header, or minimum height (in dp) for a row (-1 is header); null resets to auto
+    data class ResizeColumn(val column: Int, val widthDp: Int?) : NoteeTableAction
+    data class ResizeRow(val row: Int, val heightDp: Int?) : NoteeTableAction
 }

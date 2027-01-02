@@ -148,6 +148,9 @@ fun noteeTableHtmlFragment(
     caption: NoteeInline? = null,
     checkboxes: List<List<Boolean?>> = emptyList(),
     palette: NoteeHtmlPalette = NoteeHtmlPalette.Light,
+    columnWidthsDp: List<Int?> = emptyList(),
+    headerHeightDp: Int? = null,
+    rowHeightsDp: List<Int?> = emptyList(),
 ): String {
     val sb = StringBuilder()
     sb.append("<table style=\"border-collapse: collapse; margin: 0.5em 0;\">")
@@ -157,12 +160,15 @@ fun noteeTableHtmlFragment(
         sb.append("</caption>")
     }
     if (headerRow != null && headerRow.isNotEmpty()) {
-        sb.append("<thead><tr>")
+        val headerHeightCss = headerHeightDp?.let { " style=\"height: ${it}px;\"" }.orEmpty()
+        sb.append("<thead><tr$headerHeightCss>")
         headerRow.forEachIndexed { col, inline ->
             val align = alignments.getOrNull(col).toCssAlign()
+            val width = columnWidthsDp.getOrNull(col)
             val bg = headerBackgrounds.getOrNull(col)?.let { palette.cellBackgroundHex(it) } ?: palette.blockBg
             sb.append("<th style=\"border: 1px solid ${palette.border}; padding: 6px 10px; font-weight: bold; background-color: $bg;")
             if (align != null) sb.append(" text-align: $align;")
+            if (width != null) sb.append(" width: ${width}px;")
             sb.append("\">")
             sb.append(noteeInlineHtml(inline, palette = palette))
             sb.append("</th>")
@@ -173,7 +179,8 @@ fun noteeTableHtmlFragment(
         sb.append("<tbody>")
         rows.forEachIndexed { rIdx, row ->
             val isFooter = rIdx in footerRowIndices
-            sb.append("<tr>")
+            val rowHeightCss = rowHeightsDp.getOrNull(rIdx)?.let { " style=\"height: ${it}px;\"" }.orEmpty()
+            sb.append("<tr$rowHeightCss>")
             row.forEachIndexed { col, inline ->
                 val align = alignments.getOrNull(col).toCssAlign()
                 val bg = backgrounds.getOrNull(rIdx)?.getOrNull(col)?.let { palette.cellBackgroundHex(it) }
@@ -638,6 +645,8 @@ private fun renderHtmlBlock(
                 bgs += row.cells.map { cell -> cell.background }
                 checks += row.cells.map { cell -> noteeTableCellCheckboxOf(cell.text) }
             }
+            val columnWidthsDp = block.columns.map { it.widthDp }
+            val rowHeightsDp = block.rows.map { it.heightDp }
             noteeTableHtmlFragment(
                 rows = rows,
                 backgrounds = bgs,
@@ -648,6 +657,9 @@ private fun renderHtmlBlock(
                 caption = caption,
                 checkboxes = checks,
                 palette = palette,
+                columnWidthsDp = columnWidthsDp,
+                headerHeightDp = block.headerHeightDp,
+                rowHeightsDp = rowHeightsDp,
             )
         }
         is NoteeBlock.Container -> {

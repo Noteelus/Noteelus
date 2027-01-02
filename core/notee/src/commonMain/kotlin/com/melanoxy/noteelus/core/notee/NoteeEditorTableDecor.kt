@@ -61,7 +61,7 @@ fun noteeEditorTableVisualsOf(text: String): List<NoteeEditorTableVisual> {
                     } else {
                         val textStart = trimSpacesStart(text, absStart, absEnd)
                         val textEnd = trimSpacesEnd(text, textStart, absEnd)
-                        val settings = noteeCellSettingsOf(text, textStart, textEnd)
+                        val settings = noteeCellSettingsOf(text, textStart, textEnd, isHeader = isHeader)
                         val contentEnd = if (settings != null) trimSpacesEnd(text, textStart, settings.start) else textEnd
                         var checkbox: Boolean? = null
                         var checkboxStart = -1
@@ -123,8 +123,8 @@ fun noteeTableDecorFoldsOf(text: String): List<NoteeFold> {
                         val absEnd = lineStart + cEnd
                         val textStart = trimSpacesStart(text, absStart, absEnd)
                         val textEnd = trimSpacesEnd(text, textStart, absEnd)
-                        val settings = noteeCellSettingsOf(text, textStart, textEnd)
-                        val bgFold = if (settings != null && settings.background != null && !settings.hasIgnoredKeys) {
+                        val settings = noteeCellSettingsOf(text, textStart, textEnd, isHeader = (tableLineIdx == 0))
+                        val bgFold = if (settings != null && (settings.background != null || settings.widthDp != null || settings.heightDp != null) && !settings.hasIgnoredKeys) {
                             var foldStart = settings.start
                             if (settings.start > textStart) {
                                 while (foldStart > textStart && text[foldStart - 1] == ' ') foldStart--

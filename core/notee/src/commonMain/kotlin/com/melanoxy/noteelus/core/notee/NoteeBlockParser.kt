@@ -418,7 +418,7 @@ private class NoteeBlockParser(private val text: String) {
 
         val headerCells = cellsOf(line)
         val headers = ArrayList<NoteeTableCell>(headerCells.size)
-        for ((start, end) in headerCells) headers += cellOf(start, end)
+        for ((start, end) in headerCells) headers += cellOf(start, end, isHeader = true)
         val delimiters = cellsOf(line + 1)
         val names = noteeColumnNamesOf(headers.map { it.text })
         val columns = ArrayList<NoteeTableColumn>(headers.size)
@@ -452,10 +452,10 @@ private class NoteeBlockParser(private val text: String) {
     }
 
     // A cell without the spaces around it, and without the {settings} that may end it after a space
-    private fun cellOf(start: Int, end: Int): NoteeTableCell {
+    private fun cellOf(start: Int, end: Int, isHeader: Boolean = false): NoteeTableCell {
         val textStart = indexAfterSpaces(start, end)
         val textEnd = indexBeforeSpaces(textStart, end)
-        val settings = noteeCellSettingsOf(text, textStart, textEnd)
+        val settings = noteeCellSettingsOf(text, textStart, textEnd, isHeader = isHeader)
             ?: return NoteeTableCell(textStart, textEnd, text.substring(textStart, textEnd))
         val contentEnd = indexBeforeSpaces(textStart, settings.start)
         return NoteeTableCell(textStart, contentEnd, text.substring(textStart, contentEnd), settings)

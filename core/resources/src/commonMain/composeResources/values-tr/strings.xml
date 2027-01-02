@@ -1039,6 +1039,10 @@
     <string name="composition_table_clear_keys">Del</string>
     <string name="composition_table_colour">Renk</string>
     <string name="composition_table_colour_none">Yok</string>
+    <string name="composition_table_column_auto_width">Otomatik genişlik</string>
+    <string name="composition_table_row_auto_height">Otomatik yükseklik</string>
+    <string name="composition_table_resize_column">Sütunu yeniden boyutlandır</string>
+    <string name="composition_table_resize_row">Satırı yeniden boyutlandır</string>
     <plurals name="composition_warning_formulas_read">
         <item quantity="one">%1$d formül hâlâ %2$s okuyor</item>
         <item quantity="other">%1$d formül hâlâ %2$s okuyor</item>
