@@ -489,7 +489,7 @@ internal fun TableResizeOverlay(
     latestUiState: () -> NoteeTableUiState,
     onCommitResize: (NoteeTableAction) -> Unit,
 ) {
-    val accent = Notee.colors.accent
+    val handleColor = Notee.colors.textMuted
     Box(
         modifier = modifier
             .clipToBounds()
@@ -500,7 +500,7 @@ internal fun TableResizeOverlay(
                 val rows = lines.rows
                 if (cols.size < 2 || rows.size < 2) return@drawBehind
                 val isDragging = active != null
-                val lineColor = accent.copy(alpha = if (isDragging) 0.85f else 0.45f)
+                val lineColor = handleColor.copy(alpha = if (isDragging) 0.85f else 0.45f)
                 val lineThickness = 2.dp.toPx()
                 val pillLong = 20.dp.toPx()
                 val pillShort = 4.dp.toPx()
@@ -619,7 +619,7 @@ internal fun TableResizeOverlay(
                     Modifier
                         .size(width = 4.dp, height = 20.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(accent.copy(alpha = 0.8f)),
+                        .background(handleColor.copy(alpha = 0.8f)),
                 )
             }
 
@@ -684,7 +684,7 @@ internal fun TableResizeOverlay(
                     Modifier
                         .size(width = 20.dp, height = 4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(accent.copy(alpha = 0.8f)),
+                        .background(handleColor.copy(alpha = 0.8f)),
                 )
             }
         }
