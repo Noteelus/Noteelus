@@ -2319,8 +2319,8 @@ private fun ComicSourceRow(
                     onClick = onToggleRevealHidden,
                     tooltip = if (isHiddenUnlocked) Res.string.comic_hidden_lock_now else Res.string.comic_hidden_reveal_button,
                     size = 32.dp,
-                    iconSize = 15.dp,
-                    tint = if (isHiddenUnlocked) colors.accent else colors.textMuted,
+                    iconSize = 16.dp,
+                    tint = if (isHiddenUnlocked) colors.accent else colors.icon,
                 )
             }
             if (!isLan) {
