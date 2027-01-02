@@ -108,8 +108,6 @@ import com.melanoxy.noteelus.core.resources.comic_browse_next_page
 import com.melanoxy.noteelus.core.resources.comic_browse_pages_counter
 import com.melanoxy.noteelus.core.resources.comic_browse_prev_page
 import com.melanoxy.noteelus.core.resources.comic_browse_read_from_page
-import com.melanoxy.noteelus.core.resources.comic_browse_spoiler_reveal
-import com.melanoxy.noteelus.core.resources.comic_browse_spoiler_safe
 import com.melanoxy.noteelus.core.resources.comic_browse_unavailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -240,8 +238,6 @@ internal fun ComicBrowseMosaicView(
     var sampleIndices by remember(item.uniqueKey) { mutableStateOf<List<Int>>(emptyList()) }
     val decodedPages = remember(item.uniqueKey) { mutableStateMapOf<Int, BrowseMosaicPage>() }
 
-    var spoilerSafe by remember(item.uniqueKey) { mutableStateOf(false) }
-    var peekedPages by remember(item.uniqueKey) { mutableStateOf<Set<Int>>(emptySet()) }
     var lightboxSamplePos by remember(item.uniqueKey) { mutableStateOf<Int?>(null) }
 
     // Unified active tile state for both hover (desktop / iPad trackpad) and touch tap
@@ -334,8 +330,6 @@ internal fun ComicBrowseMosaicView(
         }
     }
 
-    val spoilerCutoffPage = (totalPageCount * 0.35f).toInt()
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -344,73 +338,30 @@ internal fun ComicBrowseMosaicView(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Text(
+                text = stringResource(Res.string.comic_browse_heading).uppercase(),
+                color = colors.textMuted,
+                style = NoteeStyle().copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp,
+                ),
+            )
+            if (sampleIndices.isNotEmpty() && totalPageCount > 0) {
                 Text(
-                    text = stringResource(Res.string.comic_browse_heading).uppercase(),
+                    text = stringResource(
+                        Res.string.comic_browse_pages_counter,
+                        sampleIndices.size,
+                        totalPageCount,
+                    ),
                     color = colors.textMuted,
                     style = NoteeStyle().copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum",
                     ),
-                )
-                if (sampleIndices.isNotEmpty() && totalPageCount > 0) {
-                    Text(
-                        text = stringResource(
-                            Res.string.comic_browse_pages_counter,
-                            sampleIndices.size,
-                            totalPageCount,
-                        ),
-                        color = colors.textMuted,
-                        style = NoteeStyle().copy(
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum",
-                        ),
-                    )
-                }
-            }
-
-            // Spoiler-safe toggle pill
-            val pillShape = RoundedCornerShape(999.dp)
-            Row(
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(
-                        if (spoilerSafe) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                        else colors.insetBg,
-                    )
-                    .border(
-                        1.dp,
-                        if (spoilerSafe) colors.accent.copy(alpha = 0.65f) else colors.cardBorder,
-                        pillShape,
-                    )
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(role = Role.Switch) {
-                        spoilerSafe = !spoilerSafe
-                        if (!spoilerSafe) peekedPages = emptySet()
-                    }
-                    .padding(horizontal = 11.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = ComicEyeOffIcon,
-                    contentDescription = null,
-                    tint = if (spoilerSafe) colors.accent else colors.textMuted,
-                    modifier = Modifier.size(13.dp),
-                )
-                Text(
-                    text = stringResource(Res.string.comic_browse_spoiler_safe),
-                    color = if (spoilerSafe) colors.accent else colors.text,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                 )
             }
         }
@@ -478,8 +429,6 @@ internal fun ComicBrowseMosaicView(
                     val gapPx = with(density) { gapDp.toPx() }
                     val minSiblingPx = with(density) { (if (isCompact) 24.dp else 28.dp).toPx() }
 
-                    val currentSpoilerSafe by rememberUpdatedState(spoilerSafe)
-                    val currentPeekedPages by rememberUpdatedState(peekedPages)
                     val currentActiveTile by rememberUpdatedState(activeTile)
 
                     Column(
@@ -496,14 +445,9 @@ internal fun ComicBrowseMosaicView(
                             val onHoverTile = remember(rowIdx, item.uniqueKey) {
                                 { colIdx: Int -> pendingHover = rowIdx to colIdx }
                             }
-                            val onClickTile = remember(rowIdx, item.uniqueKey, spoilerCutoffPage, isTouch, sampleIndices) {
+                            val onClickTile = remember(rowIdx, item.uniqueKey, isTouch, sampleIndices) {
                                 { colIdx: Int, pageIdx: Int ->
-                                    val isMasked = currentSpoilerSafe &&
-                                        pageIdx >= spoilerCutoffPage &&
-                                        pageIdx !in currentPeekedPages
-                                    if (isMasked) {
-                                        peekedPages = currentPeekedPages + pageIdx
-                                    } else if (isTouch && currentActiveTile != (rowIdx to colIdx)) {
+                                    if (isTouch && currentActiveTile != (rowIdx to colIdx)) {
                                         activeTile = rowIdx to colIdx
                                     } else {
                                         lightboxSamplePos = sampleIndices.indexOf(pageIdx).coerceAtLeast(0)
@@ -522,9 +466,6 @@ internal fun ComicBrowseMosaicView(
                                 gapPx = gapPx,
                                 minSiblingWidthPx = minSiblingPx,
                                 decodedPages = decodedPages,
-                                spoilerSafe = spoilerSafe,
-                                spoilerCutoffPage = spoilerCutoffPage,
-                                peekedPages = peekedPages,
                                 onHoverTile = onHoverTile,
                                 onClickTile = onClickTile,
                             )
@@ -565,9 +506,6 @@ private fun BrowseAccordionRow(
     gapPx: Float,
     minSiblingWidthPx: Float,
     decodedPages: Map<Int, BrowseMosaicPage>,
-    spoilerSafe: Boolean,
-    spoilerCutoffPage: Int,
-    peekedPages: Set<Int>,
     onHoverTile: (Int) -> Unit,
     onClickTile: (colIdx: Int, pageIdx: Int) -> Unit,
 ) {
@@ -636,7 +574,6 @@ private fun BrowseAccordionRow(
         content = {
             rowPages.forEachIndexed { colIdx, pageIdx ->
                 val isExpanded = activeCol == colIdx
-                val isMasked = spoilerSafe && pageIdx >= spoilerCutoffPage && pageIdx !in peekedPages
                 val onTileClick = remember(colIdx, pageIdx, onClickTile) {
                     { onClickTile(colIdx, pageIdx) }
                 }
@@ -644,7 +581,6 @@ private fun BrowseAccordionRow(
                     pageIndex = pageIdx,
                     decodedPages = decodedPages,
                     isExpanded = isExpanded,
-                    isMasked = isMasked,
                     onClick = onTileClick,
                     modifier = Modifier.pointerInput(rowIdx, colIdx, onHoverTile) {
                         awaitPointerEventScope {
@@ -698,7 +634,6 @@ private fun BrowseMosaicTile(
     pageIndex: Int,
     decodedPages: Map<Int, BrowseMosaicPage>,
     isExpanded: Boolean,
-    isMasked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -777,7 +712,7 @@ private fun BrowseMosaicTile(
                     srcSize = IntSize(srcW, srcH),
                     dstOffset = IntOffset.Zero,
                     dstSize = IntSize(dstW, dstH),
-                    alpha = if (isMasked) 0.14f else 1f,
+                    alpha = 1f,
                     filterQuality = FilterQuality.Low,
                 )
             }
@@ -786,7 +721,7 @@ private fun BrowseMosaicTile(
                 val marginPx = 5.dp.toPx()
                 val padHPx = 5.dp.toPx()
                 val padVPx = 1.5.dp.toPx()
-                val showIcon = isExpanded && !isMasked
+                val showIcon = isExpanded
                 val iconSizePx = if (showIcon) 10.dp.toPx() else 0f
                 val iconGapPx = if (showIcon) 3.dp.toPx() else 0f
                 val textW = badgeLayout.size.width.toFloat()
@@ -824,32 +759,7 @@ private fun BrowseMosaicTile(
             .border(borderW, borderColor, shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        if (isMasked) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = if (colors.isDark) 0.42f else 0.30f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.Black.copy(alpha = 0.62f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.comic_browse_spoiler_reveal),
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
-                    )
-                }
-            }
-        }
-    }
+    )
 }
 
 @Composable
