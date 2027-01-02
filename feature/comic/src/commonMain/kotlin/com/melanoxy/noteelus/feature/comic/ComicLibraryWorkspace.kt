@@ -759,8 +759,10 @@ fun ComicLibraryWorkspace(
     }
     val updateSelectedContinue: (ContinueCarouselSelection?) -> Unit = remember(uiCache) {
         { next ->
-            selectedContinue = next
-            uiCache?.selectedContinueEntry = next
+            if (selectedContinue != next) {
+                selectedContinue = next
+                uiCache?.selectedContinueEntry = next
+            }
         }
     }
     LaunchedEffect(activeComicPlaylist) {

@@ -1162,4 +1162,133 @@ class ComicLibraryUiPerfTest {
             assertNonBlankPng(scene.pngAtTheClock(), "screen_17k_after_lock")
         }
     }
+
+    @Test
+    fun continueReadingCarouselDoesNotFlickerWhenEntriesGrowFromUnlockingHidden() {
+        val covers = (0 until 4).map { createCoverImage(it) }
+        val loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage? = { item, _ ->
+            covers[abs(item.storedName.hashCode()) % covers.size]
+        }
+
+        fun makeEntry(idx: Int, label: String): ComicContinueEntry {
+            val base = fakeItem(idx = idx, series = label, isRead = false)
+            val item = base.copy(
+                lastReadAt = 10_000L - idx * 100L,
+                progress = base.progress.copy(
+                    currentPage = 4,
+                    pageCount = 50,
+                    isRead = false,
+                    issueNumberOverride = "1",
+                ),
+            )
+            return ComicContinueEntry(
+                id = "item:${item.storedName}",
+                item = item,
+                kind = ComicContinueKind.READING,
+                seriesTitle = label,
+                tomeBadge = "T01",
+                seriesReadCount = 0,
+                seriesTotalCount = 1,
+                lastReadAt = item.lastReadAt,
+                playlist = listOf(item),
+            )
+        }
+
+        val initial9 = (0 until 9).map { i -> makeEntry(i, "Series $i") }
+        val expanded16 = listOf(
+            makeEntry(100, "Hidden Top"),
+            initial9[0],
+            initial9[1],
+            makeEntry(101, "Hidden Mid"),
+            initial9[2],
+            initial9[3],
+            makeEntry(102, "Hidden 2"),
+            initial9[4],
+            initial9[5],
+            makeEntry(103, "Hidden 3"),
+            initial9[6],
+            initial9[7],
+            makeEntry(104, "Hidden 4"),
+            initial9[8],
+            makeEntry(105, "Hidden 5"),
+            makeEntry(106, "Hidden 6"),
+        )
+
+        var entriesState by mutableStateOf(initial9)
+        var selectedState by mutableStateOf<ContinueCarouselSelection?>(initial9[0].toSelection())
+        val selectionEvents = ArrayList<String>()
+
+        TestScene(width = 1100, height = 380, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                val coverCache = remember { ComicCoverMemoryCache() }
+                CompositionLocalProvider(LocalComicCoverMemoryCache provides coverCache) {
+                    ContinueReadingCarousel(
+                        entries = entriesState,
+                        undoBanner = null,
+                        isCompact = false,
+                        loadCover = loadCover,
+                        onOpen = {},
+                        onOpenDetails = {},
+                        onMarkRead = {},
+                        onDismiss = {},
+                        onIgnore = {},
+                        onUndo = {},
+                        selectedEntry = selectedState,
+                        onSelectionChange = { next ->
+                            if (next != null) {
+                                selectionEvents += next.entryId
+                                selectedState = next
+                            }
+                        },
+                    )
+                }
+            }
+        }.use { scene ->
+            repeat(6) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(initial9[0].id, selectedState?.entryId)
+
+            // Simulate unlocking Masqués: entries list grows 9 -> 16 and shifts Series 0 from index 0 to index 1.
+            selectionEvents.clear()
+            entriesState = expanded16
+            repeat(60) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(
+                initial9[0].id,
+                selectedState?.entryId,
+                "Carousel must stay anchored on Series 0 after entries expand 9->16 (events=$selectionEvents)",
+            )
+            assertTrue(
+                selectionEvents.size <= 1,
+                "Carousel must not oscillate/ping-pong after entries expand 9->16 (events=$selectionEvents)",
+            )
+
+            // Click the Next button (>) — the rightmost small button in the header strip.
+            val prevBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 80f &&
+                    node.boundsInRoot.left > 950f &&
+                    node.boundsInRoot.width in 20f..40f
+            }
+            assertTrue(prevBtn != null, "Expected Prev chevron button")
+            val nextBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.boundsInRoot.top < 80f &&
+                    node.boundsInRoot.left > prevBtn.right - 2f &&
+                    node.boundsInRoot.width in 20f..40f
+            }
+            assertTrue(nextBtn != null, "Expected Next chevron button")
+            selectionEvents.clear()
+            scene.clickAt(nextBtn.center.x, nextBtn.center.y)
+            repeat(60) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertEquals(
+                initial9[1].id,
+                selectedState?.entryId,
+                "Clicking Next must settle cleanly on Series 1 without bouncing back (events=$selectionEvents)",
+            )
+            assertEquals(
+                listOf(initial9[1].id),
+                selectionEvents,
+                "Expected a single selection change when advancing to Series 1 (events=$selectionEvents)",
+            )
+        }
+    }
 }

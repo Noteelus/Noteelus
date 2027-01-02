@@ -227,6 +227,7 @@ internal fun ComicLibraryStatsView(
     isSemanticTextReady: Boolean,
     isSemanticVisionReady: Boolean,
     isCompact: Boolean,
+    displayLayout: ComicLibraryDisplayLayout = ComicLibraryDisplayLayout.GRID,
     bottomContentPadding: Dp,
     overviewListState: LazyListState = rememberLazyListState(),
     nestedScrollConnection: NestedScrollConnection? = null,
@@ -333,6 +334,7 @@ internal fun ComicLibraryStatsView(
                 accentColor = drill.accentHex?.let { Color(it) } ?: colors.accent,
                 groups = orderedGroups,
                 isCompact = isCompact,
+                displayLayout = displayLayout,
                 bottomContentPadding = bottomContentPadding,
                 loadCover = loadCover,
                 onBack = { onActiveDrillDownChange(null) },
@@ -348,6 +350,7 @@ internal fun ComicLibraryStatsView(
             ComicStatsOverviewContent(
                 report = currentReport,
                 isCompact = isCompact,
+                displayLayout = displayLayout,
                 bottomContentPadding = bottomContentPadding,
                 listState = overviewListState,
                 nestedScrollConnection = nestedScrollConnection,
@@ -409,6 +412,7 @@ private fun pickRandomDiscoveryPicks(
 private fun ComicStatsOverviewContent(
     report: ComicLibraryStatsReport,
     isCompact: Boolean,
+    displayLayout: ComicLibraryDisplayLayout = ComicLibraryDisplayLayout.GRID,
     bottomContentPadding: Dp,
     listState: LazyListState,
     nestedScrollConnection: NestedScrollConnection?,
@@ -422,6 +426,7 @@ private fun ComicStatsOverviewContent(
 ) {
     val colors = Notee.colors
     val sidePadding = if (isCompact) 16.dp else 24.dp
+    val isReduced = displayLayout == ComicLibraryDisplayLayout.LIST
     var randomPicks by remember(report.seriesBySemanticKey) {
         mutableStateOf(pickRandomDiscoveryPicks(report, previousKeys = emptySet(), count = 3))
     }
@@ -438,11 +443,11 @@ private fun ComicStatsOverviewContent(
             top = 12.dp,
             bottom = bottomContentPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isReduced) 14.dp else 24.dp),
     ) {
         // 1. Overview KPIs
         item(key = "stats_overview_activity") {
-            ComicStatsKpiGrid(overview = report.overview, isCompact = isCompact)
+            ComicStatsKpiGrid(overview = report.overview, isCompact = isCompact, compactDensity = isReduced)
         }
 
         // 2. Random 3-BD Discovery Carousel
@@ -540,6 +545,7 @@ private fun ComicStatsOverviewContent(
                         activeIndex = safeIndex,
                         primaryGenreBySeriesKey = report.primaryGenreBySeriesKey,
                         isCompact = isCompact,
+                        isReduced = isReduced,
                         loadCover = loadCover,
                         openComicSession = openComicSession,
                         onOpenComicAtPage = onOpenComicAtPage,
@@ -581,7 +587,7 @@ private fun ComicStatsOverviewContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(8.dp)
+                                    .height(if (isReduced) 6.dp else 8.dp)
                                     .clip(CircleShape),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
@@ -597,37 +603,63 @@ private fun ComicStatsOverviewContent(
                         }
 
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val cols = when {
-                                maxWidth < 520.dp -> 2
-                                maxWidth < 820.dp -> 3
-                                maxWidth < 1120.dp -> 4
-                                else -> 5
+                            val cols = if (isReduced) {
+                                when {
+                                    maxWidth < 520.dp -> 1
+                                    maxWidth < 900.dp -> 2
+                                    else -> 3
+                                }
+                            } else {
+                                when {
+                                    maxWidth < 520.dp -> 2
+                                    maxWidth < 820.dp -> 3
+                                    maxWidth < 1120.dp -> 4
+                                    else -> 5
+                                }
                             }
+                            val gap = if (isReduced) 8.dp else 12.dp
                             val rows = report.genres.chunked(cols)
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                                 for (row in rows) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(gap),
                                     ) {
                                         for (genre in row) {
                                             val label = genreLabelRes(genre.genreId)?.let { stringResource(it) } ?: genre.genreId
-                                            ComicStatsGenreCard(
-                                                genre = genre,
-                                                label = label,
-                                                isCompact = isCompact,
-                                                loadCover = loadCover,
-                                                onClick = {
-                                                    onOpenDrillDown(
-                                                        ComicStatsDrillDown.Genre(
-                                                            genreId = genre.genreId,
-                                                            seriesKeys = genre.allSeriesKeys,
-                                                            accentHex = genre.accentColorHex,
-                                                        ),
-                                                    )
-                                                },
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                            if (isReduced) {
+                                                ComicStatsGenreCompactRow(
+                                                    genre = genre,
+                                                    label = label,
+                                                    onClick = {
+                                                        onOpenDrillDown(
+                                                            ComicStatsDrillDown.Genre(
+                                                                genreId = genre.genreId,
+                                                                seriesKeys = genre.allSeriesKeys,
+                                                                accentHex = genre.accentColorHex,
+                                                            ),
+                                                        )
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            } else {
+                                                ComicStatsGenreCard(
+                                                    genre = genre,
+                                                    label = label,
+                                                    isCompact = isCompact,
+                                                    loadCover = loadCover,
+                                                    onClick = {
+                                                        onOpenDrillDown(
+                                                            ComicStatsDrillDown.Genre(
+                                                                genreId = genre.genreId,
+                                                                seriesKeys = genre.allSeriesKeys,
+                                                                accentHex = genre.accentColorHex,
+                                                            ),
+                                                        )
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
                                         }
                                         repeat(cols - row.size) {
                                             Spacer(Modifier.weight(1f))
@@ -660,31 +692,54 @@ private fun ComicStatsOverviewContent(
                     )
                 } else {
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val cols = if (maxWidth < 600.dp) 2 else if (maxWidth < 900.dp) 3 else 4
+                        val cols = if (isReduced) {
+                            if (maxWidth < 560.dp) 1 else if (maxWidth < 920.dp) 2 else 3
+                        } else {
+                            if (maxWidth < 600.dp) 2 else if (maxWidth < 900.dp) 3 else 4
+                        }
+                        val gap = if (isReduced) 8.dp else 12.dp
                         val rows = report.visualStyles.chunked(cols)
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                             for (row in rows) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(gap),
                                 ) {
                                     for (style in row) {
                                         val label = styleLabelRes(style.styleId)?.let { stringResource(it) } ?: style.styleId
-                                        ComicStatsVisualStyleCard(
-                                            style = style,
-                                            label = label,
-                                            loadCover = loadCover,
-                                            onClick = {
-                                                onOpenDrillDown(
-                                                    ComicStatsDrillDown.VisualStyle(
-                                                        styleId = style.styleId,
-                                                        seriesKeys = style.seriesKeys,
-                                                        accentHex = style.accentColorHex,
-                                                    ),
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                        )
+                                        if (isReduced) {
+                                            ComicStatsVisualStyleCompactRow(
+                                                style = style,
+                                                label = label,
+                                                loadCover = loadCover,
+                                                onClick = {
+                                                    onOpenDrillDown(
+                                                        ComicStatsDrillDown.VisualStyle(
+                                                            styleId = style.styleId,
+                                                            seriesKeys = style.seriesKeys,
+                                                            accentHex = style.accentColorHex,
+                                                        ),
+                                                    )
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        } else {
+                                            ComicStatsVisualStyleCard(
+                                                style = style,
+                                                label = label,
+                                                loadCover = loadCover,
+                                                onClick = {
+                                                    onOpenDrillDown(
+                                                        ComicStatsDrillDown.VisualStyle(
+                                                            styleId = style.styleId,
+                                                            seriesKeys = style.seriesKeys,
+                                                            accentHex = style.accentColorHex,
+                                                        ),
+                                                    )
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
                                     }
                                     repeat(cols - row.size) {
                                         Spacer(Modifier.weight(1f))
@@ -708,13 +763,18 @@ private fun ComicStatsOverviewContent(
                     )
                 } else {
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val cols = if (maxWidth < 620.dp) 1 else if (maxWidth < 960.dp) 2 else 3
+                        val cols = if (isReduced) {
+                            if (maxWidth < 600.dp) 1 else if (maxWidth < 960.dp) 2 else 3
+                        } else {
+                            if (maxWidth < 620.dp) 1 else if (maxWidth < 960.dp) 2 else 3
+                        }
+                        val gap = if (isReduced) 8.dp else 12.dp
                         val rows = report.universes.chunked(cols)
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                             for (row in rows) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(gap),
                                 ) {
                                     for (cluster in row) {
                                         val subtitleGenre = cluster.dominantGenreId?.let { genreLabelRes(it) }?.let { stringResource(it) }
@@ -722,6 +782,7 @@ private fun ComicStatsOverviewContent(
                                             cluster = cluster,
                                             dominantGenreLabel = subtitleGenre,
                                             loadCover = loadCover,
+                                            isReduced = isReduced,
                                             onClick = {
                                                 onOpenDrillDown(
                                                     ComicStatsDrillDown.Universe(
@@ -825,6 +886,7 @@ private fun ComicStatsSection(
 private fun ComicStatsKpiGrid(
     overview: ComicLibraryOverviewStats,
     isCompact: Boolean,
+    compactDensity: Boolean = false,
 ) {
     val pct = (overview.completionFraction * 100f).roundToInt()
     val sizeText = formatStatsByteSize(overview.totalSizeBytes)
@@ -844,11 +906,12 @@ private fun ComicStatsKpiGrid(
             !isCompact && maxWidth >= 520.dp -> 3
             else -> 2
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val gap = if (compactDensity) 8.dp else 10.dp
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             for (row in cards.chunked(cols)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     for ((label, value, sub) in row) {
                         ComicStatsKpiCard(
@@ -856,6 +919,7 @@ private fun ComicStatsKpiGrid(
                             value = value,
                             sublabel = sub,
                             progressFraction = if (label == volumesLabel) overview.completionFraction else null,
+                            compactDensity = compactDensity,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -874,28 +938,32 @@ private fun ComicStatsKpiCard(
     value: String,
     sublabel: String?,
     progressFraction: Float?,
+    compactDensity: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(if (compactDensity) 10.dp else 12.dp)
     Column(
         modifier = modifier
             .clip(shape)
             .background(colors.cardBg)
             .border(1.dp, colors.cardBorder, shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(
+                horizontal = if (compactDensity) 10.dp else 14.dp,
+                vertical = if (compactDensity) 8.dp else 12.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(if (compactDensity) 2.dp else 4.dp),
     ) {
         Text(
             text = label,
             color = colors.textMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+            style = NoteeStyle().copy(fontSize = if (compactDensity) 10.5.sp else 11.5.sp, fontWeight = FontWeight.Medium),
         )
         Row(
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
                 text = value,
@@ -903,7 +971,7 @@ private fun ComicStatsKpiCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = NoteeStyle().copy(
-                    fontSize = 18.sp,
+                    fontSize = if (compactDensity) 15.5.sp else 18.sp,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
@@ -914,17 +982,17 @@ private fun ComicStatsKpiCard(
                     color = colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
-                    modifier = Modifier.padding(bottom = 2.dp),
+                    style = NoteeStyle().copy(fontSize = if (compactDensity) 10.5.sp else 11.5.sp, fontFeatureSettings = "tnum"),
+                    modifier = Modifier.padding(bottom = 1.dp),
                 )
             }
         }
         if (progressFraction != null) {
             Box(
                 modifier = Modifier
-                    .padding(top = 4.dp)
+                    .padding(top = if (compactDensity) 2.dp else 4.dp)
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(if (compactDensity) 3.dp else 4.dp)
                     .clip(CircleShape)
                     .background(colors.insetBg),
             ) {
@@ -1032,6 +1100,7 @@ private fun ComicStatsRandomCarousel(
     activeIndex: Int,
     primaryGenreBySeriesKey: Map<String, String>,
     isCompact: Boolean,
+    isReduced: Boolean = false,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     openComicSession: (suspend (ComicLibraryItem, (Float) -> Unit) -> ComicBookSession?)? = null,
     onOpenComicAtPage: ((ComicLibraryItem, List<ComicLibraryItem>, Int) -> Unit)? = null,
@@ -1079,6 +1148,7 @@ private fun ComicStatsRandomCarousel(
                 },
         ) {
             val previewCount = when {
+                isReduced -> 0
                 isCompact -> 3
                 maxWidth >= 1100.dp -> 4
                 maxWidth >= 860.dp -> 3
@@ -1161,13 +1231,13 @@ private fun ComicStatsRandomCarousel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(if (isCompact) 14.dp else 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(if (isReduced) 10.dp else if (isCompact) 14.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isReduced) 6.dp else 12.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 14.dp else 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isReduced) 12.dp else if (isCompact) 14.dp else 20.dp),
                 ) {
                     Crossfade(
                         targetState = safeIndex,
@@ -1191,24 +1261,24 @@ private fun ComicStatsRandomCarousel(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 14.dp else 18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (isReduced) 12.dp else if (isCompact) 14.dp else 18.dp),
                         ) {
                             ComicCoverArtBox(
                                 item = series.leadItem,
                                 loadCover = loadCover,
-                                widthPx = if (isCompact) 220 else 280,
-                                cornerRadius = 8.dp,
+                                widthPx = if (isReduced) 140 else if (isCompact) 220 else 280,
+                                cornerRadius = if (isReduced) 6.dp else 8.dp,
                                 modifier = Modifier
-                                    .width(if (isCompact) 84.dp else 112.dp)
+                                    .width(if (isReduced) 56.dp else if (isCompact) 84.dp else 112.dp)
                                     .aspectRatio(2f / 3f)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(if (isReduced) 6.dp else 8.dp))
                                     .pointerHoverIcon(PointerIcon.Hand)
                                     .clickable(role = Role.Button) { onOpenSeries(series) },
                             )
 
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 7.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (isReduced) 3.dp else if (isCompact) 5.dp else 7.dp),
                             ) {
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1285,12 +1355,12 @@ private fun ComicStatsRandomCarousel(
                                 Text(
                                     text = cleanComicDisplayTitle(series.seriesName),
                                     color = colors.text,
-                                    maxLines = 2,
+                                    maxLines = if (isReduced) 1 else 2,
                                     overflow = TextOverflow.Ellipsis,
                                     style = NoteeStyle().copy(
-                                        fontSize = if (isCompact) 15.sp else 18.sp,
+                                        fontSize = if (isReduced) 14.sp else if (isCompact) 15.sp else 18.sp,
                                         fontWeight = FontWeight.Bold,
-                                        lineHeight = if (isCompact) 19.sp else 23.sp,
+                                        lineHeight = if (isReduced) 18.sp else if (isCompact) 19.sp else 23.sp,
                                     ),
                                 )
 
@@ -1300,46 +1370,76 @@ private fun ComicStatsRandomCarousel(
                                         color = colors.textMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                        style = NoteeStyle().copy(fontSize = if (isReduced) 11.sp else 12.sp, fontWeight = FontWeight.Medium),
                                     )
                                 }
 
-                                val summary = meta?.summary?.takeIf(String::isNotBlank)
-                                if (summary != null) {
-                                    Text(
-                                        text = summary,
-                                        color = colors.textMuted,
-                                        maxLines = if (isCompact) 2 else 3,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = NoteeStyle().copy(fontSize = 12.5.sp, lineHeight = 18.sp),
-                                    )
+                                if (!isReduced) {
+                                    val summary = meta?.summary?.takeIf(String::isNotBlank)
+                                    if (summary != null) {
+                                        Text(
+                                            text = summary,
+                                            color = colors.textMuted,
+                                            maxLines = if (isCompact) 2 else 3,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = NoteeStyle().copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                                        )
+                                    }
+                                    Spacer(Modifier.height(2.dp))
                                 }
 
-                                Spacer(Modifier.height(2.dp))
-
+                                if (!isReduced) {
+                                    Row(
+                                        modifier = Modifier
+                                            .height(32.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(colors.accent)
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable(role = Role.Button) { onOpenSeries(series) }
+                                            .padding(horizontal = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = ComicPlayIcon,
+                                            contentDescription = null,
+                                            tint = colors.onAccent,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.comic_library_series_start),
+                                            color = colors.onAccent,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                }
+                            }
+                            if (isReduced) {
                                 Row(
                                     modifier = Modifier
-                                        .height(32.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .height(28.dp)
+                                        .clip(RoundedCornerShape(7.dp))
                                         .background(colors.accent)
                                         .pointerHoverIcon(PointerIcon.Hand)
                                         .clickable(role = Role.Button) { onOpenSeries(series) }
-                                        .padding(horizontal = 13.dp),
+                                        .padding(horizontal = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
                                     Icon(
                                         imageVector = ComicPlayIcon,
                                         contentDescription = null,
                                         tint = colors.onAccent,
-                                        modifier = Modifier.size(12.dp),
+                                        modifier = Modifier.size(11.dp),
                                     )
                                     Text(
                                         text = stringResource(Res.string.comic_library_series_start),
                                         color = colors.onAccent,
                                         maxLines = 1,
                                         softWrap = false,
-                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                                     )
                                 }
                             }
@@ -1379,7 +1479,7 @@ private fun ComicStatsRandomCarousel(
                         }
                     }
 
-                    if (!isCompact && picks.size > 1) {
+                    if (!isReduced && !isCompact && picks.size > 1) {
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
@@ -1774,15 +1874,18 @@ private fun ComicStatsVisualStyleCard(
 }
 
 @Composable
-private fun ComicStatsUniverseCard(
-    cluster: ComicUniverseCluster,
-    dominantGenreLabel: String?,
-    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+private fun ComicStatsGenreCompactRow(
+    genre: ComicGenreStat,
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(10.dp)
+    val accent = Color(genre.accentColorHex)
+    val total = genre.totalMatchingSeriesCount.coerceAtLeast(1)
+    val readFrac = (genre.readSeriesCount.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    val sharePct = (genre.primaryShareFraction * 100f).roundToInt()
 
     Row(
         modifier = modifier
@@ -1791,18 +1894,180 @@ private fun ComicStatsUniverseCard(
             .border(1.dp, colors.cardBorder, shape)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        MiniCoverStack(seriesList = cluster.previewSeries, loadCover = loadCover, width = 32.dp, height = 46.dp)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(accent),
+        )
+        Text(
+            text = label,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier
+                .width(36.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(colors.insetBg),
+        ) {
+            if (genre.readSeriesCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(readFrac)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+            }
+        }
+        Text(
+            text = "${genre.totalMatchingSeriesCount}",
+            color = colors.textMuted,
+            maxLines = 1,
+            softWrap = false,
+            style = NoteeStyle().copy(fontSize = 11.5.sp, fontFeatureSettings = "tnum"),
+        )
+        if (genre.primarySeriesCount > 0) {
+            Text(
+                text = "$sharePct%",
+                color = accent,
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComicStatsVisualStyleCompactRow(
+    style: ComicVisualStyleStat,
+    label: String,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(10.dp)
+    val accent = Color(style.accentColorHex)
+    val lead = style.previewSeries.firstOrNull()
+
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(colors.cardBg)
+            .border(1.dp, colors.cardBorder, shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (lead != null) {
+            ComicCoverArtBox(
+                item = lead.leadItem,
+                loadCover = loadCover,
+                widthPx = 96,
+                cornerRadius = 4.dp,
+                showFallbackTitle = false,
+                showPaperBevel = false,
+                modifier = Modifier.size(28.dp, 40.dp),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(28.dp, 40.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(colors.insetBg),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(accent),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = label,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+            )
+            Text(
+                text = stringResource(Res.string.comic_stats_series_count, style.seriesKeys.size),
+                color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComicStatsUniverseCard(
+    cluster: ComicUniverseCluster,
+    dominantGenreLabel: String?,
+    loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
+    isReduced: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Notee.colors
+    val shape = RoundedCornerShape(if (isReduced) 10.dp else 12.dp)
+
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(colors.cardBg)
+            .border(1.dp, colors.cardBorder, shape)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (isReduced) 10.dp else 12.dp, vertical = if (isReduced) 8.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (isReduced) 10.dp else 12.dp),
+    ) {
+        if (isReduced) {
+            val lead = cluster.previewSeries.firstOrNull()
+            if (lead != null) {
+                ComicCoverArtBox(
+                    item = lead.leadItem,
+                    loadCover = loadCover,
+                    widthPx = 96,
+                    cornerRadius = 4.dp,
+                    showFallbackTitle = false,
+                    showPaperBevel = false,
+                    modifier = Modifier.size(28.dp, 40.dp),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp, 40.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colors.insetBg),
+                )
+            }
+        } else {
+            MiniCoverStack(seriesList = cluster.previewSeries, loadCover = loadCover, width = 32.dp, height = 46.dp)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (isReduced) 1.dp else 3.dp)) {
             Text(
                 text = cluster.title,
                 color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                style = NoteeStyle().copy(fontSize = if (isReduced) 12.5.sp else 13.sp, fontWeight = FontWeight.SemiBold),
             )
             val countLine = "${stringResource(Res.string.comic_stats_series_count, cluster.seriesKeys.size)} · ${stringResource(Res.string.comic_stats_unread_count, cluster.unreadCount)}"
             Text(
@@ -1999,6 +2264,7 @@ private fun ComicStatsDrillDownView(
     accentColor: Color,
     groups: List<ComicSeriesGroup>,
     isCompact: Boolean,
+    displayLayout: ComicLibraryDisplayLayout = ComicLibraryDisplayLayout.GRID,
     bottomContentPadding: Dp,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onBack: () -> Unit,
@@ -2171,7 +2437,12 @@ private fun ComicStatsDrillDownView(
                 )
             }
         } else {
-            val cols = if (isCompact) GridCells.Fixed(2) else GridCells.Adaptive(minSize = 156.dp)
+            val isList = displayLayout == ComicLibraryDisplayLayout.LIST
+            val cols = when {
+                isList -> if (isCompact) GridCells.Fixed(1) else GridCells.Adaptive(minSize = 380.dp)
+                isCompact -> GridCells.Fixed(2)
+                else -> GridCells.Adaptive(minSize = 156.dp)
+            }
             LazyVerticalGrid(
                 columns = cols,
                 modifier = Modifier
@@ -2184,11 +2455,32 @@ private fun ComicStatsDrillDownView(
                     top = 10.dp,
                     bottom = bottomContentPadding,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 14.dp else 18.dp),
-                verticalArrangement = Arrangement.spacedBy(if (isCompact) 18.dp else 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isList) 12.dp else if (isCompact) 14.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isList) 10.dp else if (isCompact) 18.dp else 20.dp),
             ) {
                 items(visibleGroups, key = { "drill_${it.uniqueKey}" }) { group ->
-                    if (group.items.size == 1 && !group.isStandaloneBucket) {
+                    if (isList) {
+                        if (group.items.size == 1 && !group.isStandaloneBucket) {
+                            val single = group.items.first()
+                            ComicEditorialListCard(
+                                item = single,
+                                seriesGroup = null,
+                                loadCover = loadCover,
+                                onClick = { onOpenSeries(group) },
+                                onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
+                                onEdit = { onEditComic(single) },
+                            )
+                        } else {
+                            ComicEditorialListCard(
+                                item = group.leadItem,
+                                seriesGroup = group,
+                                loadCover = loadCover,
+                                onClick = { onOpenSeries(group) },
+                                onToggleFavorite = null,
+                                onEdit = null,
+                            )
+                        }
+                    } else if (group.items.size == 1 && !group.isStandaloneBucket) {
                         val single = group.items.first()
                         ComicCoverTile(
                             item = single,

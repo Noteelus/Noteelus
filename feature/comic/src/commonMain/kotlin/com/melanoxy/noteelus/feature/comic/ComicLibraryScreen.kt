@@ -2520,6 +2520,7 @@ private fun ComicLibraryScreenImpl(
                                 isSemanticTextReady = isSemanticTextReady,
                                 isSemanticVisionReady = isSemanticVisionReady,
                                 isCompact = isCompact,
+                                displayLayout = displayLayout,
                                 bottomContentPadding = if (useMobileIsland) 96.dp else 32.dp,
                                 overviewListState = statsOverviewListState,
                                 nestedScrollConnection = if (useMobileIsland) nestedScrollConnection else null,

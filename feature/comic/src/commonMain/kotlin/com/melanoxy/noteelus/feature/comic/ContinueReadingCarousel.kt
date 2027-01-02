@@ -284,44 +284,87 @@ internal fun ContinueReadingCarousel(
     val slotA by remember { derivedStateOf { floor(scrollPos.value).toInt() } }
     val activeSlot by remember { derivedStateOf { scrollPos.value.roundToInt() } }
     val latestOnSelectionChange by rememberUpdatedState(onSelectionChange)
+    var lastSyncedSelection by remember {
+        mutableStateOf(entries.getOrNull(initialIdx)?.toSelection() ?: selectedEntry)
+    }
+    var lastEntriesRef by remember { mutableStateOf(entries) }
 
-    LaunchedEffect(activeSlot, scrollPos.isRunning, isDragging, n) {
-        if (n <= 0 || isDragging || scrollPos.isRunning) return@LaunchedEffect
-        val settled = entries.getOrNull(floorMod(activeSlot, n)) ?: return@LaunchedEffect
-        latestOnSelectionChange(settled.toSelection())
+    LaunchedEffect(activeSlot, scrollPos.isRunning, isDragging) {
+        if (n <= 0 || isDragging || scrollPos.isRunning || entries !== lastEntriesRef) return@LaunchedEffect
+        val settledSel = entries.getOrNull(floorMod(activeSlot, n))?.toSelection() ?: return@LaunchedEffect
+        if (settledSel != lastSyncedSelection) {
+            lastSyncedSelection = settledSel
+            if (settledSel != selectedEntry) {
+                latestOnSelectionChange(settledSel)
+            }
+        }
     }
 
     LaunchedEffect(entries, selectedEntry) {
         if (n <= 0) {
             scrollPos.snapTo(0f)
             liftPx.snapTo(0f)
+            lastEntriesRef = entries
             return@LaunchedEffect
         }
         if (n == 1) {
             scrollPos.snapTo(0f)
-            val only = entries[0].toSelection()
-            if (only != selectedEntry) latestOnSelectionChange(only)
             liftPx.snapTo(0f)
+            lastEntriesRef = entries
+            val only = entries[0].toSelection()
+            lastSyncedSelection = only
+            if (only != selectedEntry) latestOnSelectionChange(only)
             return@LaunchedEffect
         }
-        if (isDragging) return@LaunchedEffect
-        val resolvedIdx = resolveContinueCarouselIndex(entries, selectedEntry)
+        val prevEntries = lastEntriesRef
+        val entriesChanged = entries !== prevEntries
+        val sameOrder = !entriesChanged || (entries.size == prevEntries.size && entries.indices.all { entries[it].id == prevEntries[it].id })
+        val externalSelectionChanged = selectedEntry != null && selectedEntry != lastSyncedSelection
+        if (sameOrder && !externalSelectionChanged) {
+            lastEntriesRef = entries
+            return@LaunchedEffect
+        }
+        if (isDragging && !entriesChanged) return@LaunchedEffect
+
+        val targetSelection = when {
+            externalSelectionChanged -> selectedEntry
+            scrollPos.isRunning && prevEntries.isNotEmpty() ->
+                prevEntries.getOrNull(floorMod(scrollPos.targetValue.roundToInt(), prevEntries.size))?.toSelection()
+                    ?: lastSyncedSelection
+                    ?: selectedEntry
+            else -> lastSyncedSelection ?: selectedEntry
+        }
+        lastEntriesRef = entries
+
+        val resolvedIdx = resolveContinueCarouselIndex(entries, targetSelection)
         if (resolvedIdx >= 0) {
-            val currentSlot = scrollPos.value.roundToInt()
-            val currentIdx = floorMod(currentSlot, n)
-            if (currentIdx != resolvedIdx) {
-                val raw = floorMod(resolvedIdx - currentIdx, n)
-                val delta = if (raw > n / 2) raw - n else raw
-                scrollPos.snapTo((currentSlot + delta).toFloat())
+            if (!sameOrder) {
+                scrollPos.snapTo(resolvedIdx.toFloat())
+            } else {
+                val currentSlot = scrollPos.value.roundToInt()
+                val currentIdx = floorMod(currentSlot, n)
+                if (currentIdx != resolvedIdx) {
+                    val raw = floorMod(resolvedIdx - currentIdx, n)
+                    val delta = if (raw > n / 2) raw - n else raw
+                    scrollPos.snapTo((currentSlot + delta).toFloat())
+                }
             }
             val resolvedSel = entries[resolvedIdx].toSelection()
+            lastSyncedSelection = resolvedSel
             if (resolvedSel != selectedEntry) {
                 latestOnSelectionChange(resolvedSel)
             }
         } else {
             // Selected card was dismissed/ignored: stay on the current visual slot and adopt its replacement.
             val clampedIdx = floorMod(scrollPos.value.roundToInt(), n)
-            entries.getOrNull(clampedIdx)?.let { latestOnSelectionChange(it.toSelection()) }
+            if (!sameOrder) {
+                scrollPos.snapTo(clampedIdx.toFloat())
+            }
+            val fallbackSel = entries.getOrNull(clampedIdx)?.toSelection()
+            lastSyncedSelection = fallbackSel
+            if (fallbackSel != null && fallbackSel != selectedEntry) {
+                latestOnSelectionChange(fallbackSel)
+            }
         }
         liftPx.snapTo(0f)
     }
