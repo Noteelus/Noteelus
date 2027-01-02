@@ -55,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -168,26 +167,24 @@ internal fun ComicSeriesDetailView(
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
     val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
-    val readingOrderBlue = colors.link
+    val readingOrderBlue = if (colors.isDark) Color(0xFF2E78F0) else Color(0xFF2563EB)
     val readingOrderBg = if (hasSavedReadingOrder) {
-        lerp(colors.cardBg, readingOrderBlue, if (colors.isDark) 0.18f else 0.12f)
-            .copy(alpha = if (colors.isDark) 0.90f else 0.94f)
+        readingOrderBlue
     } else {
         innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f)
     }
     val readingOrderCompactBg = if (hasSavedReadingOrder) {
-        lerp(colors.cardBg, readingOrderBlue, if (colors.isDark) 0.18f else 0.12f)
-            .copy(alpha = if (colors.isDark) 0.92f else 0.95f)
+        readingOrderBlue
     } else {
         innerCardBg.copy(alpha = 0.92f)
     }
     val readingOrderBorder = if (hasSavedReadingOrder) {
-        readingOrderBlue.copy(alpha = if (colors.isDark) 0.42f else 0.38f)
+        Color.Transparent
     } else {
         colors.cardBorder
     }
-    val readingOrderIconTint = if (hasSavedReadingOrder) readingOrderBlue else colors.icon
-    val readingOrderTextColor = if (hasSavedReadingOrder) readingOrderBlue else colors.text
+    val readingOrderIconTint = if (hasSavedReadingOrder) Color.White else colors.icon
+    val readingOrderTextColor = if (hasSavedReadingOrder) Color.White else colors.text
     val segActiveBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.cardBg
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val lead = group.leadItem
@@ -756,7 +753,10 @@ internal fun ComicSeriesDetailView(
                                                     color = readingOrderTextColor,
                                                     maxLines = 1,
                                                     softWrap = false,
-                                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                                                    style = NoteeStyle().copy(
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = if (hasSavedReadingOrder) FontWeight.Bold else FontWeight.SemiBold,
+                                                    ),
                                                 )
                                             }
                                         }
