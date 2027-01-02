@@ -2416,4 +2416,99 @@ class ComicExternalLibraryStoreTest {
             tempPortableHome.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun modifiedArchiveReExtractsCoverInsteadOfCopyingOldFingerprintCover() = runBlocking {
+        val tempHome = Files.createTempDirectory("noteelus-comic-modified-cover-test")
+        val prevOverride = appDataDirectoryOverride
+        try {
+            appDataDirectoryOverride = tempHome.toFile()
+            val storage = FileStorageManagerImpl()
+            val source = ComicExternalSource(id = "src_mod", displayName = "BD", path = "/fake/bd")
+            val oldFp = "fp_000000000000000000000001"
+            val newFp = "fp_000000000000000000000002"
+            var currentFp = oldFp
+            var currentSize = 100L
+            var currentMtime = 1_000_000L
+            var currentColor = java.awt.Color.GREEN
+            var renderCoverCalls = 0
+            val migrated = mutableListOf<Pair<String, String>>()
+
+            val fakeAccess = object : ComicExternalFolderAccess {
+                override val isSupported: Boolean = true
+                override suspend fun pickFolder(): ComicExternalSource = source
+                override suspend fun scanFolder(source: ComicExternalSource): ComicExternalScanResult =
+                    ComicExternalScanResult(
+                        entries = listOf(
+                            ComicExternalFileEntry(
+                                sourceId = source.id,
+                                relativePath = "Rapaces - Intégrale.cbz",
+                                uriOrPath = "/fake/bd/Rapaces - Intégrale.cbz",
+                                fileName = "Rapaces - Intégrale.cbz",
+                                format = ComicFormat.CBZ,
+                                sizeBytes = currentSize,
+                                lastModifiedMillis = currentMtime,
+                            ),
+                        ),
+                        isAccessible = true,
+                    )
+                override suspend fun openRandomAccess(entry: ComicExternalFileEntry, source: ComicExternalSource): RandomAccessByteSource? = null
+                override suspend fun computeFingerprint(entry: ComicExternalFileEntry, source: ComicExternalSource): String = currentFp
+                override suspend fun openComicSession(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookSession? = null
+                override suspend fun infoOf(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                ): ComicBookInfo = ComicBookInfo(entry.format, 247, 0.75f, null)
+                override suspend fun renderCover(
+                    entry: ComicExternalFileEntry,
+                    source: ComicExternalSource,
+                    opener: ComicBookOpener,
+                    maxWidthPx: Int,
+                ): ComicPageImage {
+                    renderCoverCalls++
+                    val img = BufferedImage(8, 12, BufferedImage.TYPE_INT_RGB)
+                    val g = img.createGraphics()
+                    g.color = currentColor
+                    g.fillRect(0, 0, 8, 12)
+                    g.dispose()
+                    val png = ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
+                    return com.melanoxy.noteelus.core.platform.decodeComicImageBitmap(png, 64)!!
+                }
+            }
+
+            val store = ComicExternalLibraryStore(
+                storage = storage,
+                access = fakeAccess,
+                opener = UnsupportedComicBookOpener,
+                onMigrateComicKey = { oldKey, newKey -> migrated += oldKey to newKey },
+            )
+            assertNotNull(store.addFolder())
+            assertEquals(1, renderCoverCalls)
+            assertEquals(oldFp, store.entries.value.single().key)
+            val oldCoverBytes = storage.readComicCoverBytes(oldFp)
+            assertNotNull(oldCoverBytes)
+
+            // Modify the archive in place: new size, mtime, fingerprint, and cover image
+            currentFp = newFp
+            currentSize = 200L
+            currentMtime = 2_000_000L
+            currentColor = java.awt.Color.RED
+            store.rescanAll()
+
+            assertEquals(2, renderCoverCalls)
+            assertEquals(newFp, store.entries.value.single().key)
+            assertEquals(listOf(oldFp to newFp), migrated)
+            val newCoverBytes = storage.readComicCoverBytes(newFp)
+            assertNotNull(newCoverBytes)
+            assertFalse(oldCoverBytes.contentEquals(newCoverBytes), "New cover must be re-extracted, not copied from old fingerprint")
+        } finally {
+            appDataDirectoryOverride = prevOverride
+            tempHome.toFile().deleteRecursively()
+        }
+    }
 }

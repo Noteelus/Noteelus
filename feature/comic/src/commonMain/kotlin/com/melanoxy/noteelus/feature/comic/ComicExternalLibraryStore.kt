@@ -1428,13 +1428,20 @@ class ComicExternalLibraryStore(
                                     }
 
                                 // Automatically migrate legacy `ext_...` entries (and their cached covers) to `fp_...`.
+                                // When an already-fingerprinted archive is edited in place (new fingerprint at the same
+                                // path), keep migrating reading state/metadata but re-extract the new cover instead of
+                                // copying the stale cover from the old archive.
+                                val contentModifiedAtSamePath = prev != null &&
+                                    prev === prevByPath &&
+                                    !sameContent &&
+                                    prev.key.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)
                                 val keyMigrated = prev != null && prev.key != resolvedKey
                                 var migratedCoverPath: String? = null
                                 if (keyMigrated) {
-                                    val needsCopy = stateMutex.withLock {
+                                    val shouldCopyOldCover = !contentModifiedAtSamePath && stateMutex.withLock {
                                         prev.key in existingCovers && resolvedKey !in existingCovers
                                     }
-                                    if (needsCopy) {
+                                    if (shouldCopyOldCover) {
                                         val oldBytes = runCatching { storage.readComicCoverBytes(prev.key) }.getOrNull()
                                         if (oldBytes != null) {
                                             migratedCoverPath = runCatching { storage.saveComicCover(resolvedKey, oldBytes) }.getOrNull()
@@ -1450,7 +1457,8 @@ class ComicExternalLibraryStore(
                                 }
                                 val infoReady = (sameContent && (prev.pageCount > 0 || prev.infoFailed)) ||
                                     (portableMatch != null && (portableMatch.pageCount > 0 || portableMatch.infoFailed))
-                                val coverExists = migratedCoverPath != null || stateMutex.withLock { resolvedKey in existingCovers }
+                                val coverExists = !contentModifiedAtSamePath &&
+                                    (migratedCoverPath != null || stateMutex.withLock { resolvedKey in existingCovers })
                                 val coverReady = coverExists ||
                                     (sameContent && prev.coverFailed) ||
                                     (portableMatch != null && portableMatch.coverFailed)
