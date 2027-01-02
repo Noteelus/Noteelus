@@ -2,7 +2,7 @@
 
 All notable releases of Noteelus are documented here.
 
-## [1.0.381] - 2027-01-02
+## [1.0.382] - 2027-01-02
 - **Hidden titles (`Masqués`) and smoother Comic Library**: hide collections, series, or individual comics behind biometrics (Touch ID, Face ID, Windows Hello) or an optional dedicated password. This acts as an app-level filter with no archive encryption, syncs rules via Google Drive, and hides items across Library, Search, Quick Open (`⌘P`), LAN sharing, and MCP. Removed list/grid hover hide menus (hide from the collection header, series detail, or Sources dialog instead), moved filter/lock work off the UI thread with LRU snapshot caching, eliminated 1-frame transition flashes and dimming stalls, and switched card hover animations to draw/layer-only updates.
 - **Comic Library Stats & Taste Discovery**: added a **Stats** view next to **Folders** with reading KPIs, a daily reading activity heatmap synced across devices via Google Drive and LAN, and local AI genre, art-style, universe, and mood recommendations.
 - **Built-in Local AI tools (Desktop ONNX)**: added a standalone offline **Local Translator** (top bar, floating window, Tiny Noteelus, clipboard history, and OCR), Note Editor **Writing Assistant** (translate, spellcheck, rewrite, summarize, structure meeting minutes, extract tasks to Agenda, auto-organize), **Ask my notes** Mini-RAG in search, and **Magic Eraser** (LaMa) in the Image Editor.
