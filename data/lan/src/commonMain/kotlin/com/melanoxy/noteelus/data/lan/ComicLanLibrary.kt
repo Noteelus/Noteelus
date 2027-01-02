@@ -210,6 +210,12 @@ sealed interface ComicLanSemanticResult {
     data object Unreachable : ComicLanSemanticResult
 }
 
+private val SAFE_LAN_LANG_REGEX = Regex("^[a-z]{2,3}$")
+private val SAFE_LAN_PATCH_REGEX = Regex("^[A-Za-z0-9_-]{1,80}\\.png$")
+
+fun isValidComicLanLang(lang: String): Boolean = SAFE_LAN_LANG_REGEX.matches(lang)
+fun isValidComicLanPatchName(name: String): Boolean = SAFE_LAN_PATCH_REGEX.matches(name)
+
 interface ComicLanServerProvider {
     fun currentCatalog(): ComicLanCatalogPayload
     suspend fun readCoverJpeg(comicKey: String, maxWidthPx: Int): ByteArray?
@@ -219,6 +225,10 @@ interface ComicLanServerProvider {
     fun closeIdleSessions()
     suspend fun currentSemanticVectors(): ComicLanSemanticPayload = ComicLanSemanticPayload()
     suspend fun embedSemanticQuery(query: String): Pair<String, ByteArray>? = null
+    suspend fun listComicTranslations(comicKey: String): List<String> = emptyList()
+    suspend fun readTranslationManifestJson(comicKey: String, lang: String): ByteArray? = null
+    suspend fun readTranslationPageJson(comicKey: String, lang: String, pageIndex: Int): ByteArray? = null
+    suspend fun readTranslationPatchPng(comicKey: String, lang: String, patchName: String): ByteArray? = null
 }
 
 interface ComicLanHost {
@@ -249,6 +259,10 @@ interface ComicLanClient {
     suspend fun fetchSemanticVectors(endpoint: ComicLanEndpoint, ifNoneMatch: String? = null): ComicLanSemanticResult =
         ComicLanSemanticResult.Unreachable
     suspend fun embedSemanticQuery(endpoint: ComicLanEndpoint, query: String): Pair<String, ByteArray>? = null
+    suspend fun fetchComicTranslations(endpoint: ComicLanEndpoint, comicKey: String): List<String> = emptyList()
+    suspend fun fetchTranslationManifestJson(endpoint: ComicLanEndpoint, comicKey: String, lang: String): ByteArray? = null
+    suspend fun fetchTranslationPageJson(endpoint: ComicLanEndpoint, comicKey: String, lang: String, pageIndex: Int): ByteArray? = null
+    suspend fun fetchTranslationPatchPng(endpoint: ComicLanEndpoint, comicKey: String, lang: String, patchName: String): ByteArray? = null
     fun close() {}
 }
 

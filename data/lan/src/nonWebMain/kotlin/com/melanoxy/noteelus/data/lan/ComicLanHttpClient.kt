@@ -204,6 +204,70 @@ class ComicLanHttpClient : ComicLanClient {
         }.getOrNull()
     }
 
+    override suspend fun fetchComicTranslations(endpoint: ComicLanEndpoint, comicKey: String): List<String> {
+        if (!isValidComicLanKey(comicKey)) return emptyList()
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/comic/$comicKey/translations",
+            timeout = 10.seconds,
+            maxBodyBytes = MAX_PING_BYTES,
+        ) ?: return emptyList()
+        if (res.statusCode != 200) return emptyList()
+        return runCatching {
+            comicLanJson.decodeFromString(
+                kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<String>()),
+                res.body.decodeToString(),
+            ).filter(::isValidComicLanLang)
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun fetchTranslationManifestJson(
+        endpoint: ComicLanEndpoint,
+        comicKey: String,
+        lang: String,
+    ): ByteArray? {
+        if (!isValidComicLanKey(comicKey) || !isValidComicLanLang(lang)) return null
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/comic/$comicKey/translation/$lang/manifest",
+            timeout = 10.seconds,
+            maxBodyBytes = MAX_CATALOG_BYTES,
+        ) ?: return null
+        return if (res.statusCode == 200 && res.body.isNotEmpty()) res.body else null
+    }
+
+    override suspend fun fetchTranslationPageJson(
+        endpoint: ComicLanEndpoint,
+        comicKey: String,
+        lang: String,
+        pageIndex: Int,
+    ): ByteArray? {
+        if (!isValidComicLanKey(comicKey) || !isValidComicLanLang(lang) || pageIndex < 0) return null
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/comic/$comicKey/translation/$lang/page/$pageIndex",
+            timeout = 10.seconds,
+            maxBodyBytes = MAX_CATALOG_BYTES,
+        ) ?: return null
+        return if (res.statusCode == 200 && res.body.isNotEmpty()) res.body else null
+    }
+
+    override suspend fun fetchTranslationPatchPng(
+        endpoint: ComicLanEndpoint,
+        comicKey: String,
+        lang: String,
+        patchName: String,
+    ): ByteArray? {
+        if (!isValidComicLanKey(comicKey) || !isValidComicLanLang(lang) || !isValidComicLanPatchName(patchName)) return null
+        val res = httpGet(
+            endpoint = endpoint,
+            path = "/v1/comic/$comicKey/translation/$lang/patch/$patchName",
+            timeout = 15.seconds,
+            maxBodyBytes = MAX_PAGE_BYTES,
+        ) ?: return null
+        return if (res.statusCode == 200 && res.body.isNotEmpty()) res.body else null
+    }
+
     override suspend fun fetchSemanticVectors(
         endpoint: ComicLanEndpoint,
         ifNoneMatch: String?,

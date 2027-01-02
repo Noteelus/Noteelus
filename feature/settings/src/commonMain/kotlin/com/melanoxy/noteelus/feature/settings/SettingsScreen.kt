@@ -1245,6 +1245,8 @@ fun SettingsScreen(
                                 showDivider = false,
                             ) {
                                 SemanticSettingsSection(showHeader = false)
+                                androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                                ComicTranslationSettingsSection(showHeader = true)
                             }
                         }
                     }

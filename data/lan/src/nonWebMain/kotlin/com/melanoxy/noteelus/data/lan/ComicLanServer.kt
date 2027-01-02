@@ -382,6 +382,67 @@ class ComicLanServer(
                 }
             }
 
+            parts.size == 4 && parts[0] == "v1" && parts[1] == "comic" && parts[3] == "translations" -> {
+                val key = parts[2]
+                if (!isValidComicLanKey(key)) {
+                    output.writeResponse("400 Bad Request", "text/plain", ByteArray(0), isHead = true)
+                    return
+                }
+                val langs = provider.listComicTranslations(key)
+                val body = comicLanJson.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<String>()),
+                    langs,
+                ).encodeToByteArray()
+                output.writeResponse("200 OK", "application/json; charset=utf-8", body, isHead)
+            }
+
+            parts.size == 6 && parts[0] == "v1" && parts[1] == "comic" && parts[3] == "translation" && parts[5] == "manifest" -> {
+                val key = parts[2]
+                val lang = parts[4]
+                if (!isValidComicLanKey(key) || !isValidComicLanLang(lang)) {
+                    output.writeResponse("400 Bad Request", "text/plain", ByteArray(0), isHead = true)
+                    return
+                }
+                val bytes = provider.readTranslationManifestJson(key, lang)
+                if (bytes == null || bytes.isEmpty()) {
+                    output.writeResponse("404 Not Found", "text/plain", ByteArray(0), isHead = true)
+                } else {
+                    output.writeResponse("200 OK", "application/json; charset=utf-8", bytes, isHead)
+                }
+            }
+
+            parts.size == 7 && parts[0] == "v1" && parts[1] == "comic" && parts[3] == "translation" && parts[5] == "page" -> {
+                val key = parts[2]
+                val lang = parts[4]
+                val pageIdx = parts[6].toIntOrNull()
+                if (!isValidComicLanKey(key) || !isValidComicLanLang(lang) || pageIdx == null || pageIdx < 0) {
+                    output.writeResponse("400 Bad Request", "text/plain", ByteArray(0), isHead = true)
+                    return
+                }
+                val bytes = provider.readTranslationPageJson(key, lang, pageIdx)
+                if (bytes == null || bytes.isEmpty()) {
+                    output.writeResponse("404 Not Found", "text/plain", ByteArray(0), isHead = true)
+                } else {
+                    output.writeResponse("200 OK", "application/json; charset=utf-8", bytes, isHead)
+                }
+            }
+
+            parts.size == 7 && parts[0] == "v1" && parts[1] == "comic" && parts[3] == "translation" && parts[5] == "patch" -> {
+                val key = parts[2]
+                val lang = parts[4]
+                val patchName = parts[6]
+                if (!isValidComicLanKey(key) || !isValidComicLanLang(lang) || !isValidComicLanPatchName(patchName)) {
+                    output.writeResponse("400 Bad Request", "text/plain", ByteArray(0), isHead = true)
+                    return
+                }
+                val bytes = provider.readTranslationPatchPng(key, lang, patchName)
+                if (bytes == null || bytes.isEmpty()) {
+                    output.writeResponse("404 Not Found", "text/plain", ByteArray(0), isHead = true)
+                } else {
+                    output.writeResponse("200 OK", "image/png", bytes, isHead)
+                }
+            }
+
             parts == listOf("v1", "semantic") -> {
                 val payload = provider.currentSemanticVectors()
                 val clientTag = request.headers["if-none-match"]?.trim('"')

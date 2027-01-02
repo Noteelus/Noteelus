@@ -95,6 +95,20 @@ class ComicLanServerClientTest {
             lastEmbedQuery = query
             return "v1" to queryEmbedBytes
         }
+
+        val patchBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
+        override suspend fun listComicTranslations(comicKey: String): List<String> =
+            if (comicKey == "fp_0123456789abcdef01234567") listOf("fr") else emptyList()
+
+        override suspend fun readTranslationManifestJson(comicKey: String, lang: String): ByteArray? =
+            if (comicKey == "fp_0123456789abcdef01234567" && lang == "fr") """{"targetLang":"fr"}""".encodeToByteArray() else null
+
+        override suspend fun readTranslationPageJson(comicKey: String, lang: String, pageIndex: Int): ByteArray? =
+            if (comicKey == "fp_0123456789abcdef01234567" && lang == "fr" && pageIndex == 0) """{"pageIndex":0}""".encodeToByteArray() else null
+
+        override suspend fun readTranslationPatchPng(comicKey: String, lang: String, patchName: String): ByteArray? =
+            if (comicKey == "fp_0123456789abcdef01234567" && lang == "fr" && patchName == "p0000_r01.png") patchBytes else null
     }
 
     @Test
@@ -256,6 +270,30 @@ class ComicLanServerClientTest {
         } finally {
             server.stop()
             AppDiagnostics.reset()
+        }
+    }
+
+    @Test
+    fun translationRoutesServeValidDataAndRejectTraversal() = runTest {
+        val provider = FakeProvider()
+        val server = ComicLanServer(hostAddress = { "127.0.0.1" })
+        val client = ComicLanHttpClient()
+        assertTrue(server.start(preferredPort = 0, accessCode = "654321", provider = provider))
+        val endpoint = ComicLanEndpoint(host = "127.0.0.1", port = server.state.value.port, accessCode = "654321")
+        val key = "fp_0123456789abcdef01234567"
+        try {
+            assertEquals(listOf("fr"), client.fetchComicTranslations(endpoint, key))
+            assertEquals("""{"targetLang":"fr"}""", client.fetchTranslationManifestJson(endpoint, key, "fr")?.decodeToString())
+            assertEquals("""{"pageIndex":0}""", client.fetchTranslationPageJson(endpoint, key, "fr", 0)?.decodeToString())
+            assertContentEquals(provider.patchBytes, client.fetchTranslationPatchPng(endpoint, key, "fr", "p0000_r01.png"))
+
+            // Invalid/traversal args rejected cleanly
+            assertNull(client.fetchTranslationManifestJson(endpoint, key, "../etc"))
+            assertNull(client.fetchTranslationPageJson(endpoint, key, "FR", 0))
+            assertNull(client.fetchTranslationPatchPng(endpoint, key, "fr", "../secret.png"))
+            assertNull(client.fetchTranslationPatchPng(endpoint, key, "fr", "p0000.jpg"))
+        } finally {
+            server.stop()
         }
     }
 }

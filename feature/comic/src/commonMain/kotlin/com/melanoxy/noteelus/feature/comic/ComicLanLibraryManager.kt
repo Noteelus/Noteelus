@@ -860,6 +860,22 @@ class ComicLanLibraryManager(
         }
     }
 
+    override suspend fun listComicTranslations(comicKey: String): List<String> =
+        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+            ?.listLanguages(comicKey).orEmpty()
+
+    override suspend fun readTranslationManifestJson(comicKey: String, lang: String): ByteArray? =
+        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+            ?.readRawManifestJson(comicKey, lang)
+
+    override suspend fun readTranslationPageJson(comicKey: String, lang: String, pageIndex: Int): ByteArray? =
+        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+            ?.readRawPageJson(comicKey, lang, pageIndex)
+
+    override suspend fun readTranslationPatchPng(comicKey: String, lang: String, patchName: String): ByteArray? =
+        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+            ?.readPatch(comicKey, lang, patchName)
+
     override fun closeIdleSessions() {
         scope.launch(IoDispatcher) {
             sessionsMutex.withLock {

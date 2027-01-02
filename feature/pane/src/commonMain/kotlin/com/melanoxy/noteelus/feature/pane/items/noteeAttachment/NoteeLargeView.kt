@@ -301,6 +301,8 @@ fun NoteeLargeView(viewer: NoteeLargeViewer, isTouch: Boolean) {
                     sessionKey = "${entry.file.playbackKey}:${entry.file.path}",
                     preferences = entry.uiState.comicReaderPreferences,
                     comicPrefsKey = entry.file.name.ifBlank { entry.file.playbackKey },
+                    translationKey = entry.file.name.ifBlank { entry.file.playbackKey },
+                    sourcePathForTranslation = entry.file.path.takeIf { it.isNotBlank() },
                     isTouch = isTouch,
                     isFullScreen = isFullScreen,
                     onToggleFullScreen = { viewer.toggleFullScreen() },

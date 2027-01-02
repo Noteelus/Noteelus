@@ -183,6 +183,7 @@ kotlin {
             implementation(projects.data.lan)
             implementation(projects.data.agenda)
             implementation(projects.data.search)
+            implementation(projects.data.comictranslation)
             implementation(projects.data.keychain)
             implementation(projects.data.mcp)
             implementation(projects.feature.shell)

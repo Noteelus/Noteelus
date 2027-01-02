@@ -963,6 +963,15 @@ private fun TinyTabContentStage(
             val initialBookmarks = remember(progressKey, comicReaderPreferences) {
                 comicReaderPreferences?.loadLocalExternalBookmarks(progressKey).orEmpty()
             }
+            var portableTranslationKey by remember(progressKey) { mutableStateOf<String?>(null) }
+            LaunchedEffect(progressKey, load.activePath) {
+                val src = tab.file.openRandomAccess()
+                    ?: runCatching { ByteArrayRandomAccessSource(tab.file.readBytes()) }.getOrNull()
+                if (src != null) {
+                    val fp = runCatching { com.melanoxy.noteelus.core.platform.computeComicContentFingerprint(src) }.getOrNull()
+                    if (!fp.isNullOrBlank()) portableTranslationKey = fp
+                }
+            }
             ComicReaderOverlay(
                 title = load.title,
                 format = load.format,
@@ -981,6 +990,8 @@ private fun TinyTabContentStage(
                 sessionKey = progressKey,
                 preferences = comicReaderPreferences,
                 comicPrefsKey = progressKey,
+                translationKey = portableTranslationKey,
+                sourcePathForTranslation = load.activePath,
                 isTouch = isTouch,
                 isFullScreen = isWindowFullScreen,
                 onToggleFullScreen = onToggleWindowFullScreen,

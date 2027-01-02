@@ -23,6 +23,7 @@ enum class ComicReaderPopover {
     BOOKMARKS,
     NOTE_ACTIONS,
     GOTO_PAGE,
+    TRANSLATION,
 }
 
 /**

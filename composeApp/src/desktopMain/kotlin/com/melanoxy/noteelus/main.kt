@@ -102,6 +102,7 @@ import com.melanoxy.noteelus.feature.agenda.DesktopAgendaReminderToastWindow
 import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.app.semantic.DesktopSemanticCoordinator
+import com.melanoxy.noteelus.app.comictranslation.DesktopComicTranslationCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.app.mcp.DesktopMcpCoordinator
 import com.melanoxy.noteelus.data.mcp.MCP_ARGUMENT
@@ -457,6 +458,26 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
                     lanService?.semanticQueryEmbedder = null
                     comicLanManager?.semanticQueryEmbedder = null
                     semanticCoordinator.stop()
+                }
+            }
+        }
+        val comicTranslationCoordinator = remember(perfRun) {
+            if (perfRun != null) null
+            else DesktopComicTranslationCoordinator(
+                koin = koin,
+                scope = koin.get(),
+            )
+        }
+        if (comicTranslationCoordinator != null) {
+            DisposableEffect(comicTranslationCoordinator) {
+                comicTranslationCoordinator.start()
+                val shutdownThread = Thread {
+                    comicTranslationCoordinator.stop()
+                }
+                runCatching { Runtime.getRuntime().addShutdownHook(shutdownThread) }
+                onDispose {
+                    runCatching { Runtime.getRuntime().removeShutdownHook(shutdownThread) }
+                    comicTranslationCoordinator.stop()
                 }
             }
         }

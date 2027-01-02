@@ -352,3 +352,28 @@ SOFTWARE.
 - **Upstream URL**: https://geo.api.gouv.fr/decoupage-administratif (downloaded on 24 December 2026)
 - **Licence (SPDX)**: etalab-2.0 (Licence Ouverte 2.0, https://www.etalab.gouv.fr/licence-ouverte-open-licence)
 - **Attribution**: API Découpage administratif, Etalab, from the data of INSEE
+
+## 9. Comic lettering fonts (Patrick Hand, Patrick Hand SC, Comic Neue)
+
+- **Paths in repository**:
+  - `core/resources/src/commonMain/composeResources/font/patrick_hand_regular.ttf`
+  - `core/resources/src/commonMain/composeResources/font/patrick_hand_sc_regular.ttf`
+  - `core/resources/src/commonMain/composeResources/font/comic_neue_regular.ttf`
+  - `core/resources/src/commonMain/composeResources/font/comic_neue_bold.ttf`
+  - `core/resources/src/commonMain/composeResources/font/comic_neue_italic.ttf`
+  - `core/resources/src/commonMain/composeResources/font/comic_neue_bold_italic.ttf`
+- **Upstream URLs**:
+  - https://github.com/google/fonts/tree/main/ofl/patrickhand (Copyright 2012 Patrick Wagesreiter)
+  - https://github.com/google/fonts/tree/main/ofl/patrickhandsc (Copyright 2012 The Patrick Hand Authors)
+  - https://github.com/google/fonts/tree/main/ofl/comicneue (Copyright 2014 The Comic Neue Project Authors, Craig Rozynski)
+- **Licence (SPDX)**: OFL-1.1 (SIL Open Font License 1.1, https://openfontlicense.org/)
+
+## 10. Optional local comic translation models (downloaded on demand, not bundled)
+
+None of the following model weights are bundled with Noteelus installers. When the user opts in via Settings → Comic Translation on Desktop, files are downloaded directly over HTTPS with exact byte-size and SHA-256 verification:
+
+- **Comic text & bubble detector (RT-DETR-v2 INT8)** — `ogkalu/comic-text-and-bubble-detector` — **Apache-2.0**
+- **Text-line detection & Latin/Korean/Chinese OCR (PP-OCRv5)** — `monkt/paddleocr-onnx` — **Apache-2.0**
+- **Japanese manga OCR (Manga-OCR)** — `mayocream/manga-ocr-onnx` (converted from `kha-white/manga-ocr`) — **Apache-2.0**
+- **Local region inpainting (LaMa-ONNX)** — `Carve/LaMa-ONNX` (from `advimman/lama`) — **Apache-2.0**
+- **Multilingual offline translation (M2M100-418M quantized ONNX)** — `Xenova/m2m100_418M` (from Meta AI `M2M-100`) — **MIT**

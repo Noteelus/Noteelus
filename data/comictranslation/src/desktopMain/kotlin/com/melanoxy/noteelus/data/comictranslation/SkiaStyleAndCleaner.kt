@@ -1,0 +1,497 @@
+package com.melanoxy.noteelus.data.comictranslation
+
+import ai.onnxruntime.OnnxTensor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.SamplingMode
+import java.nio.FloatBuffer
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private const val LAMA_SIZE = 512
+private const val FLAT_BUBBLE_VARIANCE_THRESHOLD = 18.0f
+
+data class PixelCrop(
+    val width: Int,
+    val height: Int,
+    val rgba: ByteArray, // RGBA_8888, length = width * height * 4
+)
+
+fun cropImageRgba(image: Image, rect: NormRect): PixelCrop {
+    val sx = (rect.left * image.width).toInt().coerceIn(0, (image.width - 1).coerceAtLeast(0))
+    val sy = (rect.top * image.height).toInt().coerceIn(0, (image.height - 1).coerceAtLeast(0))
+    val sw = ((rect.right * image.width).toInt() - sx).coerceAtLeast(1).coerceAtMost(image.width - sx)
+    val sh = ((rect.bottom * image.height).toInt() - sy).coerceAtLeast(1).coerceAtMost(image.height - sy)
+    val info = ImageInfo(sw, sh, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+    val bmp = Bitmap()
+    bmp.allocPixels(info)
+    try {
+        Canvas(bmp).drawImageRect(
+            image = image,
+            src = Rect.makeXYWH(sx.toFloat(), sy.toFloat(), sw.toFloat(), sh.toFloat()),
+            dst = Rect.makeWH(sw.toFloat(), sh.toFloat()),
+            samplingMode = SamplingMode.LINEAR,
+            paint = null,
+            strict = true,
+        )
+        val bytes = bmp.readPixels(info, sw * 4, 0, 0) ?: ByteArray(sw * sh * 4)
+        return PixelCrop(sw, sh, bytes)
+    } finally {
+        bmp.close()
+    }
+}
+
+private fun luminance(r: Int, g: Int, b: Int): Float = 0.299f * r + 0.587f * g + 0.114f * b
+
+private fun argb(a: Int, r: Int, g: Int, b: Int): Long =
+    ((a.coerceIn(0, 255).toLong() shl 24) or
+        (r.coerceIn(0, 255).toLong() shl 16) or
+        (g.coerceIn(0, 255).toLong() shl 8) or
+        b.coerceIn(0, 255).toLong())
+
+private fun colorDist(r1: Int, g1: Int, b1: Int, r2: Int, g2: Int, b2: Int): Float {
+    val dr = (r1 - r2).toFloat()
+    val dg = (g1 - g2).toFloat()
+    val db = (b1 - b2).toFloat()
+    return sqrt(dr * dr + dg * dg + db * db)
+}
+
+private fun saturation(r: Int, g: Int, b: Int): Float {
+    val mx = max(r, max(g, b))
+    val mn = min(r, min(g, b))
+    return if (mx == 0) 0f else (mx - mn).toFloat() / mx.toFloat()
+}
+
+/**
+ * Heuristic detector for large drawn SFX (onomatopoeia) outside speech bubbles:
+ * high chromatic saturation, very large box height relative to page width, or heavily textured art
+ * background behind oversized lettering.
+ */
+fun isLikelyDrawnSfx(crop: PixelCrop, box: NormRect): Boolean {
+    val w = crop.width
+    val h = crop.height
+    if (w < 8 || h < 8) return false
+    var highSat = 0
+    var total = 0
+    var lumSum = 0.0
+    var lumSq = 0.0
+    val step = max(1, min(w, h) / 48)
+    var y = 0
+    while (y < h) {
+        var x = 0
+        while (x < w) {
+            val i = (y * w + x) * 4
+            val r = crop.rgba[i].toInt() and 0xFF
+            val g = crop.rgba[i + 1].toInt() and 0xFF
+            val b = crop.rgba[i + 2].toInt() and 0xFF
+            val l = luminance(r, g, b)
+            lumSum += l
+            lumSq += l * l
+            if (saturation(r, g, b) > 0.42f && l in 25f..235f) highSat++
+            total++
+            x += step
+        }
+        y += step
+    }
+    if (total == 0) return false
+    val mean = lumSum / total
+    val std = sqrt((lumSq / total - mean * mean).coerceAtLeast(0.0)).toFloat()
+    val satRatio = highSat.toFloat() / total
+    val oversized = box.height > 0.085f || (box.width > 0.22f && box.height > 0.055f)
+    return (satRatio > 0.24f && box.height > 0.04f) || (oversized && std > 46f)
+}
+
+/**
+ * Heuristic detector for rectangular narration cartouches (caption boxes) vs oval speech bubbles.
+ */
+fun isLikelyCaptionBox(crop: PixelCrop, box: NormRect): Boolean {
+    val w = crop.width
+    val h = crop.height
+    if (w < 16 || h < 12) return false
+    val aspect = box.width / box.height.coerceAtLeast(0.001f)
+    if (aspect < 0.4f) return false
+    // Sample near the 4 corners: rectangular caption boxes share uniform bg near corners,
+    // whereas oval speech bubbles tend to expose outer panel art in the extreme corners.
+    val corners = listOf(2 to 2, w - 3 to 2, 2 to h - 3, w - 3 to h - 3)
+    var totalLum = 0f
+    var lumVals = FloatArray(4)
+    for (idx in corners.indices) {
+        val (cx, cy) = corners[idx]
+        val i = (cy.coerceIn(0, h - 1) * w + cx.coerceIn(0, w - 1)) * 4
+        lumVals[idx] = luminance(crop.rgba[i].toInt() and 0xFF, crop.rgba[i + 1].toInt() and 0xFF, crop.rgba[i + 2].toInt() and 0xFF)
+        totalLum += lumVals[idx]
+    }
+    val cornerMean = totalLum / 4f
+    val cornerSpread = lumVals.max() - lumVals.min()
+
+    // Compare border sample with center sample to check rectangular uniform fill.
+    var borderMatch = 0
+    var borderTotal = 0
+    val step = max(2, w / 24)
+    var x = 2
+    while (x < w - 2) {
+        for (yy in listOf(2, h - 3)) {
+            val i = (yy.coerceIn(0, h - 1) * w + x) * 4
+            val l = luminance(crop.rgba[i].toInt() and 0xFF, crop.rgba[i + 1].toInt() and 0xFF, crop.rgba[i + 2].toInt() and 0xFF)
+            if (abs(l - cornerMean) < 28f) borderMatch++
+            borderTotal++
+        }
+        x += step
+    }
+    val borderUniform = borderTotal > 0 && borderMatch.toFloat() / borderTotal > 0.80f
+    return cornerSpread < 24f && borderUniform && aspect > 1.35f && box.height < 0.25f
+}
+
+/**
+ * Pure Skia/Kotlin style extractor: measures background color/variance, ink color, stroke outline,
+ * bold weight proxy, and simplified bubble interior polygon directly on original pixels before
+ * cleaning.
+ */
+fun extractRegionStyle(crop: PixelCrop, sourceText: String): RegionStyle {
+    val w = crop.width
+    val h = crop.height
+    if (w < 4 || h < 4) return RegionStyle()
+
+    // 1. Sample interior border ring for median background color & luminance std-dev.
+    val bgR = ArrayList<Int>()
+    val bgG = ArrayList<Int>()
+    val bgB = ArrayList<Int>()
+    val bgL = ArrayList<Float>()
+    val marginX = max(1, (w * 0.08f).toInt())
+    val marginY = max(1, (h * 0.08f).toInt())
+    val stepX = max(1, w / 28)
+    val stepY = max(1, h / 28)
+    for (y in marginY until h - marginY step stepY) {
+        for (x in listOf(marginX, w - 1 - marginX)) {
+            val i = (y * w + x.coerceIn(0, w - 1)) * 4
+            val r = crop.rgba[i].toInt() and 0xFF
+            val g = crop.rgba[i + 1].toInt() and 0xFF
+            val b = crop.rgba[i + 2].toInt() and 0xFF
+            bgR += r; bgG += g; bgB += b; bgL += luminance(r, g, b)
+        }
+    }
+    for (x in marginX until w - marginX step stepX) {
+        for (y in listOf(marginY, h - 1 - marginY)) {
+            val i = (y.coerceIn(0, h - 1) * w + x) * 4
+            val r = crop.rgba[i].toInt() and 0xFF
+            val g = crop.rgba[i + 1].toInt() and 0xFF
+            val b = crop.rgba[i + 2].toInt() and 0xFF
+            bgR += r; bgG += g; bgB += b; bgL += luminance(r, g, b)
+        }
+    }
+
+    val medR = medianInt(bgR, 255)
+    val medG = medianInt(bgG, 255)
+    val medB = medianInt(bgB, 255)
+    val bgMeanL = if (bgL.isEmpty()) 255f else bgL.average().toFloat()
+    val bgVariance = if (bgL.isEmpty()) 0f else {
+        sqrt(bgL.sumOf { ((it - bgMeanL) * (it - bgMeanL)).toDouble() } / bgL.size).toFloat()
+    }
+
+    // 2. Sample foreground ink pixels inside central 70% box that strongly contrast with bg.
+    val fgR = ArrayList<Int>()
+    val fgG = ArrayList<Int>()
+    val fgB = ArrayList<Int>()
+    var inkCount = 0
+    var sampledInterior = 0
+    val x0 = (w * 0.15f).toInt()
+    val x1 = (w * 0.85f).toInt()
+    val y0 = (h * 0.15f).toInt()
+    val y1 = (h * 0.85f).toInt()
+    for (y in y0 until y1 step max(1, h / 40)) {
+        for (x in x0 until x1 step max(1, w / 40)) {
+            val i = (y * w + x) * 4
+            val r = crop.rgba[i].toInt() and 0xFF
+            val g = crop.rgba[i + 1].toInt() and 0xFF
+            val b = crop.rgba[i + 2].toInt() and 0xFF
+            sampledInterior++
+            val dist = colorDist(r, g, b, medR, medG, medB)
+            if (dist > 68f) {
+                inkCount++
+                fgR += r; fgG += g; fgB += b
+            }
+        }
+    }
+
+    val inkRatio = if (sampledInterior == 0) 0f else inkCount.toFloat() / sampledInterior
+    val fgMedR = medianInt(fgR, if (bgMeanL > 128f) 18 else 245)
+    val fgMedG = medianInt(fgG, if (bgMeanL > 128f) 18 else 245)
+    val fgMedB = medianInt(fgB, if (bgMeanL > 128f) 18 else 245)
+
+    // 3. Detect halo/stroke when background is high variance or light text sits on dark art.
+    val bgIsDark = bgMeanL < 120f
+    val fgIsBright = luminance(fgMedR, fgMedG, fgMedB) > 190f
+    val hasStroke = (bgVariance > FLAT_BUBBLE_VARIANCE_THRESHOLD * 1.4f) || (bgIsDark && fgIsBright)
+    val strokeArgb = if (luminance(fgMedR, fgMedG, fgMedB) > 140f) 0xFF111111L else 0xFFFFFFFFL
+
+    val letters = sourceText.filter { it.isLetter() }
+    val isAllCaps = letters.length >= 2 && letters.all { it.isUpperCase() }
+    val isBold = inkRatio > 0.24f || sourceText.contains('!')
+
+    return RegionStyle(
+        fgArgb = argb(255, fgMedR, fgMedG, fgMedB),
+        bgArgb = argb(255, medR, medG, medB),
+        bgVariance = bgVariance,
+        hasStroke = hasStroke,
+        strokeArgb = strokeArgb,
+        strokeWidthNorm = if (hasStroke) 0.06f else 0f,
+        isBold = isBold,
+        isItalic = false,
+        isAllCaps = isAllCaps,
+        rotationDeg = 0f,
+        alignment = TextAlignMode.CENTER,
+    )
+}
+
+/**
+ * Estimates a clean 12-vertex interior polygon inside [box] by marching outward from the center
+ * along radial rays until leaving the uniform bubble background color.
+ */
+fun estimateBubblePolygon(
+    crop: PixelCrop,
+    box: NormRect,
+    bgArgb: Long,
+    kind: RegionKind,
+): List<NormPoint> {
+    if (kind == RegionKind.CAPTION_BOX || kind == RegionKind.FLOATING_TEXT || kind == RegionKind.SFX_DRAWN) {
+        return box.toPolygon()
+    }
+    val w = crop.width
+    val h = crop.height
+    if (w < 12 || h < 12) return box.toPolygon()
+    val br = ((bgArgb ushr 16) and 0xFFL).toInt()
+    val bg = ((bgArgb ushr 8) and 0xFFL).toInt()
+    val bb = (bgArgb and 0xFFL).toInt()
+
+    val cx = w * 0.5f
+    val cy = h * 0.5f
+    val vertices = 12
+    val pts = ArrayList<NormPoint>(vertices)
+    for (k in 0 until vertices) {
+        val angle = (2.0 * Math.PI * k) / vertices
+        val dx = cos(angle).toFloat()
+        val dy = sin(angle).toFloat()
+        var bestR = 0.36f // conservative minimum ellipse radius
+        val maxR = 0.50f
+        var steps = 20
+        for (s in 1..steps) {
+            val t = s.toFloat() / steps
+            val rx = cx + dx * (w * maxR * t)
+            val ry = cy + dy * (h * maxR * t)
+            val px = rx.toInt().coerceIn(0, w - 1)
+            val py = ry.toInt().coerceIn(0, h - 1)
+            val idx = (py * w + px) * 4
+            val dist = colorDist(
+                crop.rgba[idx].toInt() and 0xFF,
+                crop.rgba[idx + 1].toInt() and 0xFF,
+                crop.rgba[idx + 2].toInt() and 0xFF,
+                br, bg, bb,
+            )
+            if (dist < 42f) {
+                bestR = max(bestR, maxR * t)
+            } else if (t > 0.35f) {
+                break
+            }
+        }
+        // Erode slightly (92%) so lettering never touches the bubble border.
+        val eroded = bestR * 0.92f
+        val nx = (box.centerX + dx * box.width * eroded).coerceIn(box.left, box.right)
+        val ny = (box.centerY + dy * box.height * eroded).coerceIn(box.top, box.bottom)
+        pts += NormPoint(nx, ny)
+    }
+    return pts
+}
+
+/**
+ * Builds a dilated binary text mask (`0f` keep, `1f` erase) for LaMa inpainting inside [crop].
+ */
+fun buildDilatedTextMask(crop: PixelCrop, bgArgb: Long, dilationRadius: Int = 4): FloatArray {
+    val w = crop.width
+    val h = crop.height
+    val br = ((bgArgb ushr 16) and 0xFFL).toInt()
+    val bg = ((bgArgb ushr 8) and 0xFFL).toInt()
+    val bb = (bgArgb and 0xFFL).toInt()
+    val raw = BooleanArray(w * h)
+    for (y in 0 until h) {
+        for (x in 0 until w) {
+            val i = (y * w + x) * 4
+            val dist = colorDist(
+                crop.rgba[i].toInt() and 0xFF,
+                crop.rgba[i + 1].toInt() and 0xFF,
+                crop.rgba[i + 2].toInt() and 0xFF,
+                br, bg, bb,
+            )
+            if (dist > 56f) raw[y * w + x] = true
+        }
+    }
+    val out = FloatArray(w * h)
+    val r = dilationRadius.coerceIn(1, 10)
+    for (y in 0 until h) {
+        val yMin = max(0, y - r)
+        val yMax = min(h - 1, y + r)
+        for (x in 0 until w) {
+            if (!raw[y * w + x]) continue
+            val xMin = max(0, x - r)
+            val xMax = min(w - 1, x + r)
+            for (dy in yMin..yMax) {
+                val row = dy * w
+                for (dx in xMin..xMax) {
+                    if (hypot((dx - x).toDouble(), (dy - y).toDouble()) <= r + 0.35) {
+                        out[row + dx] = 1f
+                    }
+                }
+            }
+        }
+    }
+    return out
+}
+
+class LamaInpainter(
+    private val modelManager: TranslationModelManager,
+    scope: CoroutineScope,
+) : AutoCloseable {
+    private val lamaSession = LazyOrtSession(
+        modelFileProvider = { modelManager.resolveFile(ComicTranslationPackKind.VISION_CORE, "lama_fp32.onnx") },
+        scope = scope,
+        preferCoreMl = true,
+    )
+
+    fun needsTier2Inpaint(kind: RegionKind, style: RegionStyle, forceInpaint: Boolean): Boolean {
+        if (forceInpaint) return true
+        if (kind == RegionKind.SFX_DRAWN) return false
+        if (kind == RegionKind.FLOATING_TEXT) return true
+        return style.bgVariance >= FLAT_BUBBLE_VARIANCE_THRESHOLD
+    }
+
+    /**
+     * Runs LaMa 512x512 inpainting strictly on the local padded ROI around [regionBox] and
+     * returns an alpha-feathered PNG patch ready to draw back over [regionBox].
+     */
+    suspend fun inpaintPatchPng(
+        pageImage: Image,
+        regionBox: NormRect,
+        bgArgb: Long,
+    ): Pair<NormRect, ByteArray>? = withContext(Dispatchers.Default) {
+        val modelFile = modelManager.resolveFile(ComicTranslationPackKind.VISION_CORE, "lama_fp32.onnx")
+            ?: return@withContext null
+        if (!modelFile.isFile) return@withContext null
+
+        val padX = (regionBox.width * 0.25f).coerceAtLeast(0.025f)
+        val padY = (regionBox.height * 0.25f).coerceAtLeast(0.025f)
+        val patchRect = regionBox.expandedBy(padX, padY)
+        val crop = cropImageRgba(pageImage, patchRect)
+        val maskFull = buildDilatedTextMask(crop, bgArgb, dilationRadius = max(3, min(crop.width, crop.height) / 36))
+
+        // Resize crop + mask to 512x512 NCHW tensors for Carve/LaMa-ONNX.
+        val plane = LAMA_SIZE * LAMA_SIZE
+        val imgTensor = FloatArray(3 * plane)
+        val maskTensor = FloatArray(plane)
+        for (dy in 0 until LAMA_SIZE) {
+            val sy = (dy * crop.height / LAMA_SIZE).coerceIn(0, crop.height - 1)
+            for (dx in 0 until LAMA_SIZE) {
+                val sx = (dx * crop.width / LAMA_SIZE).coerceIn(0, crop.width - 1)
+                val si = (sy * crop.width + sx) * 4
+                val di = dy * LAMA_SIZE + dx
+                val m = if (maskFull[sy * crop.width + sx] > 0.5f) 1f else 0f
+                maskTensor[di] = m
+                val r = (crop.rgba[si].toInt() and 0xFF) / 255f
+                val g = (crop.rgba[si + 1].toInt() and 0xFF) / 255f
+                val b = (crop.rgba[si + 2].toInt() and 0xFF) / 255f
+                imgTensor[di] = r
+                imgTensor[plane + di] = g
+                imgTensor[2 * plane + di] = b
+            }
+        }
+
+        val inpainted512: FloatArray = lamaSession.withSession { env, session, runOpts ->
+            val names = session.inputNames.toList()
+            val imgName = names.firstOrNull { it.contains("image", true) } ?: names[0]
+            val maskName = names.firstOrNull { it.contains("mask", true) } ?: names.getOrElse(1) { names[0] }
+            OnnxTensor.createTensor(env, FloatBuffer.wrap(imgTensor), longArrayOf(1L, 3L, LAMA_SIZE.toLong(), LAMA_SIZE.toLong())).use { iT ->
+                OnnxTensor.createTensor(env, FloatBuffer.wrap(maskTensor), longArrayOf(1L, 1L, LAMA_SIZE.toLong(), LAMA_SIZE.toLong())).use { mT ->
+                    session.run(mapOf(imgName to iT, maskName to mT), runOpts).use { result ->
+                        val arr = result[0].value as Array<*>
+                        val chArr = arr[0] as Array<*>
+                        val flat = FloatArray(3 * plane)
+                        for (c in 0 until 3) {
+                            val rows = chArr[c] as Array<*>
+                            for (y in 0 until LAMA_SIZE) {
+                                val row = rows[y] as FloatArray
+                                System.arraycopy(row, 0, flat, c * plane + y * LAMA_SIZE, LAMA_SIZE)
+                            }
+                        }
+                        flat
+                    }
+                }
+            }
+        }
+
+        // Scale LaMa output back to original crop dimensions with soft feathered alpha.
+        var maxVal = 0f
+        for (i in 0 until min(4096, inpainted512.size)) {
+            if (inpainted512[i] > maxVal) maxVal = inpainted512[i]
+        }
+        val scale = if (maxVal <= 1.5f) 255f else 1f
+        val outRgba = ByteArray(crop.width * crop.height * 4)
+        val feather = max(2, min(crop.width, crop.height) / 14).toFloat()
+        for (y in 0 until crop.height) {
+            val sy = (y * LAMA_SIZE / crop.height).coerceIn(0, LAMA_SIZE - 1)
+            for (x in 0 until crop.width) {
+                val sx = (x * LAMA_SIZE / crop.width).coerceIn(0, LAMA_SIZE - 1)
+                val si = sy * LAMA_SIZE + sx
+                val oi = (y * crop.width + x) * 4
+                val r = (inpainted512[si] * scale).toInt().coerceIn(0, 255)
+                val g = (inpainted512[plane + si] * scale).toInt().coerceIn(0, 255)
+                val b = (inpainted512[2 * plane + si] * scale).toInt().coerceIn(0, 255)
+                val edgeDist = min(min(x, crop.width - 1 - x), min(y, crop.height - 1 - y)).toFloat()
+                val alpha = (edgeDist / feather).coerceIn(0f, 1f)
+                outRgba[oi] = r.toByte()
+                outRgba[oi + 1] = g.toByte()
+                outRgba[oi + 2] = b.toByte()
+                outRgba[oi + 3] = (alpha * 255f).toInt().coerceIn(0, 255).toByte()
+            }
+        }
+
+        val pngBytes = encodeRgbaPng(crop.width, crop.height, outRgba) ?: return@withContext null
+        patchRect to pngBytes
+    }
+
+    override fun close() {
+        lamaSession.close()
+    }
+}
+
+private fun encodeRgbaPng(width: Int, height: Int, rgba: ByteArray): ByteArray? {
+    val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+    val bmp = Bitmap()
+    bmp.allocPixels(info)
+    return try {
+        bmp.installPixels(info, rgba, width * 4)
+        Image.makeFromBitmap(bmp).use { img ->
+            img.encodeToData(EncodedImageFormat.PNG, 90)?.bytes
+        }
+    } finally {
+        bmp.close()
+    }
+}
+
+private fun medianInt(values: List<Int>, fallback: Int): Int {
+    if (values.isEmpty()) return fallback
+    val sorted = values.sorted()
+    return sorted[sorted.size / 2]
+}

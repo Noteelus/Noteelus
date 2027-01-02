@@ -43,9 +43,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -138,6 +140,14 @@ import com.melanoxy.noteelus.core.resources.comic_grid_toggle
 import com.melanoxy.noteelus.core.resources.comic_info_title
 import com.melanoxy.noteelus.core.resources.comic_library_mark_unread
 import com.melanoxy.noteelus.core.resources.comic_loupe_toggle
+import com.melanoxy.noteelus.core.resources.comic_tr_mode_vf
+import com.melanoxy.noteelus.core.resources.comic_tr_mode_vo
+import com.melanoxy.noteelus.core.resources.comic_tr_title
+import com.melanoxy.noteelus.data.comictranslation.ComicPageTranslation
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationReadingOrder
+import com.melanoxy.noteelus.data.comictranslation.ComicTranslationRequest
+import com.melanoxy.noteelus.data.comictranslation.isValidTranslationComicKey
 import com.melanoxy.noteelus.core.resources.comic_mode_double
 import com.melanoxy.noteelus.core.resources.comic_mode_single
 import com.melanoxy.noteelus.core.resources.comic_mode_webtoon
@@ -150,6 +160,7 @@ import com.melanoxy.noteelus.core.resources.composition_large_close
 import com.melanoxy.noteelus.core.resources.composition_large_exit_fullscreen
 import com.melanoxy.noteelus.core.resources.composition_large_fullscreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -195,6 +206,10 @@ fun ComicReaderOverlay(
     onOpenPreviousIssue: (() -> Unit)? = null,
     onOpenNextIssue: (() -> Unit)? = null,
     metadataOverride: ComicBookMetadata? = null,
+    translationKey: String? = null,
+    sourcePathForTranslation: String? = null,
+    sealedContainerUuid: String? = null,
+    onExportTranslatedCbz: ((suggestedName: String, onPickedPath: (String) -> Unit) -> Unit)? = null,
     topBarExtra: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -230,6 +245,83 @@ fun ComicReaderOverlay(
     var scrubberPreviewImg by remember { mutableStateOf<ComicPageImage?>(null) }
     var nextBannerDismissed by remember(sessionKey) { mutableStateOf(false) }
     var isManualDragActive by remember { mutableStateOf(false) }
+
+    // Local comic translation state (VO/VF non-destructive layer)
+    val trSettings by ComicTranslationBridge.settingsFlow.collectAsState()
+    val trJobs by ComicTranslationBridge.jobsFlow.collectAsState()
+    val effectiveTrKey = remember(translationKey, comicPrefsKey) {
+        when {
+            !translationKey.isNullOrBlank() && isValidTranslationComicKey(translationKey) -> translationKey
+            isValidTranslationComicKey(comicPrefsKey) -> comicPrefsKey
+            else -> null
+        }
+    }
+    var trSourceLang by remember(sessionKey) { mutableStateOf(trSettings.config.defaultSourceLang) }
+    var trTargetLang by remember(sessionKey) { mutableStateOf(trSettings.config.defaultTargetLang) }
+    var trFontPreset by remember(sessionKey) { mutableStateOf(trSettings.config.defaultFontPreset) }
+    var trSfxMode by remember(sessionKey) { mutableStateOf(trSettings.config.defaultSfxMode) }
+    var showTranslated by remember(sessionKey) { mutableStateOf(false) }
+    var isPeekingVo by remember { mutableStateOf(false) }
+    var isEditingTranslation by remember(sessionKey) { mutableStateOf(false) }
+    var translatingPageIndex by remember { mutableStateOf<Int?>(null) }
+    var trStatusMsg by remember { mutableStateOf<String?>(null) }
+    val translatedPages = remember(effectiveTrKey, trTargetLang) {
+        mutableStateMapOf<Int, ComicPageTranslation>()
+    }
+    val activeTrJob = effectiveTrKey?.let { trJobs["$it::$trTargetLang"] }
+
+    // Load persisted translation for current + neighbor pages (zero re-translation!).
+    LaunchedEffect(effectiveTrKey, trTargetLang, controller.currentPageIndex, sealedContainerUuid) {
+        val key = effectiveTrKey ?: return@LaunchedEffect
+        val indices = listOf(
+            controller.currentPageIndex - 1,
+            controller.currentPageIndex,
+            controller.currentPageIndex + 1,
+            controller.currentPageIndex + 2,
+        ).filter { it >= 0 }
+        for (idx in indices) {
+            if (idx !in translatedPages) {
+                val page = ComicTranslationBridge.service.getPage(key, trTargetLang, idx, sealedContainerUuid)
+                    ?: ComicTranslationBridge.readOnlyStore?.readPage(key, trTargetLang, idx, sealedContainerUuid)
+                if (page != null) translatedPages[idx] = page
+            }
+        }
+        if (activeTrJob?.isRunning == true) {
+            ComicTranslationBridge.service.prioritizePage(key, trTargetLang, controller.currentPageIndex)
+        }
+    }
+
+    // Stream live updates as background translation completes pages.
+    LaunchedEffect(effectiveTrKey, trTargetLang) {
+        val key = effectiveTrKey ?: return@LaunchedEffect
+        ComicTranslationBridge.pageUpdatesFlow.collect { upd ->
+            if (upd.comicKey == key && upd.targetLang == trTargetLang) {
+                translatedPages[upd.pageIndex] = upd.page
+            }
+        }
+    }
+
+    val buildTrRequest: (List<Int>) -> ComicTranslationRequest? = { pages ->
+        val key = effectiveTrKey
+        if (key == null) null else {
+            val order = when {
+                controller.layoutMode == ComicLayoutMode.WEBTOON -> ComicTranslationReadingOrder.WEBTOON
+                controller.readingDirection == ComicReadingDirection.RTL -> ComicTranslationReadingOrder.RTL
+                else -> ComicTranslationReadingOrder.LTR
+            }
+            ComicTranslationRequest(
+                comicKey = key,
+                sourcePath = sourcePathForTranslation,
+                fileName = title,
+                sealedContainerUuid = sealedContainerUuid,
+                sourceLang = trSourceLang,
+                targetLang = trTargetLang,
+                readingOrder = order,
+                pageIndices = pages,
+                pageCount = controller.pageCount,
+            )
+        }
+    }
 
     LaunchedEffect(controller.isManualAdjusting) {
         if (!controller.isManualAdjusting) {
@@ -309,8 +401,19 @@ fun ComicReaderOverlay(
             .fillMaxSize()
             .background(bgColor)
             .onPreviewKeyEvent { event ->
+                // Handle KeyUp first so hold-to-peek VO (O key) always restores cleanly.
+                if (event.type == KeyEventType.KeyUp) {
+                    if (event.key == Key.O && isPeekingVo) {
+                        isPeekingVo = false
+                        return@onPreviewKeyEvent true
+                    }
+                    return@onPreviewKeyEvent false
+                }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (controller.activePopover == ComicReaderPopover.BOOKMARKS && event.key != Key.Escape) {
+                    return@onPreviewKeyEvent false
+                }
+                if (isEditingTranslation && event.key != Key.Escape) {
                     return@onPreviewKeyEvent false
                 }
                 val hasCmd = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed
@@ -398,6 +501,21 @@ fun ComicReaderOverlay(
                     Key.T -> if (!hasCmd) { controller.toggleFilmstrip(); wakeHud(); true } else false
                     Key.I -> if (!hasCmd) { controller.togglePopover(ComicReaderPopover.COMIC_INFO); wakeHud(); true } else false
                     Key.B -> if (!hasCmd) { controller.toggleBookmark(); wakeHud(); true } else false
+                    Key.V -> if (!hasCmd) {
+                        if (event.isShiftPressed) {
+                            controller.togglePopover(ComicReaderPopover.TRANSLATION)
+                        } else {
+                            showTranslated = !showTranslated
+                        }
+                        wakeHud()
+                        true
+                    } else false
+                    Key.O -> if (!hasCmd) {
+                        if (showTranslated) {
+                            isPeekingVo = true
+                            true
+                        } else false
+                    } else false
                     Key.F -> if (!hasCmd && onToggleFullScreen != null) { onToggleFullScreen(); true } else false
                     Key.One -> if (!hasCmd) { controller.setFit(ComicFitMode.FIT_PAGE); wakeHud(); true } else false
                     Key.Two -> if (!hasCmd) { controller.setFit(ComicFitMode.FIT_WIDTH); wakeHud(); true } else false
@@ -410,7 +528,10 @@ fun ComicReaderOverlay(
                     else -> false
                 }
             }
-            .onFocusChanged { hasFocus = it.hasFocus }
+            .onFocusChanged {
+                hasFocus = it.hasFocus
+                if (!it.hasFocus) isPeekingVo = false
+            }
             .focusRequester(focusRequester)
             .focusable(),
     ) {
@@ -493,6 +614,51 @@ fun ComicReaderOverlay(
                     onPointerActivity = wakeHud,
                     onRequestFocus = requestReaderFocus,
                     onManualDragActiveChange = { isManualDragActive = it },
+                    pageOverlay = if (showTranslated && effectiveTrKey != null) { pageIdx ->
+                        val pageTr = translatedPages[pageIdx]
+                        if (pageTr != null) {
+                            ComicTranslatedPageLayer(
+                                comicKey = effectiveTrKey,
+                                targetLang = trTargetLang,
+                                sealedContainerUuid = sealedContainerUuid,
+                                translation = pageTr,
+                                fontPreset = trFontPreset,
+                                sfxMode = trSfxMode,
+                                isPeekingVo = isPeekingVo,
+                                onPeekVoChange = if (isTouch && !isEditingTranslation) { { isPeekingVo = it } } else null,
+                            )
+                            if (isEditingTranslation && pageIdx == controller.currentPageIndex) {
+                                ComicTranslationEditOverlay(
+                                    page = pageTr,
+                                    onSavePage = { updated ->
+                                        translatedPages[pageIdx] = updated
+                                        scope.launch {
+                                            ComicTranslationBridge.service.saveEditedPage(
+                                                comicKey = effectiveTrKey,
+                                                targetLang = trTargetLang,
+                                                page = updated,
+                                                sealedContainerUuid = sealedContainerUuid,
+                                            )
+                                        }
+                                    },
+                                    onForceInpaintSfx = { regionId ->
+                                        val req = buildTrRequest(listOf(pageIdx)) ?: return@ComicTranslationEditOverlay
+                                        scope.launch {
+                                            val res = ComicTranslationBridge.service.forceInpaintRegion(
+                                                request = req,
+                                                pageIndex = pageIdx,
+                                                regionId = regionId,
+                                                activeSession = controller.session,
+                                            )
+                                            res.onSuccess { translatedPages[pageIdx] = it }
+                                            res.onFailure { trStatusMsg = it.message }
+                                        }
+                                    },
+                                    onExitEdit = { isEditingTranslation = false },
+                                )
+                            }
+                        }
+                    } else null,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -579,6 +745,23 @@ fun ComicReaderOverlay(
                 onOpenPreviousIssue = onOpenPreviousIssue,
                 onOpenNextIssue = onOpenNextIssue,
                 topBarExtra = topBarExtra,
+                showTranslated = showTranslated,
+                hasTranslation = effectiveTrKey != null && (translatedPages.isNotEmpty() || activeTrJob?.isRunning == true),
+                isTranslating = translatingPageIndex != null || activeTrJob?.isRunning == true,
+                onToggleTranslated = {
+                    if (effectiveTrKey != null) {
+                        if (translatedPages.containsKey(controller.currentPageIndex)) {
+                            showTranslated = !showTranslated
+                        } else {
+                            controller.togglePopover(ComicReaderPopover.TRANSLATION)
+                        }
+                    }
+                    wakeHud()
+                },
+                onOpenTranslationPopover = {
+                    controller.togglePopover(ComicReaderPopover.TRANSLATION)
+                    wakeHud()
+                },
                 onClose = onClose,
                 onActivity = wakeHud,
             )
@@ -673,6 +856,95 @@ fun ComicReaderOverlay(
                                     onSavePageImage(currentBitmap, "${base}_p${controller.currentPageIndex + 1}.png")
                                 }
                                 controller.dismissOverlays()
+                            },
+                        )
+                    }
+                    ComicReaderPopover.TRANSLATION -> {
+                        val curIdx = controller.currentPageIndex
+                        ComicTranslationPopover(
+                            settings = trSettings,
+                            sourceLang = trSourceLang,
+                            targetLang = trTargetLang,
+                            showTranslated = showTranslated,
+                            fontPreset = trFontPreset,
+                            sfxMode = trSfxMode,
+                            jobState = activeTrJob,
+                            hasCurrentPageTranslation = curIdx in translatedPages,
+                            isTranslatingCurrentPage = translatingPageIndex == curIdx,
+                            statusMessage = trStatusMsg,
+                            onToggleShowTranslated = { showTranslated = it },
+                            onSourceLangChange = { trSourceLang = it },
+                            onTargetLangChange = { trTargetLang = it },
+                            onEngineChange = { ComicTranslationBridge.controller?.setEngineKind(it) },
+                            onFontPresetChange = { trFontPreset = it },
+                            onSfxModeChange = { trSfxMode = it },
+                            onTranslatePage = {
+                                val req = buildTrRequest(listOf(curIdx)) ?: return@ComicTranslationPopover
+                                translatingPageIndex = curIdx
+                                trStatusMsg = null
+                                scope.launch {
+                                    val res = ComicTranslationBridge.service.translatePageNow(req, curIdx, controller.session)
+                                    res.onSuccess {
+                                        translatedPages[curIdx] = it
+                                        showTranslated = true
+                                    }
+                                    res.onFailure { trStatusMsg = it.message }
+                                    translatingPageIndex = null
+                                }
+                            },
+                            onTranslateNext10 = {
+                                val end = (curIdx + 10).coerceAtMost(controller.pageCount)
+                                val req = buildTrRequest((curIdx until end).toList()) ?: return@ComicTranslationPopover
+                                showTranslated = true
+                                ComicTranslationBridge.service.enqueuePages(req)
+                            },
+                            onTranslateVolume = {
+                                val req = buildTrRequest((0 until controller.pageCount).toList()) ?: return@ComicTranslationPopover
+                                showTranslated = true
+                                ComicTranslationBridge.service.enqueuePages(req)
+                            },
+                            onPauseResume = {
+                                val key = effectiveTrKey ?: return@ComicTranslationPopover
+                                if (activeTrJob?.isPaused == true) {
+                                    ComicTranslationBridge.service.resumeJob(key, trTargetLang)
+                                } else {
+                                    ComicTranslationBridge.service.pauseJob(key, trTargetLang)
+                                }
+                            },
+                            onCancelJob = {
+                                val key = effectiveTrKey ?: return@ComicTranslationPopover
+                                ComicTranslationBridge.service.cancelJob(key, trTargetLang)
+                            },
+                            onEditPage = {
+                                showTranslated = true
+                                isEditingTranslation = true
+                                controller.dismissOverlays()
+                            },
+                            onExportCbz = {
+                                val key = effectiveTrKey ?: return@ComicTranslationPopover
+                                val baseName = title.substringBeforeLast('.').ifBlank { "comic" }
+                                val suggested = "${baseName}_${trTargetLang}.cbz"
+                                if (onExportTranslatedCbz != null) {
+                                    onExportTranslatedCbz(suggested) { outPath ->
+                                        scope.launch {
+                                            val res = ComicTranslationBridge.service.exportTranslatedCbz(
+                                                comicKey = key,
+                                                targetLang = trTargetLang,
+                                                sourcePath = sourcePathForTranslation,
+                                                fileName = title,
+                                                outputPath = outPath,
+                                                fontPreset = trFontPreset,
+                                                sfxMode = trSfxMode,
+                                                sealedContainerUuid = sealedContainerUuid,
+                                                activeSession = controller.session,
+                                            )
+                                            trStatusMsg = res.fold(
+                                                onSuccess = { "$suggested (${it / 1024} KB)" },
+                                                onFailure = { it.message },
+                                            )
+                                        }
+                                    }
+                                }
                             },
                         )
                     }
@@ -1151,6 +1423,11 @@ private fun ComicTopHudBar(
     onOpenPreviousIssue: (() -> Unit)?,
     onOpenNextIssue: (() -> Unit)?,
     topBarExtra: (@Composable () -> Unit)?,
+    showTranslated: Boolean = false,
+    hasTranslation: Boolean = false,
+    isTranslating: Boolean = false,
+    onToggleTranslated: () -> Unit = {},
+    onOpenTranslationPopover: () -> Unit = {},
     onClose: () -> Unit,
     onActivity: () -> Unit,
 ) {
@@ -1282,6 +1559,14 @@ private fun ComicTopHudBar(
                                     label = infoLabel,
                                     icon = ComicInfoIcon,
                                     onClick = { onActivity(); controller.togglePopover(ComicReaderPopover.COMIC_INFO) },
+                                ),
+                            )
+                            val translationLabel = stringResource(Res.string.comic_tr_title)
+                            add(
+                                NoteeMenuEntry.Action(
+                                    label = translationLabel,
+                                    icon = ComicInfoIcon,
+                                    onClick = { onActivity(); onOpenTranslationPopover() },
                                 ),
                             )
                             val secondaryEntries = buildList<NoteeMenuEntry.Action> {
@@ -1531,6 +1816,39 @@ private fun ComicTopHudBar(
                     buttonSize = 32.dp,
                     onClick = { onActivity(); controller.toggleBookmark() },
                 )
+                ComicIslandSeparator(isLightBackdrop)
+                // Compact VO | VF translation pill
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            when {
+                                showTranslated -> Notee.colors.accent.copy(alpha = 0.24f)
+                                isTranslating -> Color(0x33FBBF24)
+                                isLightBackdrop -> Color.Black.copy(alpha = 0.06f)
+                                else -> Color.White.copy(alpha = 0.08f)
+                            },
+                        )
+                        .clickable { onActivity(); onOpenTranslationPopover() }
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (showTranslated) Res.string.comic_tr_mode_vf else Res.string.comic_tr_mode_vo,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                showTranslated -> Notee.colors.accent
+                                isLightBackdrop -> Color(0xFF181920)
+                                else -> Color.White.copy(alpha = 0.85f)
+                            },
+                        ),
+                    )
+                }
                 ComicIslandSeparator(isLightBackdrop)
                 if (canAnyNoteAction) {
                     HudIconButton(

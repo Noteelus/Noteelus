@@ -679,6 +679,15 @@ val repositoryModule = module {
         com.melanoxy.noteelus.data.search.semantic.SemanticSettingsStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings())
     }
     single {
+        com.melanoxy.noteelus.data.comictranslation.ComicTranslationSettingsStore(getOrNull<DeviceSettings>() ?: InMemoryDeviceSettings())
+    }
+    single {
+        val storage = get<FileStorageManager>()
+        com.melanoxy.noteelus.data.comictranslation.ComicTranslationStore(storage.getStoragePath()).also { store ->
+            com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore = store
+        }
+    }
+    single {
         val koinScope = this
         com.melanoxy.noteelus.data.search.semantic.SemanticDriveSyncService(
             auth = get(),

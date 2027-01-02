@@ -1388,6 +1388,16 @@ fun ComicLibraryWorkspace(
                     sessionKey = "${currentItem.storedName}:${currentItem.path}:${activePlaylist.startPageOverride ?: -1}",
                     preferences = preferences,
                     comicPrefsKey = currentItem.storedName.ifBlank { currentItem.uniqueKey },
+                    translationKey = currentItem.storedName.ifBlank { currentItem.uniqueKey },
+                    sourcePathForTranslation = currentItem.path.takeIf { it.isNotBlank() && !it.startsWith("content://") },
+                    sealedContainerUuid = currentItem.sealedContainerUuid,
+                    onExportTranslatedCbz = if (fileSaver != null && currentItem.path.isNotBlank() && !currentItem.path.startsWith("content://")) {
+                        { suggestedName, onPickedPath ->
+                            val parent = currentItem.path.substringBeforeLast('/', missingDelimiterValue = "")
+                            val outPath = if (parent.isNotBlank()) "$parent/$suggestedName" else suggestedName
+                            onPickedPath(outPath)
+                        }
+                    } else null,
                     isTouch = !platformIsDesktop(),
                     isFullScreen = comicFullScreen,
                     onToggleFullScreen = { comicFullScreen = !comicFullScreen },

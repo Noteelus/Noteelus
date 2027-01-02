@@ -16,6 +16,7 @@ kotlin {
             implementation(projects.data.drive)
             implementation(projects.data.lan)
             implementation(projects.data.search)
+            implementation(projects.data.comictranslation)
             implementation(projects.data.update)
             implementation(projects.feature.shell)
             implementation(libs.coil.compose)

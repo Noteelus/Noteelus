@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -59,6 +60,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -437,6 +440,7 @@ internal fun ComicReaderStage(
     onPointerActivity: () -> Unit,
     onRequestFocus: () -> Unit = {},
     onManualDragActiveChange: (Boolean) -> Unit = {},
+    pageOverlay: (@Composable (Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colorFilter = remember(controller.adjustments) { buildComicColorFilter(controller.adjustments) }
@@ -451,6 +455,7 @@ internal fun ComicReaderStage(
             onPointerActivity = onPointerActivity,
             onRequestFocus = onRequestFocus,
             onManualDragActiveChange = onManualDragActiveChange,
+            pageOverlay = pageOverlay,
             modifier = modifier,
         )
         return
@@ -1325,6 +1330,7 @@ internal fun ComicReaderStage(
                     stageH = stageH,
                     colorFilter = colorFilter,
                     isLightSurface = controller.backdrop.isLightSurface,
+                    pageOverlay = pageOverlay,
                     modifier = Modifier.graphicsLayer {
                         if (isManual) {
                             scaleX = baseManualScale * controller.zoomScale
@@ -1385,6 +1391,17 @@ internal fun ComicReaderStage(
     }
 }
 
+private fun Modifier.comicLayerColorFilter(colorFilter: ColorFilter?): Modifier =
+    if (colorFilter == null) this
+    else drawWithContent {
+        val paint = Paint().apply { this.colorFilter = colorFilter }
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
+            drawContent()
+            canvas.restore()
+        }
+    }
+
 @Composable
 private fun ComicSpreadPages(
     orderedIndices: List<Int>,
@@ -1397,6 +1414,7 @@ private fun ComicSpreadPages(
     modifier: Modifier = Modifier,
     showPlaceholderLoader: Boolean = true,
     stageRootOrigin: Offset = Offset.Zero,
+    pageOverlay: (@Composable (Int) -> Unit)? = null,
     onPageBounds: ((Int, Rect, ImageBitmap) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
@@ -1433,12 +1451,7 @@ private fun ComicSpreadPages(
                     }
                 }
 
-                Image(
-                    bitmap = img.picture,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    colorFilter = colorFilter,
-                    filterQuality = FilterQuality.Medium,
+                Box(
                     modifier = pageMod
                         .then(
                             if (fitMode == ComicFitMode.MANUAL) {
@@ -1456,8 +1469,21 @@ private fun ComicSpreadPages(
                             } else {
                                 Modifier
                             },
-                        ),
-                )
+                        )
+                        .comicLayerColorFilter(if (pageOverlay != null) colorFilter else null),
+                ) {
+                    Image(
+                        bitmap = img.picture,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        colorFilter = if (pageOverlay != null) null else colorFilter,
+                        filterQuality = FilterQuality.Medium,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (pageOverlay != null) {
+                        pageOverlay(pageIdx)
+                    }
+                }
             } else {
                 Box(
                     modifier = Modifier
@@ -1553,6 +1579,7 @@ private fun ComicWebtoonStage(
     onPointerActivity: () -> Unit,
     onRequestFocus: () -> Unit = {},
     onManualDragActiveChange: (Boolean) -> Unit = {},
+    pageOverlay: (@Composable (Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val session = controller.session ?: return
@@ -1705,18 +1732,27 @@ private fun ComicWebtoonStage(
                 }
                 val loaded = pageImg
                 if (loaded != null) {
-                    val ratio = (loaded.width.toFloat() / loaded.height.coerceAtLeast(1).toFloat()).coerceIn(0.25f, 4f)
-                    Image(
-                        bitmap = loaded.picture,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillWidth,
-                        colorFilter = colorFilter,
-                        filterQuality = FilterQuality.Medium,
+                    // Use true aspect ratio down to 0.02 so tall Manhwa/Webtoon strips align [0..1] overlays pixel-accurately.
+                    val ratio = (loaded.width.toFloat() / loaded.height.coerceAtLeast(1).toFloat()).coerceIn(0.02f, 4f)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(ratio)
-                            .graphicsLayer { rotationZ = rotation },
-                    )
+                            .graphicsLayer { rotationZ = rotation }
+                            .comicLayerColorFilter(if (pageOverlay != null) colorFilter else null),
+                    ) {
+                        Image(
+                            bitmap = loaded.picture,
+                            contentDescription = null,
+                            contentScale = ContentScale.FillWidth,
+                            colorFilter = if (pageOverlay != null) null else colorFilter,
+                            filterQuality = FilterQuality.Medium,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (pageOverlay != null) {
+                            pageOverlay(pageIdx)
+                        }
+                    }
                 } else {
                     Box(
                         modifier = Modifier

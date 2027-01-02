@@ -75,6 +75,16 @@ data class ComicDriveSyncOutcome(
 )
 
 /**
+ * Optional bridge allowing `:composeApp` to sync non-sealed `.ntrad` comic translation bundles
+ * through Google Drive without coupling `:data:drive` directly to `:data:comictranslation`.
+ */
+interface ComicTranslationDriveSyncBridge {
+    suspend fun listLocalBundles(): List<Pair<String, String>> // (comicKey, lang)
+    suspend fun exportBundleWire(comicKey: String, lang: String): String?
+    suspend fun importBundleWire(rawWire: String): Boolean
+}
+
+/**
  * Syncs non-sealed comic reading progress, bookmarks, PDF comic-library opt-ins, and metadata
  * overrides (`comics-state.json`) across all signed-in Google Drive accounts using deterministic
  * per-file Last-Write-Wins merge.

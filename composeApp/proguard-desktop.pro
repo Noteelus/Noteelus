@@ -112,9 +112,12 @@
 -keep class com.melanoxy.noteelus.app.services.AwtSystemClipboard$WinClipboardKernel32 { *; }
 -keep class com.melanoxy.noteelus.data.notes.services.StartupCrashGuard$WinMessageBoxUser32 { *; }
 
-# ONNX Runtime (EmbeddingGemma 2 local semantic search)
+# ONNX Runtime (EmbeddingGemma 2 local semantic search & local comic translation)
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
+
+# Local comic translation models and serialization contracts
+-keep class com.melanoxy.noteelus.data.comictranslation.** { *; }
 
 # Apache PDFBox (in-app PDF page rendering on Desktop)
 -keep class org.apache.pdfbox.** { *; }
