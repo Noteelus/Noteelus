@@ -584,6 +584,14 @@ class DesktopSemanticCoordinator(
                         mutated = true
                     }
 
+                    val taxonomyMutated = runCatching {
+                        ensureComicTaxonomyAnchorsLocked(modelVersion, existingByKey)
+                    }.getOrDefault(false)
+                    if (taxonomyMutated) {
+                        mutated = true
+                        driveSyncService?.scheduleSync()
+                    }
+
                     data class DirtyComicInput(
                         val input: ComicSemanticSeriesInput,
                         val needsText: Boolean,
@@ -771,13 +779,6 @@ class DesktopSemanticCoordinator(
                             vectorCache.invalidate()
                             newlyIndexedSinceSync += flushedCount
                         }
-                    }
-
-                    val taxonomyMutated = runCatching {
-                        ensureComicTaxonomyAnchorsLocked(modelVersion, existingByKey)
-                    }.getOrDefault(false)
-                    if (taxonomyMutated) {
-                        mutated = true
                     }
 
                     if (mutated) {
