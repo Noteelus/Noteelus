@@ -192,6 +192,18 @@ class ComicReaderController(
             return list.isNotEmpty() && currentSpreadIndex >= list.lastIndex
         }
 
+    val canStepBackward: Boolean
+        get() = spreads.isNotEmpty() && currentSpreadIndex > 0
+
+    val canStepForward: Boolean
+        get() = spreads.isNotEmpty() && currentSpreadIndex < spreads.lastIndex
+
+    val canNavigateVisualLeft: Boolean
+        get() = if (readingDirection == ComicReadingDirection.RTL) canStepForward else canStepBackward
+
+    val canNavigateVisualRight: Boolean
+        get() = if (readingDirection == ComicReadingDirection.RTL) canStepBackward else canStepForward
+
     fun attachSession(newSession: ComicBookSession?) {
         scope.launch {
             pageCache?.clear()

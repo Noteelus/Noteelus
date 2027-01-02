@@ -83,6 +83,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,6 +103,8 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.comic_continue_next_a11y
+import com.melanoxy.noteelus.core.resources.comic_continue_prev_a11y
 import com.melanoxy.noteelus.core.resources.comic_library_back_to_library
 import com.melanoxy.noteelus.core.resources.comic_reading_order_action_cancel
 import com.melanoxy.noteelus.core.resources.comic_reading_order_add_spinoff
@@ -1995,31 +1998,43 @@ private fun ReadingOrderQuickDetailDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.insetBg)
-                        .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
-                        .alpha(if (hasPrev) 1f else 0.35f)
-                        .pointerHoverIcon(if (hasPrev) PointerIcon.Hand else PointerIcon.Default)
-                        .clickable(enabled = hasPrev, role = Role.Button, onClick = onPrev),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ActionbarIconPack.ChevronLeft, null, tint = colors.icon, modifier = Modifier.size(16.dp))
+                if (hasPrev) {
+                    val prevDesc = stringResource(Res.string.comic_continue_prev_a11y)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics {
+                                contentDescription = prevDesc
+                                testTag = "reading_order_detail_prev"
+                            }
+                            .clickable(role = Role.Button, onClick = onPrev),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(ActionbarIconPack.ChevronLeft, null, tint = colors.icon, modifier = Modifier.size(16.dp))
+                    }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.insetBg)
-                        .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
-                        .alpha(if (hasNext) 1f else 0.35f)
-                        .pointerHoverIcon(if (hasNext) PointerIcon.Hand else PointerIcon.Default)
-                        .clickable(enabled = hasNext, role = Role.Button, onClick = onNext),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(ActionbarIconPack.ChevronRight, null, tint = colors.icon, modifier = Modifier.size(16.dp))
+                if (hasNext) {
+                    val nextDesc = stringResource(Res.string.comic_continue_next_a11y)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics {
+                                contentDescription = nextDesc
+                                testTag = "reading_order_detail_next"
+                            }
+                            .clickable(role = Role.Button, onClick = onNext),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(ActionbarIconPack.ChevronRight, null, tint = colors.icon, modifier = Modifier.size(16.dp))
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 if (canToggleRead) {

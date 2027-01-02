@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +119,8 @@ import com.melanoxy.noteelus.core.resources.a11y_toolbar_more
 import com.melanoxy.noteelus.core.resources.comic_adjust_title
 import com.melanoxy.noteelus.core.resources.comic_bookmark_toggle
 import com.melanoxy.noteelus.core.resources.comic_bookmarks_title
+import com.melanoxy.noteelus.core.resources.comic_browse_next_page
+import com.melanoxy.noteelus.core.resources.comic_browse_prev_page
 import com.melanoxy.noteelus.core.resources.comic_crop_cancel
 import com.melanoxy.noteelus.core.resources.comic_direction_ltr
 import com.melanoxy.noteelus.core.resources.comic_direction_rtl
@@ -666,25 +669,32 @@ fun ComicReaderOverlay(
 
         // Floating Side Navigation Chevrons (desktop / pointer, when HUD visible & not Webtoon)
         if (!isTouch && controller.session != null && controller.layoutMode != ComicLayoutMode.WEBTOON && !controller.isPageGridOpen && !controller.isCropModeActive && !controller.isManualAdjusting) {
+            val isRtl = controller.readingDirection == ComicReadingDirection.RTL
+            val leftNavDesc = stringResource(if (isRtl) Res.string.comic_browse_next_page else Res.string.comic_browse_prev_page)
+            val rightNavDesc = stringResource(if (isRtl) Res.string.comic_browse_prev_page else Res.string.comic_browse_next_page)
             AnimatedVisibility(
-                visible = hudVisible,
+                visible = hudVisible && controller.canNavigateVisualLeft,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp),
             ) {
                 RoundNavArrow(
                     icon = ActionbarIconPack.ChevronLeft,
+                    contentDescription = leftNavDesc,
+                    testTag = "comic_reader_nav_left",
                     onClick = { controller.navigateVisualLeft(); wakeHud() },
                 )
             }
             AnimatedVisibility(
-                visible = hudVisible,
+                visible = hudVisible && controller.canNavigateVisualRight,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
             ) {
                 RoundNavArrow(
                     icon = ActionbarIconPack.ChevronRight,
+                    contentDescription = rightNavDesc,
+                    testTag = "comic_reader_nav_right",
                     onClick = { controller.navigateVisualRight(); wakeHud() },
                 )
             }
@@ -2301,6 +2311,8 @@ private fun HudIconButton(
 @Composable
 private fun RoundNavArrow(
     icon: ImageVector,
+    contentDescription: String,
+    testTag: String,
     onClick: () -> Unit,
 ) {
     Box(
@@ -2310,6 +2322,10 @@ private fun RoundNavArrow(
             .background(Color.Black.copy(alpha = 0.55f))
             .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
             .pointerHoverIcon(PointerIcon.Hand)
+            .semantics {
+                this.contentDescription = contentDescription
+                this.testTag = testTag
+            }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

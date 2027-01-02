@@ -7,6 +7,8 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -23,12 +25,15 @@ import com.melanoxy.noteelus.core.platform.ComicPageEntry
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.platform.ComicPageType
 import com.melanoxy.noteelus.core.platform.decodeComicImageBitmap
+import com.melanoxy.noteelus.testing.core.TestScene
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
@@ -234,6 +239,103 @@ class ComicReaderKeyboardTest {
             // Escape closes reader normally once unlocked
             sendKey(scene, Key.Escape)
             assertEquals(1, closeCount)
+        }
+    }
+
+    @Test
+    fun sideNavigationArrowsHideWhenBoundaryReachedInLtrRtlAndSinglePage() {
+        fun navBounds(scene: TestScene, tag: String) = scene.boundsOf { node ->
+            node.config.getOrNull(SemanticsProperties.TestTag) == tag
+        }
+
+        fun advance(scene: TestScene, frames: Int = 25, stepMs: Long = 20L) {
+            repeat(frames) {
+                scene.clockMillis += stepMs
+                scene.renderFrame()
+            }
+        }
+
+        val backOwner = object : NavigationEventDispatcherOwner {
+            override val navigationEventDispatcher = NavigationEventDispatcher()
+        }
+
+        // Multi-page comic
+        val pageImg = createPageImage()
+        val multiSession = FakeComicSession(pageCount = 5, pageImg = pageImg)
+        val multiPrefs = ComicReaderPreferences(InMemoryDeviceSettings())
+        TestScene(width = 1000, height = 720, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme {
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner) {
+                    ComicReaderOverlay(
+                        title = "Multi BD",
+                        format = ComicFormat.CBZ,
+                        openSession = { multiSession },
+                        sessionKey = "nav-arrows-multi",
+                        preferences = multiPrefs,
+                        isTouch = false,
+                        isFullScreen = false,
+                        onToggleFullScreen = null,
+                        onClose = {},
+                        initialPage = 0,
+                    )
+                }
+            }
+        }.use { scene ->
+            repeat(6) {
+                Thread.sleep(20L)
+                advance(scene, frames = 2, stepMs = 16L)
+            }
+
+            // LTR page 0: left absent, right present
+            assertNull(navBounds(scene, "comic_reader_nav_left"), "Left arrow must be hidden on first page (LTR)")
+            assertNotNull(navBounds(scene, "comic_reader_nav_right"), "Right arrow must be visible on first page (LTR)")
+
+            // Advance to middle page (page 1): both arrows present
+            scene.pressKey(Key.DirectionRight)
+            advance(scene, frames = 15, stepMs = 20L)
+            assertNotNull(navBounds(scene, "comic_reader_nav_left"), "Left arrow must be visible on middle page")
+            assertNotNull(navBounds(scene, "comic_reader_nav_right"), "Right arrow must be visible on middle page")
+
+            // Jump to last page (page 4): left present, right absent
+            scene.pressKey(Key.MoveEnd)
+            advance(scene, frames = 25, stepMs = 20L)
+            assertNotNull(navBounds(scene, "comic_reader_nav_left"), "Left arrow must be visible on last page (LTR)")
+            assertNull(navBounds(scene, "comic_reader_nav_right"), "Right arrow must be hidden on last page (LTR)")
+
+            // Toggle RTL on last page: left absent (no next page), right present (can go back)
+            scene.pressKey(Key.M)
+            advance(scene, frames = 25, stepMs = 20L)
+            assertNull(navBounds(scene, "comic_reader_nav_left"), "Left arrow must be hidden on last page (RTL)")
+            assertNotNull(navBounds(scene, "comic_reader_nav_right"), "Right arrow must be visible on last page (RTL)")
+        }
+
+        // Single-page comic: neither arrow present
+        val singleSession = FakeComicSession(pageCount = 1, pageImg = pageImg)
+        val singlePrefs = ComicReaderPreferences(InMemoryDeviceSettings())
+        TestScene(width = 1000, height = 720, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme {
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backOwner) {
+                    ComicReaderOverlay(
+                        title = "Single BD",
+                        format = ComicFormat.CBZ,
+                        openSession = { singleSession },
+                        sessionKey = "nav-arrows-single",
+                        preferences = singlePrefs,
+                        isTouch = false,
+                        isFullScreen = false,
+                        onToggleFullScreen = null,
+                        onClose = {},
+                        initialPage = 0,
+                    )
+                }
+            }
+        }.use { scene ->
+            repeat(6) {
+                Thread.sleep(20L)
+                advance(scene, frames = 2, stepMs = 16L)
+            }
+            assertNull(navBounds(scene, "comic_reader_nav_left"), "Left arrow must be hidden for 1-page comic")
+            assertNull(navBounds(scene, "comic_reader_nav_right"), "Right arrow must be hidden for 1-page comic")
         }
     }
 

@@ -901,6 +901,86 @@ class ComicReaderControllerTest {
         }
     }
 
+    @Test
+    fun canNavigateBoundsMatchSpreadPositionAndReadingDirection() = runTest {
+        val prefs = ComicReaderPreferences(InMemoryDeviceSettings())
+        val controller = ComicReaderController(
+            scope = this,
+            preferences = prefs,
+        )
+
+        // 1-page comic: cannot navigate in either direction in LTR or RTL
+        controller.attachSession(FakeComicSession(pageCount = 1, manga = ComicMangaMode.NO))
+        testScheduler.advanceUntilIdle()
+        controller.setLayout(ComicLayoutMode.SINGLE)
+        assertFalse(controller.canStepBackward)
+        assertFalse(controller.canStepForward)
+        assertFalse(controller.canNavigateVisualLeft)
+        assertFalse(controller.canNavigateVisualRight)
+        controller.toggleReadingDirection()
+        assertFalse(controller.canNavigateVisualLeft)
+        assertFalse(controller.canNavigateVisualRight)
+
+        // Multi-page comic (5 pages): SINGLE mode LTR
+        controller.attachSession(FakeComicSession(pageCount = 5, manga = ComicMangaMode.NO))
+        testScheduler.advanceUntilIdle()
+        controller.setLayout(ComicLayoutMode.SINGLE)
+        if (controller.readingDirection != ComicReadingDirection.LTR) controller.toggleReadingDirection()
+        controller.goToPage(0)
+        assertFalse(controller.canStepBackward)
+        assertTrue(controller.canStepForward)
+        assertFalse(controller.canNavigateVisualLeft)
+        assertTrue(controller.canNavigateVisualRight)
+
+        controller.goToPage(2)
+        assertTrue(controller.canStepBackward)
+        assertTrue(controller.canStepForward)
+        assertTrue(controller.canNavigateVisualLeft)
+        assertTrue(controller.canNavigateVisualRight)
+
+        controller.goToPage(4)
+        assertTrue(controller.canStepBackward)
+        assertFalse(controller.canStepForward)
+        assertTrue(controller.canNavigateVisualLeft)
+        assertFalse(controller.canNavigateVisualRight)
+
+        // SINGLE mode RTL reverses visual left/right bounds
+        controller.toggleReadingDirection()
+        controller.goToPage(0)
+        assertFalse(controller.canStepBackward)
+        assertTrue(controller.canStepForward)
+        assertTrue(controller.canNavigateVisualLeft)
+        assertFalse(controller.canNavigateVisualRight)
+
+        controller.goToPage(2)
+        assertTrue(controller.canNavigateVisualLeft)
+        assertTrue(controller.canNavigateVisualRight)
+
+        controller.goToPage(4)
+        assertTrue(controller.canStepBackward)
+        assertFalse(controller.canStepForward)
+        assertFalse(controller.canNavigateVisualLeft)
+        assertTrue(controller.canNavigateVisualRight)
+
+        // DOUBLE_SMART mode: spreads [0], [1,2], [3,4]
+        controller.toggleReadingDirection()
+        controller.setLayout(ComicLayoutMode.DOUBLE_SMART)
+        controller.goToPage(0)
+        assertFalse(controller.canNavigateVisualLeft)
+        assertTrue(controller.canNavigateVisualRight)
+
+        controller.goToPage(1)
+        assertTrue(controller.canNavigateVisualLeft)
+        assertTrue(controller.canNavigateVisualRight)
+
+        controller.goToPage(3)
+        assertTrue(controller.canNavigateVisualLeft)
+        assertFalse(controller.canNavigateVisualRight)
+
+        controller.close()
+        testScheduler.advanceUntilIdle()
+    }
+
     private class RenderingFakeComicSession(
         override val pageCount: Int,
         private val sample: ComicPageImage,
