@@ -758,37 +758,6 @@ internal fun ComicSeriesDetailView(
                                                 style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                                             )
                                         }
-                                        if (onToggleHideSeries != null) {
-                                            val hideDesc = stringResource(
-                                                if (isSeriesHidden) Res.string.comic_hidden_unhide
-                                                else Res.string.comic_hidden_hide_series,
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(40.dp)
-                                                    .clip(infoShape)
-                                                    .background(
-                                                        if (isSeriesHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                                                        else innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f),
-                                                    )
-                                                    .border(
-                                                        1.dp,
-                                                        if (isSeriesHidden) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
-                                                        infoShape,
-                                                    )
-                                                    .pointerHoverIcon(PointerIcon.Hand)
-                                                    .semantics { contentDescription = hideDesc }
-                                                    .clickable(role = Role.Button, onClick = onToggleHideSeries),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(
-                                                    imageVector = ComicEyeOffIcon,
-                                                    contentDescription = null,
-                                                    tint = if (isSeriesHidden) colors.accent else colors.icon,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
                                         if (onOpenReadingOrder != null && (!isSingleAlbum || hasSavedReadingOrder)) {
                                             Row(
                                                 modifier = Modifier
@@ -817,6 +786,37 @@ internal fun ComicSeriesDetailView(
                                                         fontSize = 12.5.sp,
                                                         fontWeight = if (hasSavedReadingOrder) FontWeight.Bold else FontWeight.SemiBold,
                                                     ),
+                                                )
+                                            }
+                                        }
+                                        if (onToggleHideSeries != null) {
+                                            val hideDesc = stringResource(
+                                                if (isSeriesHidden) Res.string.comic_hidden_unhide
+                                                else Res.string.comic_hidden_hide_series,
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(infoShape)
+                                                    .background(
+                                                        if (isSeriesHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                                                        else innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f),
+                                                    )
+                                                    .border(
+                                                        1.dp,
+                                                        if (isSeriesHidden) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
+                                                        infoShape,
+                                                    )
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .semantics { contentDescription = hideDesc }
+                                                    .clickable(role = Role.Button, onClick = onToggleHideSeries),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = ComicEyeOffIcon,
+                                                    contentDescription = null,
+                                                    tint = if (isSeriesHidden) colors.accent else colors.icon,
+                                                    modifier = Modifier.size(16.dp),
                                                 )
                                             }
                                         }

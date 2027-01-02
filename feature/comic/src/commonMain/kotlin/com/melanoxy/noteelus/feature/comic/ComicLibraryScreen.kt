@@ -2086,6 +2086,43 @@ private fun ComicLibraryScreenImpl(
                                     onNavigate = navigateToFolder,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
+                                if (folderReadingOrders.isEmpty() && folderSeriesGroups.isNotEmpty() && onSaveReadingOrder != null) {
+                                    @OptIn(ExperimentalUuidApi::class)
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.11f))
+                                            .border(1.dp, colors.accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .clickable(role = Role.Button) {
+                                                val draft = buildReadingOrderFromSeriesGroups(
+                                                    id = "ro_${Uuid.random()}",
+                                                    title = currentFolderPath.last(),
+                                                    groups = folderSeriesGroups,
+                                                    sortRule = com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto.SORT_RULE_DATE,
+                                                    includeMissing = true,
+                                                )
+                                                folderStudioDraft = draft to false
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = ActionbarIconPack.Plus,
+                                            contentDescription = null,
+                                            tint = colors.accent,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.comic_reading_order_title),
+                                            color = colors.accent,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                }
                                 val hasExternalInCurrentFolder = remember(folderItems) {
                                     folderItems.any { it.isExternal }
                                 }
@@ -2123,43 +2160,6 @@ private fun ComicLibraryScreenImpl(
                                             contentDescription = null,
                                             tint = if (folderDirectlyHidden) colors.accent else colors.textMuted,
                                             modifier = Modifier.size(13.dp),
-                                        )
-                                    }
-                                }
-                                if (folderReadingOrders.isEmpty() && folderSeriesGroups.isNotEmpty() && onSaveReadingOrder != null) {
-                                    @OptIn(ExperimentalUuidApi::class)
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.11f))
-                                            .border(1.dp, colors.accent.copy(alpha = 0.38f), RoundedCornerShape(999.dp))
-                                            .pointerHoverIcon(PointerIcon.Hand)
-                                            .clickable(role = Role.Button) {
-                                                val draft = buildReadingOrderFromSeriesGroups(
-                                                    id = "ro_${Uuid.random()}",
-                                                    title = currentFolderPath.last(),
-                                                    groups = folderSeriesGroups,
-                                                    sortRule = com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto.SORT_RULE_DATE,
-                                                    includeMissing = true,
-                                                )
-                                                folderStudioDraft = draft to false
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = ActionbarIconPack.Plus,
-                                            contentDescription = null,
-                                            tint = colors.accent,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = stringResource(Res.string.comic_reading_order_title),
-                                            color = colors.accent,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                                         )
                                     }
                                 }
