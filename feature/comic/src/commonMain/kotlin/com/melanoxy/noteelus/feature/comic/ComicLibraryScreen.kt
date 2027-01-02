@@ -2826,7 +2826,6 @@ private fun ComicLibraryScreenImpl(
                                                     openAlbumDetail(entry.item, siblings)
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
-                                                onEdit = { editingItem = entry.item },
                                                 isHidden = isHiddenUnlocked && entry.item.isHidden,
                                             )
                                         }
@@ -2848,7 +2847,6 @@ private fun ComicLibraryScreenImpl(
                                                 loadCover = loadCover,
                                                 onOpen = { openAlbumDetail(single, listOf(single)) },
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
-                                                onEdit = { editingItem = single },
                                                 showSubfolderContext = searchQuery.isNotBlank(),
                                                 semanticBadgeLabel = semBadge,
                                                 isHidden = isHiddenUnlocked && single.isHidden,
@@ -2884,7 +2882,6 @@ private fun ComicLibraryScreenImpl(
                                                 else handleOpenComic(comic, playlist)
                                             },
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
-                                            onEdit = { editingItem = comic },
                                             showSubfolderContext = searchQuery.isNotBlank(),
                                             semanticBadgeLabel = semBadge,
                                             isHidden = isHiddenUnlocked && comic.isHidden,

@@ -75,7 +75,6 @@ import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
-import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -1874,7 +1873,6 @@ internal fun ComicCoverTile(
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onEdit: () -> Unit,
     showSubfolderContext: Boolean = false,
     semanticBadgeLabel: String? = null,
     isHidden: Boolean = item.isHidden,
@@ -1886,7 +1884,6 @@ internal fun ComicCoverTile(
 
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
-    val editDesc = stringResource(Res.string.comic_library_edit_metadata)
     val favDesc = stringResource(
         if (item.isFavorite) Res.string.comic_library_favorite_remove else Res.string.comic_library_favorite_add,
     )
@@ -1906,12 +1903,11 @@ internal fun ComicCoverTile(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .pointerHoverIcon(if (isOffline) PointerIcon.Default else PointerIcon.Hand)
-                .combinedClickable(
+                .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.Button,
                     onClick = onOpen,
-                    onLongClick = onEdit,
                 ),
         ) {
             Box(
@@ -1981,17 +1977,40 @@ internal fun ComicCoverTile(
                 }
             }
 
-            // Discreet hover-only ••• edit-metadata button on Desktop; read checkmark or cloud icon when idle
-            ComicCoverTileTopRightBadge(
-                isHoveredState = hoverState.isHovered,
-                compact = compact,
-                isRead = item.progress.isRead,
-                showCloud = item.isOnlineOnly || item.driveBackingState == ComicDriveBackingState.AVAILABLE,
-                readGreen = readGreen,
-                editDesc = editDesc,
-                onEdit = onEdit,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
-            )
+            val topRightModifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+            when {
+                item.progress.isRead -> {
+                    Box(
+                        modifier = topRightModifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(readGreen),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ComicCheckIcon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
+                item.isOnlineOnly || item.driveBackingState == ComicDriveBackingState.AVAILABLE -> {
+                    Box(
+                        modifier = topRightModifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.Cloud,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp),
+                        )
+                    }
+                }
+            }
 
             // Offline / Drive request badge when external volume is unreachable, or subtle semantic match badge
             if (item.driveBackingState == ComicDriveBackingState.UPLOADING) {
@@ -2175,90 +2194,6 @@ internal fun ComicCoverTile(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = NoteeStyle().copy(fontSize = 11.sp),
-                )
-            }
-            if (compact) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .semantics { contentDescription = editDesc }
-                        .clickable(role = Role.Button, onClick = onEdit),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = ActionbarIconPack.Dots,
-                        contentDescription = null,
-                        tint = colors.textMuted.copy(alpha = 0.75f),
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ComicCoverTileTopRightBadge(
-    isHoveredState: State<Boolean>,
-    compact: Boolean,
-    isRead: Boolean,
-    showCloud: Boolean,
-    readGreen: Color,
-    editDesc: String,
-    onEdit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isHovered = isHoveredState.value
-    when {
-        !compact && isHovered -> {
-            Box(
-                modifier = modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .semantics { contentDescription = editDesc }
-                    .clickable(role = Role.Button, onClick = onEdit),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.Dots,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-        isRead -> {
-            Box(
-                modifier = modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(readGreen),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ComicCheckIcon,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
-        }
-        showCloud -> {
-            Box(
-                modifier = modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
-            ) {
-                Icon(
-                    imageVector = ActionbarIconPack.Cloud,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(11.dp),
                 )
             }
         }

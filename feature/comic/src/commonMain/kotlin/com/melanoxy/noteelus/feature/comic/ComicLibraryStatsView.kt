@@ -1953,7 +1953,6 @@ private fun ComicStatsDrillDownView(
                             loadCover = loadCover,
                             onOpen = { onOpenSeries(group) },
                             onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
-                            onEdit = { onEditComic(single) },
                         )
                     } else {
                         ComicSeriesStackTile(
