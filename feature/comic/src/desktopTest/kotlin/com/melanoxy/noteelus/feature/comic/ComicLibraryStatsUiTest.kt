@@ -73,6 +73,53 @@ class ComicLibraryStatsUiTest {
                     year = 1998,
                 ),
             ),
+            ComicLibraryItem(
+                storedName = "m1",
+                path = "/m1.cbz",
+                fileName = "Murena 1.cbz",
+                displayCaption = "Murena 1",
+                format = ComicFormat.CBZ,
+                sizeBytes = 16L * 1024L * 1024L,
+                isOnlineOnly = false,
+                isSealed = false,
+                sealedContainerUuid = null,
+                originLabel = "BD",
+                noteTitleForGrouping = null,
+                coverPosterPath = null,
+                progress = ComicCardProgress(currentPage = 0, pageCount = 48, isRead = false),
+                comicInfo = ComicBookMetadata(
+                    title = "Murena 1",
+                    series = "Murena",
+                    number = "1",
+                    writer = "Dufaux",
+                    genre = "Histoire",
+                    year = 1997,
+                    summary = "Dans la Rome de Néron.",
+                ),
+            ),
+            ComicLibraryItem(
+                storedName = "t1",
+                path = "/t1.cbz",
+                fileName = "Thorgal 1.cbz",
+                displayCaption = "Thorgal 1",
+                format = ComicFormat.CBZ,
+                sizeBytes = 14L * 1024L * 1024L,
+                isOnlineOnly = false,
+                isSealed = false,
+                sealedContainerUuid = null,
+                originLabel = "BD",
+                noteTitleForGrouping = null,
+                coverPosterPath = null,
+                progress = ComicCardProgress(currentPage = 0, pageCount = 48, isRead = false),
+                comicInfo = ComicBookMetadata(
+                    title = "Thorgal 1",
+                    series = "Thorgal",
+                    number = "1",
+                    writer = "Van Hamme",
+                    genre = "Fantasy",
+                    year = 1980,
+                ),
+            ),
         )
 
         TestScene(width = 1100, height = 780) {
@@ -108,6 +155,34 @@ class ComicLibraryStatsUiTest {
 
             val png = scene.pngAtTheClock()
             assertTrue(png.isNotEmpty(), "Expected non-empty Stats overview render")
+
+            // Verify random 3-BD discovery carousel renders with Next + Shuffle controls
+            val randomTitle = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any {
+                    it.text.equals("Random picks", ignoreCase = true) || it.text.equals("Au hasard", ignoreCase = true)
+                } == true
+            }
+            assertNotNull(randomTitle, "Expected Random picks / Au hasard carousel heading in Stats view")
+
+            val nextBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.any {
+                        it.equals("Next", ignoreCase = true) || it.equals("Suivant", ignoreCase = true)
+                    } == true
+            }
+            assertNotNull(nextBtn, "Expected Next arrow button on random picks carousel")
+            scene.clickAt(nextBtn.center.x, nextBtn.center.y)
+            repeat(6) { scene.clockMillis += 16L; scene.renderFrame() }
+
+            val shuffleBtn = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                    node.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text.contains("Surprise", ignoreCase = true) || it.text.contains("Surprends", ignoreCase = true)
+                    } == true
+            }
+            assertNotNull(shuffleBtn, "Expected Surprise me / Surprends-moi button on random picks carousel")
+            scene.clickAt(shuffleBtn.center.x, shuffleBtn.center.y)
+            repeat(6) { scene.clockMillis += 16L; scene.renderFrame() }
 
             // Click Polar / Crime & Noir genre row to open drill-down
             val genreRow = scene.boundsOf { node ->

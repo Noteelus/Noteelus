@@ -2985,6 +2985,7 @@
     <string name="comic_stats_activity_day_detail">%1$s · %2$d sayfa · %3$d tamamlanan</string>
     <string name="comic_stats_activity_less">Az</string>
     <string name="comic_stats_activity_more">Çok</string>
+    <string name="comic_stats_random_title">Rastgele seçimler</string>
     <string name="comic_stats_taste_title">Zevkine göre</string>
     <string name="comic_stats_taste_in_style">Senin tarzında</string>
     <string name="comic_stats_taste_change_pace">Farklı bir hava</string>

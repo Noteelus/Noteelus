@@ -2983,6 +2983,7 @@
     <string name="comic_stats_activity_day_detail">%1$s · %2$d pages · %3$d terminés</string>
     <string name="comic_stats_activity_less">Moins</string>
     <string name="comic_stats_activity_more">Plus</string>
+    <string name="comic_stats_random_title">Au hasard</string>
     <string name="comic_stats_taste_title">Selon tes goûts</string>
     <string name="comic_stats_taste_in_style">Dans ton style</string>
     <string name="comic_stats_taste_change_pace">Changer d’air</string>

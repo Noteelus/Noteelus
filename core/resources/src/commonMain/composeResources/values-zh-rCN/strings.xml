@@ -2954,6 +2954,7 @@
     <string name="comic_stats_activity_day_detail">%1$s · %2$d 页 · 读完 %3$d 册</string>
     <string name="comic_stats_activity_less">少</string>
     <string name="comic_stats_activity_more">多</string>
+    <string name="comic_stats_random_title">随机推荐</string>
     <string name="comic_stats_taste_title">为你推荐</string>
     <string name="comic_stats_taste_in_style">符合你的口味</string>
     <string name="comic_stats_taste_change_pace">换换口味</string>

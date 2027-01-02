@@ -3047,6 +3047,7 @@
     <string name="comic_stats_activity_day_detail">%1$s · %2$d стр. · %3$d заверш.</string>
     <string name="comic_stats_activity_less">Меньше</string>
     <string name="comic_stats_activity_more">Больше</string>
+    <string name="comic_stats_random_title">Случайный выбор</string>
     <string name="comic_stats_taste_title">По вашему вкусу</string>
     <string name="comic_stats_taste_in_style">В вашем стиле</string>
     <string name="comic_stats_taste_change_pace">Сменить обстановку</string>
