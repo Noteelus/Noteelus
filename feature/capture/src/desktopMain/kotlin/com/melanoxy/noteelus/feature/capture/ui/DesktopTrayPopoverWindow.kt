@@ -79,6 +79,7 @@ import com.melanoxy.noteelus.core.platform.clipboard.ClipboardHistoryStore
 import com.melanoxy.noteelus.data.keychain.KeychainPlatformActions
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Settings
 import com.melanoxy.noteelus.core.designsystem.settings.SettingsSwitch
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -117,6 +118,8 @@ internal fun DesktopTrayPopoverWindow(
     onCopyClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onInsertClipboardAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendClipboardToNoteelus: (ClipboardEntry) -> Unit = {},
+    onTranslateClipboard: ((ClipboardEntry) -> Unit)? = null,
+    onOpenTranslator: (() -> Unit)? = null,
     onToggleClipboardPaused: () -> Unit,
     onOpenClipboardUrl: (String) -> Unit = {},
     onExpandClipboardEntry: (ClipboardEntry) -> Unit = {},
@@ -147,8 +150,8 @@ internal fun DesktopTrayPopoverWindow(
     val popoverShadowPad = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp)
     val popoverW = 328.dp
     val popoverH = when {
-        activeTab == 0 && isRecording -> 470.dp
-        activeTab == 0 -> 428.dp
+        activeTab == 0 && isRecording -> 500.dp
+        activeTab == 0 -> 458.dp
         isRecording -> 474.dp
         else -> 432.dp
     }
@@ -208,6 +211,8 @@ internal fun DesktopTrayPopoverWindow(
             onCopyClipboard = onCopyClipboard,
             onInsertClipboardAtCursor = onInsertClipboardAtCursor,
             onSendClipboardToNoteelus = onSendClipboardToNoteelus,
+            onTranslateClipboard = onTranslateClipboard,
+            onOpenTranslator = onOpenTranslator,
             onToggleClipboardPaused = onToggleClipboardPaused,
             onTogglePin = { clipboardStore.togglePin(it.id) },
             onDeleteEntry = { clipboardStore.delete(it.id) },
@@ -263,6 +268,8 @@ fun TrayPopoverCardContent(
     onCopyClipboard: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onInsertClipboardAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendClipboardToNoteelus: (ClipboardEntry) -> Unit = {},
+    onTranslateClipboard: ((ClipboardEntry) -> Unit)? = null,
+    onOpenTranslator: (() -> Unit)? = null,
     onToggleClipboardPaused: () -> Unit,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteEntry: (ClipboardEntry) -> Unit,
@@ -396,6 +403,12 @@ fun TrayPopoverCardContent(
             TrayActionRow("Note rapide", CaptureShortcutAction.TEXT_CAPTURE, CapturePopoverIcons.QuickNote)
             TrayActionRow("Extraire le texte (OCR)", CaptureShortcutAction.OCR_CAPTURE, CapturePopoverIcons.OcrScan)
             TrayActionRow("Webclip", CaptureShortcutAction.WEBCLIP, CapturePopoverIcons.WebClipCard)
+            if (onOpenTranslator != null) {
+                TrayMenuRow("Traducteur local", shortcut = null, icon = LocalTranslateIcon) {
+                    onDismiss()
+                    onOpenTranslator()
+                }
+            }
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp),
@@ -467,6 +480,12 @@ fun TrayPopoverCardContent(
                     onDeleteEntry = onDeleteEntry,
                     onTogglePaused = onToggleClipboardPaused,
                     onClearUnpinned = onClearUnpinned,
+                    onTranslateEntry = onTranslateClipboard?.let { cb ->
+                        { entry ->
+                            onDismiss()
+                            cb(entry)
+                        }
+                    },
                     autoFocusSearch = autoFocusClipboardSearch,
                     compact = true,
                     semanticEntryIds = semanticOnlyIds,

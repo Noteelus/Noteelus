@@ -5,8 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.collectAsState
+import com.melanoxy.noteelus.data.localai.AutoOrgSuggestion
+import com.melanoxy.noteelus.data.localai.LocalAiBridge
+import com.melanoxy.noteelus.data.localai.LocalAiRequestOptions
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -64,6 +69,7 @@ internal fun DesktopQuickTextCaptureWindow(
     vault: ContainerVault?,
     onPrefillSelection: suspend () -> String?,
     onPickOcrRegion: () -> Unit,
+    onTranslateText: ((String) -> Unit)? = null,
     onSave: suspend (title: String, body: String, destKind: CaptureDestinationKind) -> CaptureWriteResult,
     onDismiss: () -> Unit,
     onConfigureWindow: () -> Unit = {},
@@ -156,6 +162,14 @@ internal fun DesktopQuickTextCaptureWindow(
                 }
             },
             onPickOcrRegion = onPickOcrRegion,
+            onTranslateText = onTranslateText?.let { cb ->
+                {
+                    if (body.isNotBlank()) {
+                        onDismiss()
+                        cb(body)
+                    }
+                }
+            },
             onSubmitSave = ::submitSave,
             onUnlockSuccess = {
                 blockedLock = null
@@ -192,6 +206,7 @@ internal fun DesktopQuickTextCaptureContent(
     vault: ContainerVault?,
     onPrefillSelection: () -> Unit,
     onPickOcrRegion: () -> Unit,
+    onTranslateText: (() -> Unit)? = null,
     onSubmitSave: () -> Unit,
     onUnlockSuccess: () -> Unit,
     onUnlockFailed: (String) -> Unit,
@@ -200,6 +215,12 @@ internal fun DesktopQuickTextCaptureContent(
     bodyFocus: FocusRequester = remember { FocusRequester() },
     modifier: Modifier = Modifier,
 ) {
+    val aiStatus by LocalAiBridge.statusFlow.collectAsState()
+    val aiScope = rememberCoroutineScope()
+    var isAutoOrganizing by remember { mutableStateOf(false) }
+    var autoOrgSuggestion by remember { mutableStateOf<AutoOrgSuggestion?>(null) }
+    var autoOrgError by remember { mutableStateOf<String?>(null) }
+
     Column(
         modifier = modifier
             .captureCardSurface(backgroundColor = Notee.colors.cardBg, borderColor = Notee.colors.borderSoft)
@@ -227,6 +248,103 @@ internal fun DesktopQuickTextCaptureContent(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SmallActionChip(label = "Sélection", isActive = false, onClick = onPrefillSelection)
                 SmallActionChip(label = "OCR écran", isActive = false, onClick = onPickOcrRegion)
+                if (aiStatus.isLlmReady && body.isNotBlank()) {
+                    SmallActionChip(
+                        label = if (isAutoOrganizing) "IA…" else "✨ Auto-organiser",
+                        isActive = autoOrgSuggestion != null,
+                        onClick = {
+                            if (isAutoOrganizing || body.isBlank()) return@SmallActionChip
+                            isAutoOrganizing = true
+                            autoOrgError = null
+                            aiScope.launch {
+                                val res = LocalAiBridge.service.suggestOrganization(
+                                    text = body,
+                                    currentTitle = title,
+                                    options = LocalAiRequestOptions(
+                                        isSealedContext = blockedLock is CaptureWriteResult.RequiresVaultUnlock,
+                                    ),
+                                )
+                                res.onSuccess { sug ->
+                                    if (!sug.isEmpty) {
+                                        autoOrgSuggestion = sug
+                                        if (title.isBlank() && sug.title.isNotBlank()) {
+                                            onTitleChange(sug.title)
+                                        }
+                                    }
+                                }.onFailure { err ->
+                                    autoOrgError = err.message ?: "Échec de l'analyse locale"
+                                }
+                                isAutoOrganizing = false
+                            }
+                        },
+                    )
+                }
+                if (onTranslateText != null && body.isNotBlank()) {
+                    SmallActionChip(label = "Traduire", isActive = false, onClick = onTranslateText)
+                }
+            }
+        }
+
+        if (!autoOrgError.isNullOrBlank()) {
+            Text(
+                text = autoOrgError.orEmpty(),
+                style = EditorStyle().copy(fontSize = 11.sp, color = Notee.colors.error),
+            )
+        }
+
+        autoOrgSuggestion?.takeIf { !it.isEmpty }?.let { sug ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Notee.colors.insetBg)
+                    .border(0.5.dp, Notee.colors.accent.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (sug.summary.isNotBlank()) {
+                    Text(
+                        text = sug.summary,
+                        style = EditorStyle().copy(fontSize = 11.5.sp, color = Notee.colors.text),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        sug.tags.forEach { tag ->
+                            SmallActionChip(
+                                label = "#$tag",
+                                isActive = true,
+                                onClick = {
+                                    if (!body.contains("#$tag")) {
+                                        onBodyChange("$body\n#$tag")
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    SmallActionChip(
+                        label = "Appliquer",
+                        isActive = true,
+                        onClick = {
+                            if (sug.title.isNotBlank()) onTitleChange(sug.title)
+                            val header = buildString {
+                                if (sug.summary.isNotBlank()) appendLine("> ${sug.summary}")
+                                if (sug.tags.isNotEmpty()) appendLine(sug.tags.joinToString(" ") { "#$it" })
+                                appendLine()
+                            }
+                            if (header.isNotBlank()) onBodyChange(header + body)
+                            autoOrgSuggestion = null
+                        },
+                    )
+                }
             }
         }
 

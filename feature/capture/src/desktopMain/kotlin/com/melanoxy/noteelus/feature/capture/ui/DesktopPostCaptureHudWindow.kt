@@ -48,6 +48,7 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.VideoFrame
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
@@ -99,6 +100,7 @@ internal fun DesktopPostCaptureHudWindow(
     onSaveToFile: suspend (artifact: CapturedArtifact, parentWindow: java.awt.Window?) -> Boolean,
     onCopy: (CapturedArtifact) -> Unit,
     onEdit: (CapturedArtifact) -> Unit,
+    onOcrTranslate: ((CapturedArtifact.Image) -> Unit)? = null,
     onDismiss: () -> Unit,
     onConfigureWindow: () -> Unit = {},
 ) {
@@ -222,6 +224,7 @@ internal fun DesktopPostCaptureHudWindow(
                     blockedLock = null
                 },
                 onEdit = onEdit,
+                onOcrTranslate = onOcrTranslate,
                 onCopyClick = {
                     onCopy(artifact)
                     copiedToClipboard = true
@@ -264,6 +267,7 @@ internal fun DesktopPostCaptureHudContent(
     onUnlockFailed: (String) -> Unit,
     onRedirectPlain: () -> Unit,
     onEdit: (CapturedArtifact) -> Unit,
+    onOcrTranslate: ((CapturedArtifact.Image) -> Unit)? = null,
     onCopyClick: () -> Unit,
     onSaveToFileClick: () -> Unit,
     onSaveClick: () -> Unit,
@@ -391,6 +395,14 @@ internal fun DesktopPostCaptureHudContent(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 CaptureHoverTextButton(label = "Éditer", onClick = { onEdit(artifact) })
+                if (artifact is CapturedArtifact.Image && onOcrTranslate != null) {
+                    CaptureIconButton(
+                        icon = LocalTranslateIcon,
+                        iconSize = 15.dp,
+                        tooltip = "OCR & Traduire",
+                        onClick = { onOcrTranslate(artifact) },
+                    )
+                }
                 if (destKind != CaptureDestinationKind.CLIPBOARD) {
                     CaptureHoverTextButton(label = "Copier", onClick = onCopyClick)
                 }

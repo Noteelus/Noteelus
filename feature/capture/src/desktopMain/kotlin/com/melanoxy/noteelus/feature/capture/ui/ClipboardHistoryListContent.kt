@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardEntry
 import com.melanoxy.noteelus.core.platform.clipboard.ClipboardItemKind
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ClipboardPaste
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileDescription
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileSymlink
@@ -82,6 +83,7 @@ fun ClipboardHistoryListContent(
     onDeleteEntry: (ClipboardEntry) -> Unit,
     onTogglePaused: () -> Unit,
     onClearUnpinned: () -> Unit,
+    onTranslateEntry: ((ClipboardEntry) -> Unit)? = null,
     autoFocusSearch: Boolean = true,
     compact: Boolean = false,
     semanticEntryIds: Set<String> = emptySet(),
@@ -214,6 +216,11 @@ fun ClipboardHistoryListContent(
                         onInsertAtCursor = { onInsertAtCursor(entry, false) },
                         onTogglePin = { onTogglePin(entry) },
                         onDelete = { onDeleteEntry(entry) },
+                        onTranslate = onTranslateEntry?.takeIf {
+                            entry.kind == ClipboardItemKind.TEXT ||
+                                entry.kind == ClipboardItemKind.URL ||
+                                entry.kind == ClipboardItemKind.IMAGE
+                        }?.let { cb -> { cb(entry) } },
                     )
                 }
             }
@@ -299,6 +306,7 @@ private fun ClipboardEntryRow(
     onInsertAtCursor: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
+    onTranslate: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val interaction = remember { MutableInteractionSource() }
@@ -444,6 +452,9 @@ private fun ClipboardEntryRow(
         if (!compact || hovered || isSelected) {
             val iconTint = if (compact) Notee.colors.textMuted else Notee.colors.textFaded
             val rowIcons: @Composable () -> Unit = {
+                if (onTranslate != null) {
+                    rowIcon(LocalTranslateIcon, iconTint, "Traduire localement", "clipboard_row_translate_${entry.id}", onTranslate)
+                }
                 rowIcon(ActionbarIconPack.Plus, Notee.colors.accent, "Écrire au curseur", "clipboard_row_insert_${entry.id}", onInsertAtCursor)
                 rowIcon(
                     if (entry.isPinned) ActionbarIconPack.PinFilled else ActionbarIconPack.Pin,

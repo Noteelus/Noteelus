@@ -64,6 +64,7 @@ internal fun DesktopClipboardPaletteWindow(
     onCopyEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onInsertAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendToNoteelus: (ClipboardEntry) -> Unit,
+    onTranslateEntry: ((ClipboardEntry) -> Unit)? = null,
     onTogglePaused: () -> Unit,
     onUnlockApp: () -> Unit,
     onOpenClipboardUrl: (String) -> Unit = {},
@@ -158,6 +159,7 @@ internal fun DesktopClipboardPaletteWindow(
             onCopyEntry = onCopyEntry,
             onInsertAtCursor = onInsertAtCursor,
             onSendToNoteelus = onSendToNoteelus,
+            onTranslateEntry = onTranslateEntry,
             onTogglePin = { entry -> store.togglePin(entry.id) },
             onDeleteEntry = { entry -> store.delete(entry.id) },
             onTogglePaused = onTogglePaused,
@@ -201,6 +203,7 @@ internal fun DesktopClipboardPaletteContent(
     onCopyEntry: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onInsertAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendToNoteelus: (ClipboardEntry) -> Unit,
+    onTranslateEntry: ((ClipboardEntry) -> Unit)? = null,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteEntry: (ClipboardEntry) -> Unit,
     onTogglePaused: () -> Unit,
@@ -283,6 +286,12 @@ internal fun DesktopClipboardPaletteContent(
                     onDeleteEntry = onDeleteEntry,
                     onTogglePaused = onTogglePaused,
                     onClearUnpinned = onClearUnpinned,
+                    onTranslateEntry = onTranslateEntry?.let { cb ->
+                        { entry ->
+                            onDismiss()
+                            cb(entry)
+                        }
+                    },
                     autoFocusSearch = autoFocusSearch,
                     semanticEntryIds = semanticOnlyIds,
                     onHoverEnter = onHoverEnter,
@@ -329,6 +338,7 @@ internal fun handleClipboardListKeyEvent(
     onSelectIndex: (Int) -> Unit,
     onInsertAtCursor: (ClipboardEntry, plainTextOnly: Boolean) -> Unit,
     onSendToNoteelus: (ClipboardEntry) -> Unit,
+    onTranslateEntry: ((ClipboardEntry) -> Unit)? = null,
     onTogglePin: (ClipboardEntry) -> Unit,
     onDeleteEntry: (ClipboardEntry) -> Unit,
     isMacOs: Boolean = KeychainPlatformActions.isMacOs,

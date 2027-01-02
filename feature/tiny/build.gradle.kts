@@ -13,6 +13,7 @@ kotlin {
             implementation(libs.okio)
             implementation(projects.data.importing)
             implementation(projects.data.notes)
+            implementation(projects.data.localai)
             implementation(projects.feature.shell)
             implementation(projects.feature.comic)
             implementation(projects.feature.pane)

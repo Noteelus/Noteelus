@@ -100,7 +100,10 @@ import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.LocalNoteeLargeV
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeView
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeLargeViewer
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
+import com.melanoxy.noteelus.feature.shell.localai.LocalTranslatorPanel
+import com.melanoxy.noteelus.core.resources.local_ai_translator_title
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.AlertTriangle
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FolderOpen
@@ -182,6 +185,7 @@ fun TinyNoteelusScreen(
     var integrateTargets by remember { mutableStateOf<List<TinyExternalTab>?>(null) }
     var pendingCloseTabId by remember { mutableStateOf<Long?>(null) }
     var isDraggingFiles by remember { mutableStateOf(false) }
+    var showTranslatorMode by remember { mutableStateOf(false) }
 
     // Clear transient save confirmation after a brief beat
     LaunchedEffect(activeTab?.id, activeTab?.statusMessage) {
@@ -263,16 +267,23 @@ fun TinyNoteelusScreen(
             // Row 1: Unified Tab Strip (+ open file + open Noteelus / close)
             TinyTabStrip(
                 tabs = state.tabs,
-                activeTabId = activeTab?.id,
+                activeTabId = if (showTranslatorMode) null else activeTab?.id,
                 leadingInset = macTrafficLightInset,
                 isDesktop = isDesktop,
-                onSelectTab = session::selectTab,
+                onToggleTranslator = { showTranslatorMode = !showTranslatorMode },
+                onSelectTab = { id ->
+                    showTranslatorMode = false
+                    session.selectTab(id)
+                },
                 onCloseTab = ::requestCloseTab,
                 onPickMoreFiles = filePicker?.let { picker ->
                     {
                         scope.launch {
                             val picked = picker.pickFiles(IMPORTED_EXTENSIONS + COMIC_TINY_EXTENSIONS)
-                            if (picked.isNotEmpty()) session.openFiles(picked)
+                            if (picked.isNotEmpty()) {
+                                showTranslatorMode = false
+                                session.openFiles(picked)
+                            }
                         }
                     }
                 },
@@ -283,8 +294,8 @@ fun TinyNoteelusScreen(
             HorizontalDivider(thickness = 1.dp, color = Notee.colors.cardBorder)
 
             // Row 2: Slim Mode Switcher + File Actions (Save / Integrate / Integrate All)
-            // Hidden for Comic tabs since ComicReaderOverlay provides its own full YACReader HUD.
-            if (activeTab != null && activeTab.format != TinyFileFormat.Comic) {
+            // Hidden for Comic tabs or when Local Translator mode is active.
+            if (!showTranslatorMode && activeTab != null && activeTab.format != TinyFileFormat.Comic) {
                 TinyActionToolbar(
                     tab = activeTab,
                     allowSplit = allowSplit,
@@ -305,7 +316,23 @@ fun TinyNoteelusScreen(
                     .fillMaxWidth()
                     .background(Notee.colors.cardBg),
             ) {
-                if (activeTab != null) {
+                if (showTranslatorMode) {
+                    val prefill = remember(activeTab?.id, showTranslatorMode) {
+                        (activeTab?.loadState as? TinyTabLoadState.Ready)?.sourceText?.take(3_500).orEmpty()
+                    }
+                    LocalTranslatorPanel(
+                        initialSourceText = prefill,
+                        onSaveAsNote = noteRepository?.let { repo ->
+                            { title, body ->
+                                scope.launch {
+                                    val place = repo.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+                                    if (place != null) repo.importNotes(place, listOf(title to body))
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (activeTab != null) {
                     TinyTabContentStage(
                         tab = activeTab,
                         effectiveMode = if (!allowSplit && activeTab.viewMode == TinyViewMode.Split) {
@@ -429,6 +456,7 @@ private fun TinyTabStrip(
     activeTabId: Long?,
     leadingInset: Dp,
     isDesktop: Boolean,
+    onToggleTranslator: () -> Unit,
     onSelectTab: (Long) -> Unit,
     onCloseTab: (TinyExternalTab) -> Unit,
     onPickMoreFiles: (() -> Unit)?,
@@ -480,6 +508,15 @@ private fun TinyTabStrip(
         }
 
         Spacer(Modifier.width(8.dp))
+
+        if (isDesktop) {
+            TinyChromeButton(
+                label = stringResource(Res.string.local_ai_translator_title),
+                icon = LocalTranslateIcon,
+                onClick = onToggleTranslator,
+            )
+            Spacer(Modifier.width(6.dp))
+        }
 
         if (isDesktop && onOpenMainNoteelus != null) {
             TinyChromeButton(

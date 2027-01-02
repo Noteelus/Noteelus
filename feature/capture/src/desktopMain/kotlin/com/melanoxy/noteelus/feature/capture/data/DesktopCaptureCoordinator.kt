@@ -26,6 +26,8 @@ import com.melanoxy.noteelus.feature.capture.ui.CapturedArtifact
 import com.melanoxy.noteelus.feature.capture.ui.DesktopAnnotationEditorWindow
 import com.melanoxy.noteelus.feature.capture.ui.DesktopClipboardExpandedPreviewWindow
 import com.melanoxy.noteelus.feature.capture.ui.DesktopClipboardPaletteWindow
+import com.melanoxy.noteelus.data.localai.LocalAiBridge
+import com.melanoxy.noteelus.feature.capture.ui.DesktopLocalTranslatorWindow
 import com.melanoxy.noteelus.feature.capture.ui.DesktopPostCaptureHudWindow
 import com.melanoxy.noteelus.feature.capture.ui.DesktopQuickTextCaptureWindow
 import com.melanoxy.noteelus.feature.capture.ui.DesktopRegionSelectorOverlay
@@ -92,6 +94,9 @@ data class DesktopCaptureUiState(
     val quickTextInitial: String = "",
     val quickTextHiddenForOcr: Boolean = false,
     val pendingQuickTextOcr: String? = null,
+    val translatorVisible: Boolean = false,
+    val translatorInitialText: String = "",
+    val translatorAutoRun: Boolean = false,
     val selectorPurpose: CaptureOverlayPurpose? = null,
     val selectorWindows: List<CaptureWindowInfo> = emptyList(),
     val selectorScreens: List<SelectorScreenEntry> = emptyList(),
@@ -223,6 +228,7 @@ class DesktopCaptureCoordinator(
             s.clipboardPaletteVisible ||
             s.expandedClipboardEntry != null ||
             s.quickTextVisible ||
+            s.translatorVisible ||
             s.webClipVisible ||
             s.selectorPurpose != null ||
             isPreparingSelector ||
@@ -1733,6 +1739,61 @@ class DesktopCaptureCoordinator(
         }
     }
 
+    private fun openLocalTranslator(initialText: String = "", autoRun: Boolean = false) {
+        backgroundSession.onAuxiliaryOverlayOpening()
+        _uiState.update {
+            it.copy(
+                popoverVisible = false,
+                clipboardPaletteVisible = false,
+                hudArtifact = null,
+                translatorVisible = true,
+                translatorInitialText = initialText,
+                translatorAutoRun = autoRun,
+            )
+        }
+    }
+
+    private fun translateClipboardEntry(entry: ClipboardEntry) {
+        when (entry.kind) {
+            ClipboardItemKind.TEXT, ClipboardItemKind.URL -> {
+                val txt = entry.text.orEmpty().trim()
+                if (txt.isNotEmpty()) {
+                    openLocalTranslator(txt, autoRun = true)
+                }
+            }
+            ClipboardItemKind.IMAGE -> {
+                scope.launch(Dispatchers.IO) {
+                    val file = clipboardStore.imageFileOf(entry)
+                    val bytes = runCatching { file?.readBytes() }.getOrNull()
+                    if (bytes == null || bytes.isEmpty()) {
+                        showToast(-1L, "", "Image introuvable")
+                        return@launch
+                    }
+                    val extracted = LocalAiBridge.service.extractTextFromImage(bytes).getOrNull().orEmpty().trim()
+                    if (extracted.isNotEmpty()) {
+                        openLocalTranslator(extracted, autoRun = true)
+                    } else {
+                        showToast(-1L, "", "Aucun texte détecté dans l'image")
+                    }
+                }
+            }
+            ClipboardItemKind.FILES -> Unit
+        }
+    }
+
+    private fun ocrAndTranslateScreenshot(artifact: CapturedArtifact.Image) {
+        _uiState.update { it.copy(hudArtifact = null) }
+        scope.launch(Dispatchers.IO) {
+            val extracted = LocalAiBridge.service.extractTextFromImage(artifact.pngBytes).getOrNull().orEmpty().trim()
+            if (extracted.isNotEmpty()) {
+                openLocalTranslator(extracted, autoRun = true)
+            } else {
+                showToast(-1L, "", "Aucun texte détecté dans la capture")
+                endBackgroundCaptureIfIdle()
+            }
+        }
+    }
+
     private fun sendClipboardEntryToNoteelus(entry: ClipboardEntry) {
         scope.launch {
             val dest = settings.currentDestination()
@@ -2023,6 +2084,8 @@ class DesktopCaptureCoordinator(
             onCopyClipboard = ::copyClipboardEntryOnly,
             onInsertClipboardAtCursor = ::insertClipboardEntryAtCursor,
             onSendClipboardToNoteelus = ::sendClipboardEntryToNoteelus,
+            onTranslateClipboard = ::translateClipboardEntry,
+            onOpenTranslator = { openLocalTranslator() },
             onToggleClipboardPaused = { setClipboardPaused(!settings.clipboardPaused) },
             onOpenClipboardUrl = ::openClipboardUrl,
             onExpandClipboardEntry = ::openExpandedClipboardPreview,
@@ -2047,6 +2110,7 @@ class DesktopCaptureCoordinator(
             onCopyEntry = ::copyClipboardEntryOnly,
             onInsertAtCursor = ::insertClipboardEntryAtCursor,
             onSendToNoteelus = ::sendClipboardEntryToNoteelus,
+            onTranslateEntry = ::translateClipboardEntry,
             onTogglePaused = { setClipboardPaused(!settings.clipboardPaused) },
             onUnlockApp = ::openMainWindowCleanly,
             onOpenClipboardUrl = ::openClipboardUrl,
@@ -2104,6 +2168,7 @@ class DesktopCaptureCoordinator(
                 withContext(Dispatchers.IO) { DesktopAutoType.copySelectionFromPreviousTarget() }
             },
             onPickOcrRegion = { triggerOcrCapture(fromQuickText = true) },
+            onTranslateText = { text -> openLocalTranslator(text, autoRun = true) },
             onSave = { title, body, destKind ->
                 if (destKind == CaptureDestinationKind.CLIPBOARD) {
                     val content = if (title.isNotBlank()) "$title\n$body" else body
@@ -2234,6 +2299,9 @@ class DesktopCaptureCoordinator(
                 backgroundSession.onAuxiliaryOverlayOpening()
                 _uiState.update { it.copy(hudArtifact = null, editingArtifact = artifact) }
             },
+            onOcrTranslate = { imgArtifact ->
+                ocrAndTranslateScreenshot(imgArtifact)
+            },
             onDismiss = {
                 val dismissedVideo = _uiState.value.hudArtifact as? CapturedArtifact.Video
                 _uiState.update { it.copy(hudArtifact = null) }
@@ -2357,6 +2425,34 @@ class DesktopCaptureCoordinator(
                 _uiState.update { it.copy(webClipVisible = false) }
                 endBackgroundCaptureIfIdle()
             },
+        )
+
+        DesktopLocalTranslatorWindow(
+            visible = state.translatorVisible,
+            initialText = state.translatorInitialText,
+            autoTranslateOnOpen = state.translatorAutoRun,
+            appearance = appearance,
+            onSaveAsNote = { title, body ->
+                scope.launch {
+                    val dest = destinationForKind(CaptureDestinationKind.NEW_NOTE)
+                    val res = noteWriter.writeTextCapture(dest, body, title = title)
+                    if (res is CaptureWriteResult.Saved) {
+                        flushDriveInBackground()
+                        showToast(res.noteId, res.noteTitle, "Traduction enregistrée")
+                    }
+                }
+            },
+            onDismiss = {
+                _uiState.update {
+                    it.copy(
+                        translatorVisible = false,
+                        translatorInitialText = "",
+                        translatorAutoRun = false,
+                    )
+                }
+                endBackgroundCaptureIfIdle()
+            },
+            onConfigureWindow = { platform.configureOverlayWindow("Traducteur local Noteelus", isScreenOverlay = false) },
         )
 
         DesktopSilentToastWindow(

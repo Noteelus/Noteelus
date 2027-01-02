@@ -15,6 +15,8 @@ kotlin {
             implementation(projects.data.drive)
             implementation(projects.data.keychain)
             implementation(projects.data.mcp)
+            implementation(projects.data.localai)
+            implementation(projects.feature.shell)
             implementation(projects.feature.pane)
             implementation(projects.feature.editor)
             implementation(libs.kotlinx.serialization.json)

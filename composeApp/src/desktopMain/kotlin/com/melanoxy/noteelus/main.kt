@@ -103,6 +103,7 @@ import com.melanoxy.noteelus.feature.capture.data.DesktopCaptureCoordinator
 import com.melanoxy.noteelus.core.platform.MacLoginItemNative
 import com.melanoxy.noteelus.app.semantic.DesktopSemanticCoordinator
 import com.melanoxy.noteelus.app.comictranslation.DesktopComicTranslationCoordinator
+import com.melanoxy.noteelus.app.localai.DesktopLocalAiCoordinator
 import com.melanoxy.noteelus.data.mcp.BACKGROUND_ARGUMENT
 import com.melanoxy.noteelus.app.mcp.DesktopMcpCoordinator
 import com.melanoxy.noteelus.data.mcp.MCP_ARGUMENT
@@ -469,14 +470,23 @@ private fun launchDesktopApp(perfRun: PerfRun?, args: Array<String>) {
             )
         }
         if (comicTranslationCoordinator != null) {
-            DisposableEffect(comicTranslationCoordinator) {
+            val localAiCoordinator = remember(comicTranslationCoordinator) {
+                DesktopLocalAiCoordinator(
+                    comicCoordinator = comicTranslationCoordinator,
+                    scope = koin.get(),
+                )
+            }
+            DisposableEffect(comicTranslationCoordinator, localAiCoordinator) {
                 comicTranslationCoordinator.start()
+                localAiCoordinator.start()
                 val shutdownThread = Thread {
+                    localAiCoordinator.stop()
                     comicTranslationCoordinator.stop()
                 }
                 runCatching { Runtime.getRuntime().addShutdownHook(shutdownThread) }
                 onDispose {
                     runCatching { Runtime.getRuntime().removeShutdownHook(shutdownThread) }
+                    localAiCoordinator.stop()
                     comicTranslationCoordinator.stop()
                 }
             }

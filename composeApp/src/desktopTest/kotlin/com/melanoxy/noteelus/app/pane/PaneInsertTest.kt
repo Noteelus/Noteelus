@@ -447,6 +447,14 @@ class PaneInsertTest {
         ToolbarItemAction.OnStrikethroughButtonClicked, is ToolbarItemAction.OnColorTextButtonClicked,
         ToolbarItemAction.OnHighlightTextButtonClicked, ToolbarItemAction.OnRemoveSyntaxClicked, ToolbarItemAction.OnLinkButtonClicked -> emptyList()
         ToolbarItemAction.OnUndoButtonClicked, ToolbarItemAction.OnRedoButtonClicked -> emptyList()
+        // Local AI tools open assistant/translation dialogs rather than inserting a block kind
+        ToolbarItemAction.OnOpenLocalTranslatorClicked,
+        ToolbarItemAction.OnTranslateSelectionClicked,
+        ToolbarItemAction.OnTranslateEntireNoteClicked,
+        is ToolbarItemAction.OnWritingAssistClicked,
+        ToolbarItemAction.OnExtractTasksToAgendaClicked,
+        ToolbarItemAction.OnAutoOrganizeNoteClicked,
+        -> emptyList()
     }
 
     @Test
@@ -458,6 +466,8 @@ class PaneInsertTest {
             when (type) {
                 ToolbarItemAction.OnHeadingButtonClicked::class.java -> (0..3).map { ToolbarItemAction.OnHeadingButtonClicked(it) }
                 ToolbarItemAction.OnColorTextButtonClicked::class.java -> emptyList()
+                ToolbarItemAction.OnWritingAssistClicked::class.java ->
+                    com.melanoxy.noteelus.data.localai.WritingAssistAction.entries.map { ToolbarItemAction.OnWritingAssistClicked(it) }
                 // An object: the action itself
                 else -> listOf(type.getDeclaredField("INSTANCE").get(null) as ToolbarItemAction)
             }
