@@ -495,4 +495,140 @@ class ComicLibraryScrollRestoreTest {
             assertNull(buttonBoundsByText(scene, "Collection_00"), "Expected root scroll not reset to top")
         }
     }
+
+    @Test
+    fun asyncSearchResetsToTopEvenWhenPreviousFirstItemMovesDown() {
+        val cover = dummyCover()
+        // > 300 items so ComicLibraryScreen takes the async derivation path
+        val items = buildList {
+            for (i in 0 until 160) {
+                val idx = i.toString().padStart(3, '0')
+                val ts = 1_700_000_000_000L + (200 - i) * 1_000L
+                add(extItem("s_${idx}_1", "HeroSeries_$idx/T01.cbz", series = "HeroSeries_$idx", issue = "1", updatedAtMillis = ts))
+                add(extItem("s_${idx}_2", "HeroSeries_$idx/T02.cbz", series = "HeroSeries_$idx", issue = "2", updatedAtMillis = ts))
+            }
+        }
+        val owner = backOwner()
+        var setQuery: ((String) -> Unit)? = null
+
+        TestScene(width = 1100, height = 700, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                var query by remember { mutableStateOf("") }
+                setQuery = { query = it }
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                    ComicLibraryScreen(
+                        items = items,
+                        isLoading = false,
+                        searchQuery = query,
+                        onSearchQueryChange = { query = it },
+                        loadCover = { _, _ -> cover },
+                        onOpenComic = { _, _ -> },
+                        onEditMetadata = { _, _ -> },
+                        onToggleRead = { _, _ -> },
+                        onRemovePdfFromLibrary = {},
+                    )
+                }
+            }
+        }.use { scene ->
+            settleFrames(scene, count = 12, sleepMs = 25L)
+            assertNotNull(buttonBoundsByText(scene, "HeroSeries_000"), "Expected HeroSeries_000 at top initially")
+
+            // 1. Search broadly matching all 160 series, then scroll down so HeroSeries_025 is visible
+            setQuery?.invoke("HeroSeries")
+            settleFrames(scene, count = 16, sleepMs = 25L)
+            val s025 = assertNotNull(
+                scrollUntilTileFullyVisible(scene, "HeroSeries_025", maxSteps = 40),
+                "Expected HeroSeries_025 visible after scrolling search results",
+            )
+            assertTrue(s025.top >= 100f)
+            assertNull(buttonBoundsByText(scene, "HeroSeries_000"), "Expected HeroSeries_000 scrolled off-screen")
+
+            // 2. Refine search (async debounce + off-main derive) -> must land strictly at the very top (HeroSeries_000 visible!)
+            setQuery?.invoke("HeroSeries_0")
+            settleFrames(scene, count = 18, sleepMs = 25L)
+            val topAfterRefine = assertNotNull(
+                buttonBoundsByText(scene, "HeroSeries_000", maxTop = 420f),
+                "Expected refined async search to reset to the very top with HeroSeries_000 visible",
+            )
+            assertTrue(topAfterRefine.top < 360f, "Expected HeroSeries_000 near top of viewport, got top=${topAfterRefine.top}")
+
+            // 3. Scroll refined results down, then clear search -> root still starts cleanly
+            assertNotNull(scrollUntilTileFullyVisible(scene, "HeroSeries_040", maxSteps = 40))
+            assertNull(buttonBoundsByText(scene, "HeroSeries_000"))
+
+            // 4. Re-type a search that re-includes HeroSeries_000 -> must again start at top
+            setQuery?.invoke("HeroSeries_00")
+            settleFrames(scene, count = 18, sleepMs = 25L)
+            assertNotNull(
+                buttonBoundsByText(scene, "HeroSeries_000", maxTop = 420f),
+                "Expected HeroSeries_000 at top after re-typing search",
+            )
+        }
+    }
+
+    @Test
+    fun sortAndFilterChangeResetScrollToTop() {
+        val cover = dummyCover()
+        val items = buildList {
+            for (i in 0 until 60) {
+                val idx = i.toString().padStart(2, '0')
+                val ts = 1_700_000_000_000L + (100 - i) * 1_000L
+                val isRead = i % 2 == 0
+                add(
+                    extItem("f_${idx}_1", "Series_$idx/T01.cbz", series = "Series_$idx", issue = "1", updatedAtMillis = ts)
+                        .copy(progress = ComicCardProgress(pageCount = 48, seriesOverride = "Series_$idx", issueNumberOverride = "1", isRead = isRead)),
+                )
+                add(
+                    extItem("f_${idx}_2", "Series_$idx/T02.cbz", series = "Series_$idx", issue = "2", updatedAtMillis = ts)
+                        .copy(progress = ComicCardProgress(pageCount = 48, seriesOverride = "Series_$idx", issueNumberOverride = "2", isRead = isRead)),
+                )
+            }
+        }
+        val owner = backOwner()
+
+        TestScene(width = 1100, height = 700, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                var query by remember { mutableStateOf("") }
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                    ComicLibraryScreen(
+                        items = items,
+                        isLoading = false,
+                        searchQuery = query,
+                        onSearchQueryChange = { query = it },
+                        loadCover = { _, _ -> cover },
+                        onOpenComic = { _, _ -> },
+                        onEditMetadata = { _, _ -> },
+                        onToggleRead = { _, _ -> },
+                        onRemovePdfFromLibrary = {},
+                    )
+                }
+            }
+        }.use { scene ->
+            settleFrames(scene)
+            assertNotNull(buttonBoundsByText(scene, "Series_00"))
+
+            // Scroll far down past Series_00
+            assertNotNull(scrollUntilTileFullyVisible(scene, "Series_30", maxSteps = 40))
+            assertNull(buttonBoundsByText(scene, "Series_00"), "Expected Series_00 scrolled off-screen")
+
+            // Click the "Unread" / "Non lus" filter chip -> must reset to top showing first unread (Series_01)
+            val unreadChip = assertNotNull(
+                scene.boundsOf { node ->
+                    node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+                        node.boundsInRoot.top < 180f &&
+                        node.config.getOrNull(SemanticsProperties.Text)?.any {
+                            it.text.startsWith("Unread", ignoreCase = true) || it.text.startsWith("Non lus", ignoreCase = true)
+                        } == true
+                },
+                "Expected Unread/Non lus filter chip",
+            )
+            scene.clickAt(unreadChip.center.x, unreadChip.center.y)
+            settleFrames(scene)
+            val firstUnread = assertNotNull(
+                buttonBoundsByText(scene, "Series_01", maxTop = 420f),
+                "Expected Series_01 visible at top after switching filter",
+            )
+            assertTrue(firstUnread.top < 360f, "Expected Series_01 near top after filter change, got top=${firstUnread.top}")
+        }
+    }
 }

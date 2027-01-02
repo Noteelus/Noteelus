@@ -203,6 +203,9 @@ internal data class DerivedLibraryState(
     val query: String = "",
     val viewMode: ComicLibraryViewMode = ComicLibraryViewMode.SERIES,
     val folderPath: List<String> = emptyList(),
+    val filter: ComicLibraryFilter = ComicLibraryFilter.ALL,
+    val sortOrder: ComicLibrarySort = ComicLibrarySort.RECENT,
+    val semanticResultSignature: Int = 0,
     val counts: ComicLibraryCounts = ComicLibraryCounts(),
     val continueEntries: List<ComicContinueEntry> = emptyList(),
     val allSeriesGroups: List<ComicSeriesGroup> = emptyList(),
@@ -214,6 +217,20 @@ internal data class DerivedLibraryState(
     val folderReadingOrders: List<FolderReadingOrderItem> = emptyList(),
     val semanticBadgeModalityBySeriesKey: Map<String, SemanticModality> = emptyMap(),
 )
+
+private fun computeSemanticResultSignature(
+    semanticHitsBySeriesKey: Map<String, ComicSemanticHit>,
+    forceShowSemanticAsMatch: Boolean,
+): Int {
+    if (semanticHitsBySeriesKey.isEmpty() && !forceShowSemanticAsMatch) return 0
+    var h = if (forceShowSemanticAsMatch) 31 else 17
+    for ((key, hit) in semanticHitsBySeriesKey) {
+        h = 31 * h + key.hashCode()
+        h = 31 * h + (hit.score * 1000f).toInt()
+        h = 31 * h + hit.primaryModality.ordinal
+    }
+    return h
+}
 
 private fun filterMatchesItem(
     item: ComicLibraryItem,
@@ -371,6 +388,9 @@ private fun computeDerivedLibraryState(
         query = query,
         viewMode = viewMode,
         folderPath = currentFolderPath,
+        filter = filter,
+        sortOrder = sortOrder,
+        semanticResultSignature = computeSemanticResultSignature(semanticHitsBySeriesKey, forceShowSemanticAsMatch),
         counts = counts,
         continueEntries = continueEntries,
         allSeriesGroups = allSeriesGroups,
@@ -604,9 +624,6 @@ private fun ComicLibraryScreenImpl(
     var currentFolderPath by remember { mutableStateOf<List<String>>(emptyList()) }
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
     val islandState = remember { ComicLibraryFloatingIslandState() }
-    val folderGridStateStore = remember { ComicFolderGridStateStore() }
-    val flatGridState = rememberLazyGridState()
-    val searchGridState = rememberLazyGridState()
     val searchFocusRequester = remember { FocusRequester() }
     val latestSearchQuery by rememberUpdatedState(searchQuery)
     val shortcutHint = remember {
@@ -778,7 +795,17 @@ private fun ComicLibraryScreenImpl(
             null
         }
     }
-    var asyncDerived by remember { mutableStateOf(initialCachedDerived ?: DerivedLibraryState()) }
+    var asyncDerived by remember {
+        mutableStateOf(
+            initialCachedDerived ?: DerivedLibraryState(
+                query = debouncedQuery,
+                filter = filter,
+                sortOrder = sortOrder,
+                viewMode = viewMode,
+                folderPath = currentFolderPath,
+            ),
+        )
+    }
     var asyncDerivedReady by remember { mutableStateOf(initialCachedDerived != null) }
     LaunchedEffect(
         items,
@@ -871,27 +898,6 @@ private fun ComicLibraryScreenImpl(
     val isBootstrapping = isLoading || isDerivingInitial
     val derived = syncDerived ?: asyncDerived
 
-    // Keep the results grid pinned to the top while typing/clearing search or when async/semantic re-ranking lands
-    var lastSearchQueryForScroll by remember { mutableStateOf(searchQuery) }
-    LaunchedEffect(searchQuery) {
-        if (searchQuery != lastSearchQueryForScroll) {
-            lastSearchQueryForScroll = searchQuery
-            searchGridState.scrollToItem(0)
-        }
-    }
-    var lastSearchDerivedSig by remember {
-        mutableStateOf(listOf<Any?>(debouncedQuery, semanticMode, semanticHitsBySeriesKey, likeMatchLabel))
-    }
-    LaunchedEffect(derived, debouncedQuery, semanticMode, semanticHitsBySeriesKey, likeMatchLabel) {
-        val sig = listOf<Any?>(debouncedQuery, semanticMode, semanticHitsBySeriesKey, likeMatchLabel)
-        if (sig != lastSearchDerivedSig) {
-            lastSearchDerivedSig = sig
-            if (searchQuery.isNotBlank() || likeMatchLabel != null) {
-                searchGridState.scrollToItem(0)
-            }
-        }
-    }
-
     // Natural-language "comme <série>" (works 100% offline on Desktop + iPad) and hybrid semantic search
     LaunchedEffect(debouncedQuery, semanticMode, derived.allSeriesGroups, comicSemanticStats) {
         val q = debouncedQuery.trim()
@@ -968,6 +974,25 @@ private fun ComicLibraryScreenImpl(
     val effectiveViewMode = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.viewMode else viewMode
     val effectiveQuery = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.query else searchQuery
     val effectiveFolderPath = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.folderPath else currentFolderPath
+    val effectiveFilter = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.filter else filter
+    val effectiveSortOrder = if (items.size > ASYNC_DERIVE_THRESHOLD) derived.sortOrder else sortOrder
+    val effectiveSemanticSig = derived.semanticResultSignature
+    val folderGridStateStore = remember(effectiveFilter, effectiveSortOrder, displayLayout) {
+        ComicFolderGridStateStore()
+    }
+    val flatGridState = remember(effectiveFilter, effectiveSortOrder, displayLayout) {
+        LazyGridState()
+    }
+    val searchGridState = remember(
+        effectiveQuery,
+        effectiveFilter,
+        effectiveSortOrder,
+        effectiveViewMode,
+        effectiveSemanticSig,
+        displayLayout,
+    ) {
+        LazyGridState()
+    }
     val isFolderBrowseMode = effectiveViewMode == ComicLibraryViewMode.SERIES && effectiveQuery.isBlank()
     val activeGridState = when {
         effectiveQuery.isNotBlank() -> searchGridState
