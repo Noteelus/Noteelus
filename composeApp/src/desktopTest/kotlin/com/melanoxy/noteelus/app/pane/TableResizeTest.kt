@@ -24,12 +24,19 @@ import com.melanoxy.noteelus.feature.pane.LocalPaneMenuScope
 import com.melanoxy.noteelus.feature.pane.LocalPaneViewport
 import com.melanoxy.noteelus.feature.pane.PaneMenuScope
 import com.melanoxy.noteelus.feature.pane.PaneViewport
+import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTable
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableAction
+import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableCellImage
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableColumnUiState
 import com.melanoxy.noteelus.feature.pane.items.noteeTable.NoteeTableUiState
 import com.melanoxy.noteelus.testing.core.TestScene
 import kotlinx.coroutines.runBlocking
+import java.awt.Color as AwtColor
+import java.awt.image.BufferedImage
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -246,6 +253,87 @@ class TableResizeTest {
                 n.config.getOrNull(SemanticsProperties.Text)?.any { "Item_55" in it.text } == true
             }
             assertNull(offscreenAfter, "Row 55 must stay unmounted after live column resize")
+        }
+    }
+
+    @Test
+    fun cellImageAdaptsToAvailableCellSizeWhenResizedLargerAndNarrower() = runBlocking {
+        val tempFile = Files.createTempFile("noteelus-table-img-", ".png").toFile()
+        try {
+            val buffered = BufferedImage(400, 200, BufferedImage.TYPE_INT_ARGB)
+            val graphics = buffered.createGraphics()
+            graphics.color = AwtColor(40, 120, 210)
+            graphics.fillRect(0, 0, 400, 200)
+            graphics.dispose()
+            ImageIO.write(buffered, "png", tempFile)
+
+            val attached = NoteeAttachedFile(
+                alt = "Cover",
+                name = tempFile.name,
+                path = tempFile.absolutePath,
+                hasIgnoredAttributes = false,
+            )
+            var uiState by mutableStateOf(
+                NoteeTableUiState(
+                    caption = null,
+                    name = null,
+                    columns = listOf(
+                        NoteeTableColumnUiState(AnnotatedString("Cover"), NoteeTableAlignment.Left),
+                        NoteeTableColumnUiState(AnnotatedString("Title"), NoteeTableAlignment.Left),
+                    ),
+                    rows = listOf(listOf(AnnotatedString(""), AnnotatedString("Sample"))),
+                    cellImages = listOf(listOf(NoteeTableCellImage(attached, viewerIndex = 0), null)),
+                    allViewerFiles = listOf(attached),
+                )
+            )
+
+            TestScene(width = 600, height = 400, isDrawnByTheTestOnlyAtFirst = true) {
+                NoteeTheme {
+                    NoteeTable(uiState = uiState)
+                }
+            }.use { imgScene ->
+                fun imageBounds() = imgScene.boundsOf { n ->
+                    n.config.getOrNull(SemanticsProperties.TestTag) == "table_cell_image"
+                }
+
+                // Wait until Coil decodes the 400x200 image and the thumbnail adopts its ~2:1 aspect ratio
+                val deadline = System.currentTimeMillis() + 5_000L
+                var initial = imageBounds()
+                while (System.currentTimeMillis() < deadline) {
+                    imgScene.clockMillis += 16
+                    imgScene.renderFrame()
+                    initial = imageBounds()
+                    if (initial != null && initial.height < initial.width) break
+                    kotlinx.coroutines.delay(25)
+                }
+                val defaultRect = assertNotNull(initial)
+                assertTrue(defaultRect.width in 60f..74f, "Expected default width ~68px, got $defaultRect")
+                assertTrue(defaultRect.height in 28f..40f, "Expected default 2:1 height ~34px, got $defaultRect")
+
+                // Enlarge column and row -> thumbnail grows to fill available space while keeping 2:1 aspect ratio
+                uiState = uiState.copy(
+                    columnWidthsDp = listOf(260, null),
+                    rowHeightsDp = listOf(200),
+                )
+                repeat(4) { imgScene.clockMillis += 16; imgScene.renderFrame() }
+                val enlarged = assertNotNull(imageBounds())
+                assertTrue(enlarged.width > 200f, "Expected enlarged width > 200px, got $enlarged")
+                assertTrue(enlarged.height > 100f, "Expected enlarged height > 100px, got $enlarged")
+                val ratio = enlarged.width / enlarged.height
+                assertTrue(abs(ratio - 2f) < 0.15f, "Expected ~2:1 aspect ratio, got $ratio ($enlarged)")
+
+                // Narrow column -> thumbnail shrinks cleanly to fit inside the narrow cell
+                uiState = uiState.copy(
+                    columnWidthsDp = listOf(50, null),
+                    rowHeightsDp = listOf(null),
+                )
+                repeat(4) { imgScene.clockMillis += 16; imgScene.renderFrame() }
+                val narrowed = assertNotNull(imageBounds())
+                assertTrue(narrowed.width <= 36f, "Expected narrowed width <= 36px, got $narrowed")
+                assertTrue(narrowed.height < 30f, "Expected narrowed height < 30px, got $narrowed")
+            }
+        } finally {
+            tempFile.delete()
         }
     }
 }

@@ -19,17 +19,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.size.Dimension
 import coil3.size.Precision
@@ -1102,7 +1111,7 @@ private class TableMetricsCache(
                     } else {
                         val preCappedH = entry.premeasuredCappedHeights?.getOrNull(c) ?: -1
                         val measuredH = when {
-                            rowImages?.getOrNull(c) != null -> thumbH + padV
+                            rowImages?.getOrNull(c) != null -> naturalTableThumbHeightPx(contentMaxWidths[c], thumbW, thumbH) + padV
                             rowCheckboxes?.getOrNull(c) != null -> checkboxSize + padV
                             preCappedH >= 0 && contentMaxWidths[c] == maxContentWidth -> preCappedH
                             else -> {
@@ -1981,11 +1990,28 @@ private fun NoteeTableCell(
     }
 }
 
-// Fixed-size image thumbnail for table cells: avoids BoxWithConstraints/SubcomposeLayout so
-// NoteeTableCells intrinsic width/height measurement stays deterministic and O(1) across large tables.
+// Adaptive image thumbnail for table cells: uses a lightweight MeasurePolicy without
+// BoxWithConstraints/SubcomposeLayout so intrinsic width/height measurement stays deterministic
+// and O(1) across large tables, while scaling smoothly to fill available cell space.
 private val TableThumbWidth = 68.dp
 private val TableThumbHeight = 96.dp
 private val TableThumbShape = RoundedCornerShape(6.dp)
+
+private const val TABLE_THUMB_BASE_DECODE_PX = 256
+private const val TABLE_THUMB_PDF_DECODE_PX = 1024
+private const val TABLE_THUMB_MAX_DECODE_PX = 2048
+
+private fun tableThumbDecodeBucket(maxSidePx: Int): Int = when {
+    maxSidePx <= 256 -> 256
+    maxSidePx <= 512 -> 512
+    maxSidePx <= 1024 -> 1024
+    else -> TABLE_THUMB_MAX_DECODE_PX
+}
+
+private fun naturalTableThumbHeightPx(availableContentWidthPx: Int, thumbW: Int, thumbH: Int): Int {
+    if (availableContentWidthPx <= 0 || availableContentWidthPx >= thumbW) return thumbH
+    return ((availableContentWidthPx.toFloat() / thumbW) * thumbH).roundToInt().coerceAtLeast(1)
+}
 
 @Composable
 private fun TableCellThumbnail(
@@ -1993,6 +2019,43 @@ private fun TableCellThumbnail(
     onOpen: (() -> Unit)?,
 ) {
     val path = cellImage.file.path
+    val density = LocalDensity.current
+    val defaultW = with(density) { TableThumbWidth.roundToPx() }
+    val defaultH = with(density) { TableThumbHeight.roundToPx() }
+    val forPdf = LocalDrawsPdf.current
+    var decodeBucketPx by remember(path, forPdf) {
+        mutableIntStateOf(if (forPdf) TABLE_THUMB_PDF_DECODE_PX else TABLE_THUMB_BASE_DECODE_PX)
+    }
+
+    var shownPainter: androidx.compose.ui.graphics.painter.Painter? = null
+    var imageSize: Size? = null
+    if (path.isNotEmpty()) {
+        val context = LocalPlatformContext.current
+        val request = remember(context, path, decodeBucketPx, forPdf) {
+            ImageRequest.Builder(context)
+                .data(path)
+                .size(coil3.size.Size(Dimension(decodeBucketPx), Dimension(decodeBucketPx)))
+                .scale(Scale.FIT)
+                .precision(Precision.INEXACT)
+                .diskCachePolicy(CachePolicy.DISABLED)
+                .apply { if (forPdf) drawableInPdf() }
+                .build()
+        }
+        val currentPainter = rememberAsyncImagePainter(model = request)
+        val state by currentPainter.state.collectAsState()
+        PictureLoad(isLoading = state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading)
+
+        var lastSuccess by remember(path) { mutableStateOf<AsyncImagePainter.State.Success?>(null) }
+        val activeSuccess = (state as? AsyncImagePainter.State.Success) ?: lastSuccess
+        SideEffect {
+            (state as? AsyncImagePainter.State.Success)?.let { lastSuccess = it }
+        }
+        shownPainter = activeSuccess?.painter ?: currentPainter
+        imageSize = activeSuccess?.result?.image?.let { img ->
+            if (img.width > 0 && img.height > 0) Size(img.width.toFloat(), img.height.toFloat()) else null
+        }
+    }
+
     val clickModifier = if (onOpen != null) {
         Modifier
             .clickable(role = Role.Button, onClick = onOpen)
@@ -2000,38 +2063,68 @@ private fun TableCellThumbnail(
     } else {
         Modifier
     }
-    Box(
-        modifier = Modifier
-            .size(width = TableThumbWidth, height = TableThumbHeight)
-            .clip(TableThumbShape)
-            .background(Notee.colors.insetBg)
-            .border(0.5.dp, Notee.colors.borderSoft, TableThumbShape)
-            .then(clickModifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (path.isNotEmpty()) {
-            val context = LocalPlatformContext.current
-            val forPdf = LocalDrawsPdf.current
-            val request = remember(context, path, forPdf) {
-                ImageRequest.Builder(context)
-                    .data(path)
-                    .size(coil3.size.Size(Dimension(160), Dimension(224)))
-                    .scale(Scale.FIT)
-                    .precision(Precision.INEXACT)
-                    .apply { if (forPdf) drawableInPdf() }
-                    .build()
+
+    val measurePolicy = remember(defaultW, defaultH, imageSize) {
+        object : MeasurePolicy {
+            override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = defaultW
+            override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int = defaultW
+            override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+                naturalTableThumbHeightPx(width, defaultW, defaultH)
+            override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+                naturalTableThumbHeightPx(width, defaultW, defaultH)
+
+            override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+                val availW = if (constraints.hasBoundedWidth) constraints.maxWidth else defaultW
+                val availH = if (constraints.hasBoundedHeight) constraints.maxHeight else defaultH
+                if (availW <= 0 || availH <= 0 || measurables.isEmpty()) {
+                    return layout(constraints.minWidth, constraints.minHeight) {}
+                }
+                val refW = imageSize?.width ?: defaultW.toFloat()
+                val refH = imageSize?.height ?: defaultH.toFloat()
+                val scale = minOf(availW / refW, availH / refH)
+                val minW = constraints.minWidth.coerceIn(1.coerceAtMost(availW), availW)
+                val minH = constraints.minHeight.coerceIn(1.coerceAtMost(availH), availH)
+                val targetW = (refW * scale).roundToInt().coerceIn(minW, availW)
+                val targetH = (refH * scale).roundToInt().coerceIn(minH, availH)
+                val placeable = measurables[0].measure(Constraints.fixed(targetW, targetH))
+                return layout(targetW, targetH) {
+                    placeable.placeRelative(0, 0)
+                }
             }
-            val painter = rememberAsyncImagePainter(model = request)
-            val state by painter.state.collectAsState()
-            PictureLoad(isLoading = state is AsyncImagePainter.State.Empty || state is AsyncImagePainter.State.Loading)
-            Image(
-                painter = painter,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
         }
     }
+
+    Layout(
+        modifier = Modifier.onSizeChanged { size ->
+            if (!forPdf) {
+                val nextBucket = tableThumbDecodeBucket(maxOf(size.width, size.height))
+                if (nextBucket > decodeBucketPx) {
+                    decodeBucketPx = nextBucket
+                }
+            }
+        },
+        measurePolicy = measurePolicy,
+        content = {
+            Box(
+                modifier = Modifier
+                    .testTag("table_cell_image")
+                    .clip(TableThumbShape)
+                    .background(Notee.colors.insetBg)
+                    .border(0.5.dp, Notee.colors.borderSoft, TableThumbShape)
+                    .then(clickModifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (shownPainter != null) {
+                    Image(
+                        painter = shownPainter,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        },
+    )
 }
 
 // What the cells hold, as typed, and their colours: an action that changed the table changed it
