@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.core.database.converters.AccentColorConverter
 import com.melanoxy.noteelus.core.database.converters.ContainerColorConverter
 import com.melanoxy.noteelus.core.database.dao.AgendaDao
 import com.melanoxy.noteelus.core.database.dao.BorderDao
+import com.melanoxy.noteelus.core.database.dao.ComicReadingActivityDao
 import com.melanoxy.noteelus.core.database.dao.ComicReadingStateDao
 import com.melanoxy.noteelus.core.database.dao.ContainerDao
 import com.melanoxy.noteelus.core.database.dao.DocumentFileDao
@@ -50,6 +51,7 @@ import com.melanoxy.noteelus.core.database.entities.sealed.DriveDeleteForGoodEnt
 import com.melanoxy.noteelus.core.database.entities.sealed.SealedConflictEntity
 import com.melanoxy.noteelus.core.database.entities.sealed.SealedSyncEntity
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingActivityEntity
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.database.entities.space.SpaceEntity
 import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferencesEntity
@@ -87,6 +89,7 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
         AgendaGoogleTaskSyncEntity::class,
         SemanticVectorEntity::class,
         ComicReadingStateEntity::class,
+        ComicReadingActivityEntity::class,
     ],
     // 11: Spaces above containers + multi-account Drive sync scoping, migrated forward from v10 via MIGRATION_10_11.
     // 12: Public Drive share manifests + read-only « Partagés avec moi » sync tables, migrated via MIGRATION_11_12.
@@ -110,7 +113,8 @@ import com.melanoxy.noteelus.core.database.entities.userPreferences.UserPreferen
     // 30: Synced comic reading progress, bookmarks, PDF comic-library opt-in, and metadata overrides (`comic_reading_state`), migrated via MIGRATION_29_30.
     // 31: Comic favorites and rich French metadata overrides (`isFavorite`, `summaryOverride`, `writerOverride`, `pencillerOverride`, `publisherOverride`, `yearOverride`, `genreOverride`), migrated via MIGRATION_30_31.
     // 32: Synced manual explorer order manifest tracking (`explorerOrderSync`), migrated via MIGRATION_31_32.
-    version = 32,
+    // 33: Synced per-day per-device comic reading activity log (`comic_reading_activity`), migrated via MIGRATION_32_33.
+    version = 33,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 @ColumnTypeConverters(AccentColorConverter::class, ContainerColorConverter::class)
@@ -131,6 +135,7 @@ abstract class NoteeDatabase : RoomDatabase() {
     abstract fun agendaDao(): AgendaDao
     abstract fun semanticVectorDao(): SemanticVectorDao
     abstract fun comicReadingStateDao(): ComicReadingStateDao
+    abstract fun comicReadingActivityDao(): ComicReadingActivityDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT")

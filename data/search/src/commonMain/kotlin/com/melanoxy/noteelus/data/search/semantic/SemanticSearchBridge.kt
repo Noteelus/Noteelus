@@ -122,6 +122,10 @@ interface SemanticSearchService {
         mode: ComicSemanticMode = ComicSemanticMode.STORY,
         limit: Int = 12,
     ): List<ComicSimilarSeriesResult> = emptyList()
+
+    suspend fun ensureComicTaxonomyAnchors() {}
+
+    suspend fun getComicCorpusSnapshot(): ComicSemanticCorpusSnapshot = ComicSemanticCorpusSnapshot.EMPTY
 }
 
 interface SemanticController {
@@ -267,4 +271,8 @@ object SemanticSearchBridge {
         mode: ComicSemanticMode = ComicSemanticMode.STORY,
         limit: Int = 12,
     ): List<ComicSimilarSeriesResult> = service.findSimilarComicSeries(targetSeriesKey, mode, limit)
+
+    suspend fun ensureComicTaxonomyAnchors() = service.ensureComicTaxonomyAnchors()
+
+    suspend fun getComicCorpusSnapshot(): ComicSemanticCorpusSnapshot = service.getComicCorpusSnapshot()
 }

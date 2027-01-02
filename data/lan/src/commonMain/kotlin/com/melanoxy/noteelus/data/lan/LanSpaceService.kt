@@ -1913,6 +1913,9 @@ class LanSpaceService(
                     if (msg.comicStates.isNotEmpty()) {
                         comicStateRepository?.mergeRemoteDtos(msg.comicStates.map { it.toComicDto() })
                     }
+                    if (msg.comicActivity.isNotEmpty()) {
+                        comicStateRepository?.mergeRemoteActivityDtos(msg.comicActivity.map { it.toComicActivityDto() })
+                    }
                     applySnapshotOrDelta(
                         roomUuid = msg.roomUuid,
                         roomName = msg.roomName,
@@ -1932,6 +1935,9 @@ class LanSpaceService(
                 if (msg.roomUuid == session.roomUuid && msg.senderDeviceId != transport.localDeviceId) {
                     if (msg.comicStates.isNotEmpty()) {
                         comicStateRepository?.mergeRemoteDtos(msg.comicStates.map { it.toComicDto() })
+                    }
+                    if (msg.comicActivity.isNotEmpty()) {
+                        comicStateRepository?.mergeRemoteActivityDtos(msg.comicActivity.map { it.toComicActivityDto() })
                     }
                     applySnapshotOrDelta(
                         roomUuid = msg.roomUuid,
@@ -3277,6 +3283,7 @@ class LanSpaceService(
             deleted = delta.deleted,
             roomMetaUpdatedAtMillis = delta.roomMetaUpdatedAtMillis,
             comicStates = delta.comicStates,
+            comicActivity = delta.comicActivity,
         )
     }
 
@@ -3454,6 +3461,7 @@ class LanSpaceService(
             LanDeletedDto(key.first, key.second, ts)
         }
         val comicStates = comicStateRepository?.exportPlainDtos()?.map { it.toLanComicDto() }.orEmpty()
+        val comicActivity = comicStateRepository?.exportPlainActivityDtos()?.map { it.toLanComicActivityDto() }.orEmpty()
         return LanMessage.SpaceStructureDelta(
             roomUuid = space.uuid,
             roomName = space.name,
@@ -3465,6 +3473,7 @@ class LanSpaceService(
             senderDeviceId = transport.localDeviceId,
             roomMetaUpdatedAtMillis = metaLogicalTs,
             comicStates = comicStates,
+            comicActivity = comicActivity,
         )
     }
 

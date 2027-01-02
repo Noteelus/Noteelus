@@ -215,13 +215,13 @@ class ComicReaderPreferences(
         }
     }
 
-    fun loadLibraryViewMode(): ComicLibraryViewMode =
-        settings.string(KEY_LIBRARY_VIEW_MODE)?.let { raw ->
-            ComicLibraryViewMode.entries.firstOrNull { it.name == raw }
-        } ?: ComicLibraryViewMode.SERIES
+    fun loadLibraryViewMode(): ComicLibraryViewMode = ComicLibraryViewMode.SERIES
 
-    fun saveLibraryViewMode(mode: ComicLibraryViewMode) =
-        settings.setString(KEY_LIBRARY_VIEW_MODE, mode.name)
+    fun saveLibraryViewMode(mode: ComicLibraryViewMode) {
+        if (mode == ComicLibraryViewMode.SERIES) {
+            settings.setString(KEY_LIBRARY_VIEW_MODE, mode.name)
+        }
+    }
 
     fun loadLibraryDisplayLayout(): ComicLibraryDisplayLayout =
         settings.string(KEY_LIBRARY_DISPLAY_LAYOUT)?.let { raw ->

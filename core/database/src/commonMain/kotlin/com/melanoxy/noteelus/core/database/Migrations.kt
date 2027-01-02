@@ -518,3 +518,20 @@ val MIGRATION_31_32 = object : Migration(31, 32) {
         )
     }
 }
+
+val MIGRATION_32_33 = object : Migration(32, 33) {
+    override suspend fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `comic_reading_activity` (
+                `dateIso` TEXT NOT NULL,
+                `deviceId` TEXT NOT NULL,
+                `pagesRead` INTEGER NOT NULL,
+                `volumesFinished` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                PRIMARY KEY(`dateIso`, `deviceId`)
+            )
+            """.trimIndent()
+        )
+    }
+}

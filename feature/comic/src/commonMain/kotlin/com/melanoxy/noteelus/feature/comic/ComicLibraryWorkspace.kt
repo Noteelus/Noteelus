@@ -695,6 +695,7 @@ fun ComicLibraryWorkspace(
 
     val vaultState by (vault?.state ?: remember { MutableStateFlow(null) }).collectAsState()
     val comicStates by (comicStateRepository?.states ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
+    val comicReadingActivity by (comicStateRepository?.readingActivity ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val isComicStatesLoaded by (comicStateRepository?.isLoaded ?: remember { MutableStateFlow(true) }).collectAsState()
     val externalSources by (externalStore?.sources ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val externalEntries by (externalStore?.entries ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
@@ -1496,6 +1497,45 @@ fun ComicLibraryWorkspace(
             }
         }
     }
+    val latestComicLibraryItems by rememberUpdatedState(comicLibraryItems)
+    val latestSemanticIncludeInteriorPages by rememberUpdatedState(semanticIncludeInteriorPages)
+    val latestStandaloneOriginLabel by rememberUpdatedState(standaloneOriginLabel)
+    val onStartSemanticIndexCb: (() -> Unit)? = remember(
+        semanticSettings.isDesktopEngineSupported,
+        semanticSettings.isTextReady,
+        scope,
+        comicOpener,
+        externalAccess,
+    ) {
+        if (semanticSettings.isDesktopEngineSupported && semanticSettings.isTextReady) {
+            {
+                if (!SemanticSearchBridge.comicIndexProgressFlow.value.isRunning) {
+                    val itemsSnapshot = latestComicLibraryItems
+                    val entriesMap = latestExternalEntryByUniqueKey
+                    val sourcesMap = latestExternalSourceById
+                    val includeInteriors = latestSemanticIncludeInteriorPages
+                    val labelSnapshot = latestStandaloneOriginLabel
+                    semanticIndexJob?.cancel()
+                    semanticIndexJob = scope.launch(IoDispatcher) {
+                        val inputs = buildComicSemanticSeriesInputs(
+                            items = itemsSnapshot,
+                            standaloneLabel = labelSnapshot,
+                            includeInteriorPages = includeInteriors,
+                            comicOpener = comicOpener,
+                            externalAccess = externalAccess,
+                            externalEntryByUniqueKey = entriesMap,
+                            externalSourceById = sourcesMap,
+                        )
+                        SemanticSearchBridge.indexComicSeries(
+                            inputs = inputs,
+                            includeInteriorPages = includeInteriors,
+                            silentIfUpToDate = false,
+                        )
+                    }
+                }
+            }
+        } else null
+    }
     val onManageSourcesCb: () -> Unit = remember { { sourcesDialogOpen = true } }
 
     ComicLibraryScreen(
@@ -1542,10 +1582,14 @@ fun ComicLibraryWorkspace(
         onToggleHideComic = onToggleHideComicCb,
         isComicDirectlyHidden = isComicDirectlyHiddenCb,
         isComicHiddenInherited = isComicHiddenInheritedCb,
+        readingActivity = comicReadingActivity,
+        onStartSemanticIndex = onStartSemanticIndexCb,
+        isSemanticDesktopSupported = semanticSettings.isDesktopEngineSupported,
+        isSemanticTextReady = semanticSettings.isTextReady,
+        isSemanticVisionReady = semanticSettings.isVisionReady,
         modifier = modifier,
     )
 
-    val latestComicLibraryItems by rememberUpdatedState(comicLibraryItems)
     val dialogItemsKey: Any = if (isHiddenUnlocked && externalEntries.size > ASYNC_ITEMS_THRESHOLD) {
         asyncNonHiddenVersion
     } else {

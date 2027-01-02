@@ -110,6 +110,55 @@ class ComicDriveSyncTest {
     }
 
     @Test
+    fun syncsPerDeviceComicReadingActivityViaDriveWithoutDoubleCounting() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("reader@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).also { scopes += it }
+
+        val repoA = ComicStateRepository(
+            dao = dbA.comicReadingStateDao(),
+            scope = scopeA,
+            clock = SteppingClock(1_798_880_000_000L),
+            activityDao = dbA.comicReadingActivityDao(),
+            localDeviceId = "mac",
+        )
+        val repoB = ComicStateRepository(
+            dao = dbB.comicReadingStateDao(),
+            scope = scopeB,
+            clock = SteppingClock(1_798_880_005_000L),
+            activityDao = dbB.comicReadingActivityDao(),
+            localDeviceId = "ipad",
+        )
+        val syncA = ComicDriveSyncService(auth, client, dbA, repoA)
+        val syncB = ComicDriveSyncService(auth, client, dbB, repoB)
+
+        repoA.updateProgress("s1.cbz", currentPage = 6, pageCount = 48, isRead = false, bookmarks = emptyList())
+        repoB.updateProgress("s2.cbz", currentPage = 9, pageCount = 48, isRead = true, bookmarks = emptyList())
+
+        syncA.syncReadingStateOnly()
+        syncB.syncReadingStateOnly()
+        syncA.syncReadingStateOnly()
+
+        val onA = dbA.comicReadingActivityDao().getAll().associateBy { it.deviceId }
+        val onB = dbB.comicReadingActivityDao().getAll().associateBy { it.deviceId }
+        assertEquals(6, onA["mac"]?.pagesRead)
+        assertEquals(9, onA["ipad"]?.pagesRead)
+        assertEquals(1, onA["ipad"]?.volumesFinished)
+        assertEquals(onA.keys, onB.keys)
+        assertEquals(6, onB["mac"]?.pagesRead)
+        assertEquals(9, onB["ipad"]?.pagesRead)
+    }
+
+    @Test
     fun exportsImportsAndMigratesComicBackupJson() = runBlocking {
         val dbA = inMemoryNoteeDatabase().also { dbs += it }
         val dbB = inMemoryNoteeDatabase().also { dbs += it }

@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -137,6 +138,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_standalone_series
 import com.melanoxy.noteelus.core.resources.comic_library_view_folders
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
+import com.melanoxy.noteelus.core.resources.comic_library_view_stats
 import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_story
 import com.melanoxy.noteelus.core.resources.comic_semantic_badge_visual
@@ -562,6 +564,11 @@ internal fun ComicLibraryScreen(
     onToggleHideComic: ((ComicLibraryItem, Boolean) -> Unit)? = null,
     isComicDirectlyHidden: (ComicLibraryItem) -> Boolean = { it.isHidden },
     isComicHiddenInherited: (ComicLibraryItem) -> Boolean = { false },
+    readingActivity: List<com.melanoxy.noteelus.core.database.entities.comic.ComicReadingActivityEntity> = emptyList(),
+    onStartSemanticIndex: (() -> Unit)? = null,
+    isSemanticDesktopSupported: Boolean = false,
+    isSemanticTextReady: Boolean = false,
+    isSemanticVisionReady: Boolean = false,
     modifier: Modifier = Modifier,
 ) = ComicLibraryScreenImpl(
     items = items,
@@ -608,6 +615,11 @@ internal fun ComicLibraryScreen(
     onToggleHideComic = onToggleHideComic,
     isComicDirectlyHidden = isComicDirectlyHidden,
     isComicHiddenInherited = isComicHiddenInherited,
+    readingActivity = readingActivity,
+    onStartSemanticIndex = onStartSemanticIndex,
+    isSemanticDesktopSupported = isSemanticDesktopSupported,
+    isSemanticTextReady = isSemanticTextReady,
+    isSemanticVisionReady = isSemanticVisionReady,
     modifier = modifier,
 )
 
@@ -657,6 +669,11 @@ private fun ComicLibraryScreenImpl(
     onToggleHideComic: ((ComicLibraryItem, Boolean) -> Unit)? = null,
     isComicDirectlyHidden: (ComicLibraryItem) -> Boolean = { it.isHidden },
     isComicHiddenInherited: (ComicLibraryItem) -> Boolean = { false },
+    readingActivity: List<com.melanoxy.noteelus.core.database.entities.comic.ComicReadingActivityEntity> = emptyList(),
+    onStartSemanticIndex: (() -> Unit)? = null,
+    isSemanticDesktopSupported: Boolean = false,
+    isSemanticTextReady: Boolean = false,
+    isSemanticVisionReady: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
@@ -664,6 +681,8 @@ private fun ComicLibraryScreenImpl(
     var viewMode by remember(preferences) {
         mutableStateOf(preferences?.loadLibraryViewMode() ?: ComicLibraryViewMode.SERIES)
     }
+    var activeStatsDrillDown by remember { mutableStateOf<ComicStatsDrillDown?>(null) }
+    val statsOverviewListState = rememberLazyListState()
     var displayLayout by remember(preferences) {
         mutableStateOf(preferences?.loadLibraryDisplayLayout() ?: ComicLibraryDisplayLayout.GRID)
     }
@@ -723,13 +742,12 @@ private fun ComicLibraryScreenImpl(
         )
     }
     val toggleViewMode: () -> Unit = {
-        val next = if (viewMode == ComicLibraryViewMode.SERIES) {
-            ComicLibraryViewMode.GRID
-        } else {
+        val next = if (viewMode == ComicLibraryViewMode.STATS) {
             ComicLibraryViewMode.SERIES
+        } else {
+            ComicLibraryViewMode.STATS
         }
         viewMode = next
-        preferences?.saveLibraryViewMode(next)
     }
 
     val standaloneLabel = stringResource(Res.string.comic_library_standalone_series)
@@ -786,6 +804,7 @@ private fun ComicLibraryScreenImpl(
 
     val needAllSeriesGroups = items.size <= ASYNC_DERIVE_THRESHOLD ||
         debouncedQuery.isNotBlank() ||
+        viewMode == ComicLibraryViewMode.STATS ||
         readingOrderScreenOpen ||
         expandedSeriesKey != null ||
         expandedFolderSeriesKey != null ||
@@ -1369,13 +1388,22 @@ private fun ComicLibraryScreenImpl(
     }
 
     val setViewModeAndPersist: (ComicLibraryViewMode) -> Unit = { next ->
-        viewMode = next
-        preferences?.saveLibraryViewMode(next)
-        if (next == ComicLibraryViewMode.GRID) {
+        val normalized = if (next == ComicLibraryViewMode.GRID) ComicLibraryViewMode.SERIES else next
+        if (normalized == ComicLibraryViewMode.SERIES) {
+            preferences?.saveLibraryViewMode(ComicLibraryViewMode.SERIES)
+        }
+        viewMode = normalized
+        if (normalized == ComicLibraryViewMode.STATS) {
             expandedFolderSeriesKey = null
             expandedContinueSeries = null
             expandedAlbumKey = null
             expandedAlbumPlaylist = emptyList()
+        }
+    }
+
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.isNotBlank() && viewMode == ComicLibraryViewMode.STATS) {
+            viewMode = ComicLibraryViewMode.SERIES
         }
     }
 
@@ -1613,6 +1641,27 @@ private fun ComicLibraryScreenImpl(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            val statsSelected = viewMode == ComicLibraryViewMode.STATS
+                            val statsDesc = stringResource(Res.string.comic_library_view_stats)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(if (statsSelected) colors.accent.copy(alpha = if (colors.isDark) 0.24f else 0.14f) else subtlePillBg)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .semantics { contentDescription = statsDesc }
+                                    .clickable(role = Role.Button) {
+                                        setViewModeAndPersist(if (statsSelected) ComicLibraryViewMode.SERIES else ComicLibraryViewMode.STATS)
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = ComicStatsIcon,
+                                    contentDescription = null,
+                                    tint = if (statsSelected) colors.accent else colors.icon,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                             val layoutIsGrid = displayLayout == ComicLibraryDisplayLayout.GRID
                             val layoutDesc = stringResource(
                                 if (layoutIsGrid) Res.string.comic_library_view_list else Res.string.comic_library_view_grid,
@@ -1715,7 +1764,7 @@ private fun ComicLibraryScreenImpl(
                             modifier = Modifier.weight(1f).widthIn(min = 200.dp, max = 560.dp),
                         )
 
-                        // Clean segmented view toggle: Dossiers | Tous
+                        // Clean segmented view toggle: Dossiers | Stats
                         val segBg = colors.insetBg
                         val segActiveBg = if (colors.isDark) colors.menuBg else colors.cardBg
                         val segShape = RoundedCornerShape(8.dp)
@@ -1728,7 +1777,8 @@ private fun ComicLibraryScreenImpl(
                                 .padding(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val foldersSelected = viewMode == ComicLibraryViewMode.SERIES
+                            val foldersSelected = viewMode != ComicLibraryViewMode.STATS
+                            val statsSelected = viewMode == ComicLibraryViewMode.STATS
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -1749,18 +1799,18 @@ private fun ComicLibraryScreenImpl(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(if (!foldersSelected) segActiveBg else Color.Transparent)
+                                    .background(if (statsSelected) segActiveBg else Color.Transparent)
                                     .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(role = Role.Button) { setViewModeAndPersist(ComicLibraryViewMode.GRID) }
+                                    .clickable(role = Role.Button) { setViewModeAndPersist(ComicLibraryViewMode.STATS) }
                                     .padding(horizontal = 11.dp, vertical = 5.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = stringResource(Res.string.comic_library_filter_all),
-                                    color = if (!foldersSelected) colors.text else colors.textMuted,
+                                    text = stringResource(Res.string.comic_library_view_stats),
+                                    color = if (statsSelected) colors.text else colors.textMuted,
                                     maxLines = 1,
                                     softWrap = false,
-                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (!foldersSelected) FontWeight.SemiBold else FontWeight.Medium),
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (statsSelected) FontWeight.SemiBold else FontWeight.Medium),
                                 )
                             }
                         }
@@ -2274,12 +2324,14 @@ private fun ComicLibraryScreenImpl(
                 val bodyPhase = when {
                     isBootstrapping -> LibraryBodyPhase.LOADING
                     items.isEmpty() -> LibraryBodyPhase.EMPTY
-                    effectiveViewEmpty -> LibraryBodyPhase.NO_RESULTS
+                    viewMode != ComicLibraryViewMode.STATS && effectiveViewEmpty -> LibraryBodyPhase.NO_RESULTS
                     else -> LibraryBodyPhase.CONTENT
                 }
 
                 // Keep filter chips and breadcrumbs rock-solid above the content transition
-                if (bodyPhase == LibraryBodyPhase.CONTENT || bodyPhase == LibraryBodyPhase.NO_RESULTS) {
+                if (viewMode != ComicLibraryViewMode.STATS &&
+                    (bodyPhase == LibraryBodyPhase.CONTENT || bodyPhase == LibraryBodyPhase.NO_RESULTS)
+                ) {
                     filterSubBar()
                 }
 
@@ -2435,6 +2487,38 @@ private fun ComicLibraryScreenImpl(
                         }
                     }
                     LibraryBodyPhase.CONTENT -> {
+                        if (viewMode == ComicLibraryViewMode.STATS) {
+                            ComicLibraryStatsView(
+                                items = items,
+                                allSeriesGroups = derived.allSeriesGroups,
+                                readingActivity = readingActivity,
+                                loadCover = loadCover,
+                                onOpenSeries = { group ->
+                                    expandedContinueSeries = null
+                                    expandedFolderSeriesKey = null
+                                    expandedAlbumKey = null
+                                    expandedAlbumPlaylist = emptyList()
+                                    expandedSeriesKey = group.uniqueKey
+                                },
+                                onOpenAlbum = { album ->
+                                    openAlbumDetail(album, listOf(album))
+                                },
+                                onToggleFavorite = onToggleFavorite,
+                                onEditComic = { editingItem = it },
+                                onManageSources = onManageSources,
+                                onStartSemanticIndex = onStartSemanticIndex,
+                                isSemanticDesktopSupported = isSemanticDesktopSupported,
+                                isSemanticTextReady = isSemanticTextReady,
+                                isSemanticVisionReady = isSemanticVisionReady,
+                                isCompact = isCompact,
+                                bottomContentPadding = if (useMobileIsland) 96.dp else 32.dp,
+                                overviewListState = statsOverviewListState,
+                                nestedScrollConnection = if (useMobileIsland) nestedScrollConnection else null,
+                                activeDrillDown = activeStatsDrillDown,
+                                onActiveDrillDownChange = { activeStatsDrillDown = it },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
                         val gridCols = when {
                             displayLayout == ComicLibraryDisplayLayout.LIST ->
                                 if (isWideList) GridCells.Adaptive(minSize = 380.dp) else GridCells.Fixed(1)
@@ -2789,6 +2873,7 @@ private fun ComicLibraryScreenImpl(
                             }
                         }
                         }
+                        }
                     }
                     }
                 }
@@ -2809,6 +2894,10 @@ private fun ComicLibraryScreenImpl(
                     onImportComics = onImportComics,
                     onManageSources = onManageSources,
                     onLockHidden = if (isHiddenUnlocked) onLockHidden else null,
+                    onOpenStats = {
+                        setViewModeAndPersist(if (viewMode == ComicLibraryViewMode.STATS) ComicLibraryViewMode.SERIES else ComicLibraryViewMode.STATS)
+                    },
+                    statsActive = viewMode == ComicLibraryViewMode.STATS,
                 )
             }
         }
@@ -3078,7 +3167,7 @@ private fun ComicLibrarySearchField(
 }
 
 @Composable
-private fun LibraryFilterChip(
+internal fun LibraryFilterChip(
     label: String,
     active: Boolean,
     accent: Color,

@@ -85,6 +85,7 @@ import com.melanoxy.noteelus.core.resources.comic_library_sort_updated
 import com.melanoxy.noteelus.core.resources.comic_library_view_grid
 import com.melanoxy.noteelus.core.resources.comic_library_view_list
 import com.melanoxy.noteelus.core.resources.comic_library_view_folders
+import com.melanoxy.noteelus.core.resources.comic_library_view_stats
 import com.melanoxy.noteelus.core.resources.comic_reading_order_short_label
 import com.melanoxy.noteelus.core.resources.comic_sources_button
 import com.melanoxy.noteelus.core.resources.drawer_button_close
@@ -181,6 +182,8 @@ internal fun ComicLibraryFloatingIsland(
     onManageSources: (() -> Unit)?,
     onOpenReadingOrders: (() -> Unit)? = null,
     onLockHidden: (() -> Unit)? = null,
+    onOpenStats: (() -> Unit)? = null,
+    statsActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val isExpanded = state.mode != ComicIslandMode.Compact
@@ -315,6 +318,13 @@ internal fun ComicLibraryFloatingIsland(
                                 action()
                             }
                         },
+                        onOpenStats = onOpenStats?.let { action ->
+                            {
+                                state.collapse()
+                                action()
+                            }
+                        },
+                        statsActive = statsActive,
                         onCycleSort = onCycleSort,
                         onToggleDisplayLayout = onToggleDisplayLayout,
                         onToggleViewMode = onToggleViewMode,
@@ -487,6 +497,8 @@ private fun ComicActionsIslandContent(
     onManageSources: (() -> Unit)?,
     onOpenReadingOrders: (() -> Unit)? = null,
     onLockHidden: (() -> Unit)? = null,
+    onOpenStats: (() -> Unit)? = null,
+    statsActive: Boolean = false,
     onCycleSort: () -> Unit,
     onToggleDisplayLayout: () -> Unit,
     onToggleViewMode: () -> Unit,
@@ -506,7 +518,6 @@ private fun ComicActionsIslandContent(
     val layoutLabel = stringResource(
         if (layoutIsGrid) Res.string.comic_library_view_list else Res.string.comic_library_view_grid,
     )
-    val seriesActive = viewMode == ComicLibraryViewMode.SERIES
 
     Row(
         modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 8.dp),
@@ -535,6 +546,17 @@ private fun ComicActionsIslandContent(
                     label = stringResource(Res.string.comic_reading_order_short_label),
                     enabled = isInteractive,
                     onClick = onOpenReadingOrders,
+                )
+            }
+            if (onOpenStats != null) {
+                ComicIslandChip(
+                    tag = "comic_island_chip_stats",
+                    icon = ComicStatsIcon,
+                    iconTint = if (statsActive) colors.accent else colors.text,
+                    label = stringResource(Res.string.comic_library_view_stats),
+                    highlighted = statsActive,
+                    enabled = isInteractive,
+                    onClick = onOpenStats,
                 )
             }
             if (onLockHidden != null) {
@@ -572,15 +594,6 @@ private fun ComicActionsIslandContent(
                 label = layoutLabel,
                 enabled = isInteractive,
                 onClick = onToggleDisplayLayout,
-            )
-            ComicIslandChip(
-                tag = "comic_island_chip_series",
-                icon = ComicSeriesStackIcon,
-                iconTint = if (seriesActive) colors.accent else colors.text,
-                label = stringResource(Res.string.comic_library_view_folders),
-                highlighted = seriesActive,
-                enabled = isInteractive,
-                onClick = onToggleViewMode,
             )
         }
         Spacer(Modifier.width(6.dp))

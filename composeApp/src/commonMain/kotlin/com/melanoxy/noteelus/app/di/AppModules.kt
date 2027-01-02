@@ -246,8 +246,26 @@ val repositoryModule = module {
     single {
         val koinScope = this
         val appScope = get<CoroutineScope>()
+        val db = get<NoteeDatabase>()
+        @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+        val activityDeviceId = run {
+            val fromLan = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.lan.LanTransport>()
+                ?.localDeviceId?.takeIf { it.isNotBlank() }
+            if (fromLan != null) {
+                fromLan
+            } else {
+                val settings = getOrNull<DeviceSettings>()
+                val key = "comic_activity_device_id"
+                val existing = settings?.string(key)?.takeIf { it.isNotBlank() }
+                if (existing != null) existing else {
+                    val generated = kotlin.uuid.Uuid.random().toString()
+                    settings?.setString(key, generated)
+                    generated
+                }
+            }
+        }
         val repo = com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository(
-            dao = get<NoteeDatabase>().comicReadingStateDao(),
+            dao = db.comicReadingStateDao(),
             scope = appScope,
             vault = { koinScope.getOrNullIfOpen<ContainerVault>() },
             onPlainStateChanged = {
@@ -256,6 +274,8 @@ val repositoryModule = module {
             onPlainProgressChanged = {
                 koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleStateOnlySync()
             },
+            activityDao = db.comicReadingActivityDao(),
+            localDeviceId = activityDeviceId,
         )
         // Load/evict encrypted container comic state sidecars automatically on vault unlock/lock
         appScope.launch(Dispatchers.Default) {
@@ -373,11 +393,16 @@ val repositoryModule = module {
             exportSemanticVectors = {
                 @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
                 val activeHidden = if (hiddenLock?.state?.value?.isUnlocked == true) null else hiddenStore?.matcher?.value?.takeIf { !it.isEmpty }
-                val rows = koinScope.get<NoteeDatabase>().semanticVectorDao().getLiveByOwnerKind(
+                val vectorDao = koinScope.get<NoteeDatabase>().semanticVectorDao()
+                val seriesRows = vectorDao.getLiveByOwnerKind(
                     com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES,
                 ).let { raw ->
                     if (activeHidden == null) raw else raw.filterNot { activeHidden.isSemanticOwnerHidden(it.ownerUuid) }
                 }
+                val taxonomyRows = vectorDao.getLiveByOwnerKind(
+                    com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_TAXONOMY,
+                )
+                val rows = seriesRows + taxonomyRows
                 val entries = rows.mapNotNull { row ->
                     val vec = row.vectorBytes ?: return@mapNotNull null
                     com.melanoxy.noteelus.data.lan.ComicLanSemanticEntryDto(

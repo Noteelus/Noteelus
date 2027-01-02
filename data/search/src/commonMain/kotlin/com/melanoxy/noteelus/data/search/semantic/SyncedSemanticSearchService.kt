@@ -216,6 +216,18 @@ class SyncedSemanticSearchService(
         )
     }
 
+    override suspend fun getComicCorpusSnapshot(): ComicSemanticCorpusSnapshot {
+        val storyCorpus = vectorCache.getComicSimilarityCorpus(modelVersion = null, modality = SemanticModality.TEXT)
+        val visualCorpus = vectorCache.getComicSimilarityCorpus(modelVersion = null, modality = SemanticModality.IMAGE)
+        val (genreAnchors, visualAnchors) = vectorCache.getComicTaxonomyAnchors(modelVersion = null)
+        return ComicSemanticCorpusSnapshot(
+            storyCorpus = storyCorpus,
+            visualCorpus = visualCorpus,
+            genreAnchors = genreAnchors,
+            visualAnchors = visualAnchors,
+        )
+    }
+
     override fun setEnabled(enabled: Boolean) {
         settingsStore.setEnabled(enabled)
     }

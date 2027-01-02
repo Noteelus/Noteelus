@@ -179,6 +179,15 @@ data class LanComicStateDto(
 )
 
 @Serializable
+data class LanComicActivityDto(
+    val dateIso: String,
+    val deviceId: String,
+    val pagesRead: Int = 0,
+    val volumesFinished: Int = 0,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
 sealed interface LanMessage {
     @Serializable
     @SerialName("hello")
@@ -265,6 +274,7 @@ sealed interface LanMessage {
         val deleted: List<LanDeletedDto> = emptyList(),
         val roomMetaUpdatedAtMillis: Long = 0L,
         val comicStates: List<LanComicStateDto> = emptyList(),
+        val comicActivity: List<LanComicActivityDto> = emptyList(),
     ) : LanMessage
 
     @Serializable
@@ -308,6 +318,7 @@ sealed interface LanMessage {
         val senderDeviceId: String,
         val roomMetaUpdatedAtMillis: Long = 0L,
         val comicStates: List<LanComicStateDto> = emptyList(),
+        val comicActivity: List<LanComicActivityDto> = emptyList(),
     ) : LanMessage
 
     @Serializable
@@ -480,4 +491,22 @@ internal fun com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicRe
         genreOverride = genreOverride,
         updatedAt = updatedAt,
         deletedAt = deletedAt,
+    )
+
+internal fun LanComicActivityDto.toComicActivityDto() =
+    com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingActivityDto(
+        dateIso = dateIso,
+        deviceId = deviceId,
+        pagesRead = pagesRead,
+        volumesFinished = volumesFinished,
+        updatedAt = updatedAt,
+    )
+
+internal fun com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingActivityDto.toLanComicActivityDto() =
+    LanComicActivityDto(
+        dateIso = dateIso,
+        deviceId = deviceId,
+        pagesRead = pagesRead,
+        volumesFinished = volumesFinished,
+        updatedAt = updatedAt,
     )

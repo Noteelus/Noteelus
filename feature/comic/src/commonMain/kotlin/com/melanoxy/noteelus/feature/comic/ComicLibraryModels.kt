@@ -18,6 +18,7 @@ enum class ComicLibraryFilter {
 enum class ComicLibraryViewMode {
     SERIES,
     GRID,
+    STATS,
 }
 
 enum class ComicLibraryDisplayLayout {

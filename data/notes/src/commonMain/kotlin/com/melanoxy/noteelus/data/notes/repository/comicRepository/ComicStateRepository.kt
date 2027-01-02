@@ -1,6 +1,9 @@
 package com.melanoxy.noteelus.data.notes.repository.comicRepository
 
+import com.melanoxy.noteelus.core.common.formatLocalDate
+import com.melanoxy.noteelus.core.database.dao.ComicReadingActivityDao
 import com.melanoxy.noteelus.core.database.dao.ComicReadingStateDao
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingActivityEntity
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.platform.CONTENT_FINGERPRINT_KEY_PREFIX
 import com.melanoxy.noteelus.core.platform.EXTERNAL_COMIC_KEY_PREFIX
@@ -11,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
@@ -71,6 +75,15 @@ data class ComicCloudRequestDto(
 )
 
 @Serializable
+data class ComicReadingActivityDto(
+    val dateIso: String,
+    val deviceId: String,
+    val pagesRead: Int = 0,
+    val volumesFinished: Int = 0,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
 data class ComicStatesPayload(
     val schemaVersion: Int = 1,
     val items: List<ComicReadingStateDto> = emptyList(),
@@ -78,7 +91,79 @@ data class ComicStatesPayload(
     val readingOrders: List<ComicReadingOrderDto> = emptyList(),
     val cloudRequests: List<ComicCloudRequestDto> = emptyList(),
     val hiddenRules: List<ComicHiddenRuleDto> = emptyList(),
+    val readingActivity: List<ComicReadingActivityDto> = emptyList(),
 )
+
+private val ISO_DATE_REGEX = Regex("""^\d{4}-\d{2}-\d{2}$""")
+
+fun ComicReadingActivityEntity.toDto(): ComicReadingActivityDto = ComicReadingActivityDto(
+    dateIso = dateIso,
+    deviceId = deviceId,
+    pagesRead = pagesRead.coerceAtLeast(0),
+    volumesFinished = volumesFinished.coerceAtLeast(0),
+    updatedAt = updatedAt,
+)
+
+fun ComicReadingActivityDto.toEntity(): ComicReadingActivityEntity = ComicReadingActivityEntity(
+    dateIso = dateIso,
+    deviceId = deviceId,
+    pagesRead = pagesRead.coerceAtLeast(0),
+    volumesFinished = volumesFinished.coerceAtLeast(0),
+    updatedAt = updatedAt,
+)
+
+/**
+ * Pure G-Counter CRDT merge keyed by `(dateIso, deviceId)`: each device writes only its own daily
+ * bucket, so merging across devices never double-counts or loses progress.
+ */
+fun mergeComicReadingActivityDtos(
+    local: List<ComicReadingActivityDto>,
+    remote: List<ComicReadingActivityDto>,
+): List<ComicReadingActivityDto> {
+    val byKey = LinkedHashMap<Pair<String, String>, ComicReadingActivityDto>()
+    for (entry in local + remote) {
+        if (entry.dateIso.isBlank() || !ISO_DATE_REGEX.matches(entry.dateIso) || entry.deviceId.isBlank()) continue
+        val sanitized = entry.copy(
+            pagesRead = entry.pagesRead.coerceAtLeast(0),
+            volumesFinished = entry.volumesFinished.coerceAtLeast(0),
+        )
+        val key = sanitized.dateIso to sanitized.deviceId
+        val prev = byKey[key]
+        byKey[key] = if (prev == null) {
+            sanitized
+        } else {
+            ComicReadingActivityDto(
+                dateIso = sanitized.dateIso,
+                deviceId = sanitized.deviceId,
+                pagesRead = maxOf(prev.pagesRead, sanitized.pagesRead),
+                volumesFinished = maxOf(prev.volumesFinished, sanitized.volumesFinished),
+                updatedAt = maxOf(prev.updatedAt, sanitized.updatedAt),
+            )
+        }
+    }
+    return byKey.values.sortedWith(compareBy<ComicReadingActivityDto> { it.dateIso }.thenBy { it.deviceId })
+}
+
+private fun formatEpochDayUtcIso(epochDay: Long): String {
+    val z = epochDay + 719468L
+    val era = (if (z >= 0L) z else z - 146096L) / 146097L
+    val doe = (z - era * 146097L).toInt()
+    val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    val y = yoe + era * 400L
+    val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    val mp = (5 * doy + 2) / 153
+    val d = doy - (153 * mp + 2) / 5 + 1
+    val m = mp + (if (mp < 10) 3 else -9)
+    val year = y + (if (m <= 2) 1L else 0L)
+    return "${year.toString().padStart(4, '0')}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}"
+}
+
+internal fun localDayIsoOf(epochMillis: Long): String {
+    val formatted = runCatching { formatLocalDate(epochMillis, "yyyy-MM-dd") }.getOrNull()
+    if (formatted != null && ISO_DATE_REGEX.matches(formatted)) return formatted
+    val day = if (epochMillis >= 0L) epochMillis / 86_400_000L else (epochMillis - 86_399_999L) / 86_400_000L
+    return formatEpochDayUtcIso(day)
+}
 
 /**
  * Deterministic per-key Last-Write-Wins merge for portable external comic Drive backing requests.
@@ -253,11 +338,17 @@ class ComicStateRepository(
     private val clock: Clock = Clock.System,
     private val onPlainStateChanged: () -> Unit = {},
     private val onPlainProgressChanged: (() -> Unit)? = null,
+    private val activityDao: ComicReadingActivityDao? = null,
+    private val localDeviceId: String = "local",
 ) {
     private val mutex = Mutex()
     private val sealedByContainer = MutableStateFlow<Map<String, Map<String, ComicReadingStateEntity>>>(emptyMap())
     private val _isLoaded = MutableStateFlow(false)
     val isLoaded: StateFlow<Boolean> = _isLoaded.asStateFlow()
+
+    val readingActivity: StateFlow<List<ComicReadingActivityEntity>> =
+        (activityDao?.observeAll() ?: flowOf(emptyList()))
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val states: StateFlow<Map<String, ComicReadingStateEntity>> = combine(
         dao.observeActive(),
@@ -314,7 +405,21 @@ class ComicStateRepository(
     ) {
         if (storedName.isBlank()) return
         val now = clock.now().toEpochMilliseconds()
-        upsertScoped(storedName, sealedContainerUuid, isProgressOnly = true) { prev ->
+        upsertScoped(
+            storedName = storedName,
+            sealedContainerUuid = sealedContainerUuid,
+            isProgressOnly = true,
+            activityDelta = { prev, updated ->
+                val rawDelta = currentPage.coerceAtLeast(0) - (prev?.currentPage ?: 0)
+                val pagesDelta = when {
+                    rawDelta in 1..15 -> rawDelta
+                    rawDelta > 15 -> 1
+                    else -> 0
+                }
+                val volumesDelta = if (updated.isRead && prev?.isRead != true) 1 else 0
+                pagesDelta to volumesDelta
+            },
+        ) { prev ->
             (prev ?: ComicReadingStateEntity(storedName = storedName)).copy(
                 currentPage = currentPage.coerceAtLeast(0),
                 pageCount = maxOf(pageCount, prev?.pageCount ?: 0),
@@ -337,7 +442,14 @@ class ComicStateRepository(
     ) {
         if (storedName.isBlank()) return
         val now = clock.now().toEpochMilliseconds()
-        upsertScoped(storedName, sealedContainerUuid) { prev ->
+        upsertScoped(
+            storedName = storedName,
+            sealedContainerUuid = sealedContainerUuid,
+            activityDelta = { prev, updated ->
+                val volumesDelta = if (updated.isRead && prev?.isRead != true) 1 else 0
+                0 to volumesDelta
+            },
+        ) { prev ->
             val base = prev ?: ComicReadingStateEntity(storedName = storedName)
             val effectivePages = maxOf(pageCount, base.pageCount)
             base.copy(
@@ -458,9 +570,10 @@ class ComicStateRepository(
             .filter { it.deletedAt == null }
             .map { it.toDto() }
             .sortedBy { it.storedName }
+        val activity = exportPlainActivityDtos()
         return comicStateBackupJson.encodeToString(
             ComicStatesPayload.serializer(),
-            ComicStatesPayload(schemaVersion = 1, items = items),
+            ComicStatesPayload(schemaVersion = 1, items = items, readingActivity = activity),
         )
     }
 
@@ -473,17 +586,32 @@ class ComicStateRepository(
             comicStateBackupJson.decodeFromString(ComicStatesPayload.serializer(), rawJson)
         }.getOrNull() ?: return null
         val imported = payload.items.filter { it.storedName.isNotBlank() }
-        if (imported.isEmpty()) return 0
+        val importedActivity = payload.readingActivity.filter { it.dateIso.isNotBlank() && it.deviceId.isNotBlank() }
+        if (imported.isEmpty() && importedActivity.isEmpty()) return 0
 
         val changedCount = mutex.withLock {
-            val local = dao.getAll().map { it.toDto() }
-            val localByName = local.associateBy { it.storedName }
-            val merged = mergeComicStateDtos(local, imported)
-            val toUpsert = merged.filter { dto -> localByName[dto.storedName] != dto }
-            if (toUpsert.isNotEmpty()) {
-                dao.upsertAll(toUpsert.map { it.toEntity() })
+            var changed = 0
+            if (imported.isNotEmpty()) {
+                val local = dao.getAll().map { it.toDto() }
+                val localByName = local.associateBy { it.storedName }
+                val merged = mergeComicStateDtos(local, imported)
+                val toUpsert = merged.filter { dto -> localByName[dto.storedName] != dto }
+                if (toUpsert.isNotEmpty()) {
+                    dao.upsertAll(toUpsert.map { it.toEntity() })
+                    changed += toUpsert.size
+                }
             }
-            toUpsert.size
+            if (importedActivity.isNotEmpty() && activityDao != null) {
+                val localAct = activityDao.getAll().map { it.toDto() }
+                val localActByKey = localAct.associateBy { it.dateIso to it.deviceId }
+                val mergedAct = mergeComicReadingActivityDtos(localAct, importedActivity)
+                val toUpsertAct = mergedAct.filter { dto -> localActByKey[dto.dateIso to dto.deviceId] != dto }
+                if (toUpsertAct.isNotEmpty()) {
+                    activityDao.upsertAll(toUpsertAct.map { it.toEntity() })
+                    changed += toUpsertAct.size
+                }
+            }
+            changed
         }
         if (changedCount > 0) onPlainStateChanged()
         return changedCount
@@ -508,10 +636,52 @@ class ComicStateRepository(
         }
     }
 
+    suspend fun exportPlainActivityDtos(): List<ComicReadingActivityDto> =
+        activityDao?.getAll()
+            ?.map { it.toDto() }
+            ?.sortedWith(compareBy<ComicReadingActivityDto> { it.dateIso }.thenBy { it.deviceId })
+            .orEmpty()
+
+    suspend fun mergeRemoteActivityDtos(remote: List<ComicReadingActivityDto>): Boolean {
+        val daoRef = activityDao ?: return false
+        if (remote.isEmpty()) return false
+        return mutex.withLock {
+            val local = daoRef.getAll().map { it.toDto() }
+            val localByKey = local.associateBy { it.dateIso to it.deviceId }
+            val merged = mergeComicReadingActivityDtos(local, remote)
+            val toUpsert = merged.filter { dto -> localByKey[dto.dateIso to dto.deviceId] != dto }
+            if (toUpsert.isEmpty()) return@withLock false
+            daoRef.upsertAll(toUpsert.map { it.toEntity() })
+            true
+        }
+    }
+
+    private suspend fun recordPlainActivityLocked(
+        nowMillis: Long,
+        pagesDelta: Int,
+        volumesDelta: Int,
+    ) {
+        val daoRef = activityDao ?: return
+        if (pagesDelta <= 0 && volumesDelta <= 0) return
+        val day = localDayIsoOf(nowMillis)
+        val device = localDeviceId.ifBlank { "local" }
+        val prev = daoRef.getForDayAndDevice(day, device)
+        daoRef.upsert(
+            ComicReadingActivityEntity(
+                dateIso = day,
+                deviceId = device,
+                pagesRead = ((prev?.pagesRead ?: 0) + pagesDelta.coerceAtLeast(0)).coerceAtLeast(0),
+                volumesFinished = ((prev?.volumesFinished ?: 0) + volumesDelta.coerceAtLeast(0)).coerceAtLeast(0),
+                updatedAt = nowMillis,
+            ),
+        )
+    }
+
     private suspend fun upsertScoped(
         storedName: String,
         sealedContainerUuid: String?,
         isProgressOnly: Boolean = false,
+        activityDelta: ((prev: ComicReadingStateEntity?, updated: ComicReadingStateEntity) -> Pair<Int, Int>)? = null,
         transform: (ComicReadingStateEntity?) -> ComicReadingStateEntity,
     ) {
         if (sealedContainerUuid != null) {
@@ -527,6 +697,16 @@ class ComicStateRepository(
                 val prev = dao.getByStoredName(storedName)
                 val updated = transform(prev)
                 dao.upsert(updated)
+                if (activityDelta != null) {
+                    val (pagesDelta, volumesDelta) = activityDelta(prev, updated)
+                    if (pagesDelta > 0 || volumesDelta > 0) {
+                        recordPlainActivityLocked(
+                            nowMillis = if (updated.updatedAt > 0L) updated.updatedAt else clock.now().toEpochMilliseconds(),
+                            pagesDelta = pagesDelta,
+                            volumesDelta = volumesDelta,
+                        )
+                    }
+                }
                 isProgressOnly &&
                     prev != null &&
                     updated.isRead == prev.isRead &&

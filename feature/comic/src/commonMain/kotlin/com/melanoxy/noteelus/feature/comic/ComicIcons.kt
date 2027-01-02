@@ -443,6 +443,48 @@ val ComicPlusIcon: ImageVector by lazy {
     }
 }
 
+val ComicStatsIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicStats") {
+        moveTo(4f, 19.5f); lineTo(20f, 19.5f)
+        moveTo(7f, 19.5f); lineTo(7f, 13f)
+        moveTo(12f, 19.5f); lineTo(12f, 6.5f)
+        moveTo(17f, 19.5f); lineTo(17f, 10.5f)
+    }
+}
+
+val ComicSparklesIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicSparkles") {
+        moveTo(11f, 3f)
+        lineTo(12.6f, 8.4f)
+        lineTo(18f, 10f)
+        lineTo(12.6f, 11.6f)
+        lineTo(11f, 17f)
+        lineTo(9.4f, 11.6f)
+        lineTo(4f, 10f)
+        lineTo(9.4f, 8.4f)
+        close()
+        moveTo(18.5f, 14.5f)
+        lineTo(19.2f, 16.8f)
+        lineTo(21.5f, 17.5f)
+        lineTo(19.2f, 18.2f)
+        lineTo(18.5f, 20.5f)
+        lineTo(17.8f, 18.2f)
+        lineTo(15.5f, 17.5f)
+        lineTo(17.8f, 16.8f)
+        close()
+    }
+}
+
+val ComicShuffleIcon: ImageVector by lazy {
+    comicStrokeIcon("ComicShuffle") {
+        moveTo(4f, 7f); lineTo(8.5f, 7f); lineTo(15.5f, 17f); lineTo(20f, 17f)
+        moveTo(17.5f, 14.5f); lineTo(20f, 17f); lineTo(17.5f, 19.5f)
+        moveTo(4f, 17f); lineTo(8.5f, 17f); lineTo(10.8f, 13.7f)
+        moveTo(13.2f, 10.3f); lineTo(15.5f, 7f); lineTo(20f, 7f)
+        moveTo(17.5f, 4.5f); lineTo(20f, 7f); lineTo(17.5f, 9.5f)
+    }
+}
+
 internal fun comicFitIconOf(fitMode: ComicFitMode): ImageVector = when (fitMode) {
     ComicFitMode.FIT_PAGE -> ComicFitPageIcon
     ComicFitMode.FIT_WIDTH -> ComicFitWidthIcon

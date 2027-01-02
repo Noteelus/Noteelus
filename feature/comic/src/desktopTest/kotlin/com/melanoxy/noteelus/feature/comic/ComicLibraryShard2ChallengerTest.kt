@@ -1173,19 +1173,18 @@ class ComicLibraryShard2ChallengerTest {
             assertTrue(sessionCache.derivedState!!.sortedItems.isEmpty())
             assertNonBlankPng(scene.pngAtTheClock(), "screen_series_root")
 
-            // Switch to GRID mode ("All" / "Tous" segmented button in top bar)
-            val allTab = scene.boundsOf { node ->
+            // Switch to STATS mode ("Stats" segmented button in top bar)
+            val statsTab = scene.boundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
                     node.boundsInRoot.top < 70f &&
-                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.equals("All", ignoreCase = true) || it.text.equals("Tous", ignoreCase = true) } == true
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.equals("Stats", ignoreCase = true) || it.text.contains("Stat", ignoreCase = true) } == true
             }
-            assertNotNull(allTab, "Expected All/Tous view-mode toggle button")
-            scene.clickAt(allTab.center.x, allTab.center.y)
+            assertNotNull(statsTab, "Expected Stats view-mode toggle button")
+            scene.clickAt(statsTab.center.x, statsTab.center.y)
             repeat(10) { Thread.sleep(20L); scene.clockMillis += 16L; scene.renderFrame() }
-            assertEquals(ComicLibraryViewMode.GRID, sessionCache.derivedViewMode)
-            assertEquals(420, sessionCache.derivedState!!.sortedItems.size)
-            assertTrue(sessionCache.derivedState!!.browseEntries.isEmpty())
-            assertNonBlankPng(scene.pngAtTheClock(), "screen_grid_mode")
+            assertEquals(ComicLibraryViewMode.STATS, sessionCache.derivedViewMode)
+            assertTrue(sessionCache.derivedState!!.allSeriesGroups.isNotEmpty())
+            assertNonBlankPng(scene.pngAtTheClock(), "screen_stats_mode")
 
             // Switch back to SERIES mode ("Folders" / "Dossiers") and drill into Univers_0
             val foldersTab = scene.boundsOf { node ->

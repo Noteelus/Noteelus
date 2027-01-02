@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.data.search.semantic
 
 import com.melanoxy.noteelus.core.database.dao.SemanticVectorDao
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_TAXONOMY
 import com.melanoxy.noteelus.core.database.entities.semantic.SemanticVectorEntity
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.vault.ContainerVault
@@ -59,6 +60,11 @@ class SemanticVectorMemoryCache(
     private var cachedCorpusGeneration: Long = -1L
     @Volatile
     private var comicCorpora: Map<CorpusCacheKey, ComicSimilarityCorpus> = emptyMap()
+
+    private var cachedTaxonomyGeneration: Long = -1L
+    private var cachedTaxonomyModelVersion: String? = null
+    private var cachedGenreAnchors: Map<String, FloatArray> = emptyMap()
+    private var cachedVisualAnchors: Map<String, FloatArray> = emptyMap()
 
     @OptIn(ExperimentalAtomicApi::class)
     private val generation = AtomicLong(0L)
@@ -178,6 +184,44 @@ class SemanticVectorMemoryCache(
                 comicCorpora = comicCorpora + (cacheKey to corpus)
             }
             corpus
+        }
+    }
+
+    @OptIn(ExperimentalAtomicApi::class)
+    suspend fun getComicTaxonomyAnchors(
+        modelVersion: String? = null,
+    ): Pair<Map<String, FloatArray>, Map<String, FloatArray>> {
+        if (appLock?.state?.value?.isLocked == true) {
+            clearAndZero()
+            return emptyMap<String, FloatArray>() to emptyMap()
+        }
+        return mutex.withLock {
+            if (appLock?.state?.value?.isLocked == true) {
+                clearLocked()
+                return@withLock emptyMap<String, FloatArray>() to emptyMap()
+            }
+            val genNow = generation.load()
+            if (cachedTaxonomyGeneration == genNow && cachedTaxonomyModelVersion == modelVersion) {
+                return@withLock cachedGenreAnchors to cachedVisualAnchors
+            }
+            val rows = vectorDao.getLiveByOwnerKind(SEMANTIC_OWNER_COMIC_TAXONOMY)
+            val genres = LinkedHashMap<String, FloatArray>()
+            val visuals = LinkedHashMap<String, FloatArray>()
+            for (row in rows) {
+                if (modelVersion != null && row.modelVersion != modelVersion) continue
+                val bytes = row.vectorBytes ?: continue
+                val vec = runCatching { SemanticVectorCodec.dequantizeInt8(bytes) }.getOrNull() ?: continue
+                when (SemanticModality.fromWire(row.modality)) {
+                    SemanticModality.TEXT -> genres[row.ownerUuid] = vec
+                    SemanticModality.IMAGE -> visuals[row.ownerUuid] = vec
+                    else -> Unit
+                }
+            }
+            cachedTaxonomyGeneration = genNow
+            cachedTaxonomyModelVersion = modelVersion
+            cachedGenreAnchors = genres
+            cachedVisualAnchors = visuals
+            genres to visuals
         }
     }
 
@@ -320,5 +364,9 @@ class SemanticVectorMemoryCache(
         cachedAllComicGeneration = -1L
         comicCorpora = emptyMap()
         cachedCorpusGeneration = -1L
+        cachedTaxonomyGeneration = -1L
+        cachedTaxonomyModelVersion = null
+        cachedGenreAnchors = emptyMap()
+        cachedVisualAnchors = emptyMap()
     }
 }

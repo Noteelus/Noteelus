@@ -9,6 +9,7 @@ import com.melanoxy.noteelus.core.database.SEALED_ROW_TRIGGERS
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaCalendarEventCacheEntity
 import com.melanoxy.noteelus.core.database.entities.agenda.AgendaPinnedNoteEntity
 import com.melanoxy.noteelus.core.database.entities.container.ContainerEntity
+import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingActivityEntity
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.database.entities.drive.ExplorerOrderSyncEntity
 import com.melanoxy.noteelus.core.database.entities.folder.FolderEntity
@@ -786,6 +787,48 @@ class NoteeDatabaseUpgradeTest {
         assertEquals("order-file-1", stored?.fileId)
         assertEquals("rev-1", stored?.revision)
         assertEquals("""{"version":1,"spaces":["s1","s2"]}""", stored?.snapshotJson)
+        database.close()
+
+        withoutRoom { connection ->
+            connection.assertAtCurrentSchema()
+        }
+    }
+
+    @Test
+    fun aVersion32DatabaseMigratesTo33PreservingDataAndAddingComicReadingActivity() = runTest {
+        writeDatabaseFromSchema(32)
+        withoutRoom { connection ->
+            connection.execSQL("INSERT INTO space (id, uuid, name, position, creationInstant, updatedInstant) VALUES (1, 's1', 'Main', 0, 0, 0)")
+            connection.execSQL("INSERT INTO container (id, uuid, name, color, position, creationInstant, updatedInstant, spaceId) VALUES (1, 'c1', 'Work', 'Grey', 0, 0, 0, 1)")
+            connection.execSQL("INSERT INTO folder (id, uuid, name, position, creationInstant, updatedInstant, containerId) VALUES (1, 'f1', 'Notes', 0, 0, 0, 1)")
+            connection.execSQL(
+                "INSERT INTO note (id, folderId, title, content, creationInstant, updatedInstant, uuid, position, isFavorite) " +
+                    "VALUES (1, 1, 'Hello', 'World', 0, 0, 'n1', 0, 0)"
+            )
+            connection.execSQL(
+                "INSERT INTO comic_reading_state (storedName, currentPage, pageCount, isRead, lastReadAt, bookmarksJson, isComicPdf, isFavorite, updatedAt) " +
+                    "VALUES ('thorgal01.cbz', 12, 48, 0, 5000, '[]', 0, 0, 5000)"
+            )
+        }
+
+        val database = openDatabase()
+        assertEquals("Hello", database.noteDao().getNoteById(1).first()?.title)
+        assertEquals(12, database.comicReadingStateDao().getByStoredName("thorgal01.cbz")?.currentPage)
+
+        val activityDao = database.comicReadingActivityDao()
+        assertEquals(emptyList(), activityDao.getAll())
+        activityDao.upsert(
+            ComicReadingActivityEntity(
+                dateIso = "2027-01-02",
+                deviceId = "mac-1",
+                pagesRead = 34,
+                volumesFinished = 1,
+                updatedAt = 12_345L,
+            ),
+        )
+        val stored = activityDao.getForDayAndDevice("2027-01-02", "mac-1")
+        assertEquals(34, stored?.pagesRead)
+        assertEquals(1, stored?.volumesFinished)
         database.close()
 
         withoutRoom { connection ->

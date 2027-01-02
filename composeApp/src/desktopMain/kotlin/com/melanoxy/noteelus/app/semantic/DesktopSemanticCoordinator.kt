@@ -11,6 +11,7 @@ import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_COMIC_SPAC
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_IMAGE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_MODALITY_TEXT
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES
+import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_TAXONOMY
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_FILE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_NOTE
 import com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_SEALED_FILE
@@ -28,6 +29,7 @@ import com.melanoxy.noteelus.data.notes.vault.ContainerVault
 import com.melanoxy.noteelus.data.search.semantic.AgendaSemanticCandidate
 import com.melanoxy.noteelus.data.search.semantic.AgendaSemanticScores
 import com.melanoxy.noteelus.data.search.semantic.ClipboardSemanticIndex
+import com.melanoxy.noteelus.data.search.semantic.ComicSemanticCorpusSnapshot
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticEngine
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticHit
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticIndexProgress
@@ -35,6 +37,7 @@ import com.melanoxy.noteelus.data.search.semantic.ComicSemanticMode
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticSeriesInput
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticStats
 import com.melanoxy.noteelus.data.search.semantic.ComicSimilarSeriesResult
+import com.melanoxy.noteelus.data.search.semantic.ComicTaxonomy
 import com.melanoxy.noteelus.data.search.semantic.DesktopAgendaSemanticRanker
 import com.melanoxy.noteelus.data.search.semantic.DesktopSemanticIndexer
 import com.melanoxy.noteelus.data.search.semantic.DesktopSettingsSemanticIndex
@@ -560,7 +563,11 @@ class DesktopSemanticCoordinator(
                     val now = System.currentTimeMillis()
 
                     // Tombstone stale comic series keys removed from the library or belonging to another model version.
-                    val activeKeys = HashSet<String>(inputs.size * 2)
+                    // Always preserve taxonomy anchor vectors stored in the same semantic space.
+                    val activeKeys = HashSet<String>(inputs.size * 2 + ComicTaxonomy.ALL.size)
+                    for (bucket in ComicTaxonomy.ALL) {
+                        activeKeys += ComicTaxonomy.itemKeyFor(bucket)
+                    }
                     for (input in inputs) {
                         activeKeys += ComicSemanticEngine.itemKeyText(input.seriesKey)
                         if (visionReady && !input.coverPath.isNullOrBlank()) {
@@ -766,6 +773,13 @@ class DesktopSemanticCoordinator(
                         }
                     }
 
+                    val taxonomyMutated = runCatching {
+                        ensureComicTaxonomyAnchorsLocked(modelVersion, existingByKey)
+                    }.getOrDefault(false)
+                    if (taxonomyMutated) {
+                        mutated = true
+                    }
+
                     if (mutated) {
                         driveSyncService?.scheduleSync()
                     }
@@ -865,6 +879,78 @@ class DesktopSemanticCoordinator(
             visualCorpus = visualCorpus,
             mode = mode,
             limit = limit,
+        )
+    }
+
+    override suspend fun ensureComicTaxonomyAnchors() {
+        val snap = _settings.value
+        if (!snap.isTextReady) return
+        val modelVersion = snap.installedVersion ?: return
+        withContext(Dispatchers.IO) {
+            comicIndexMutex.withLock {
+                val existingByKey = vectorDao.getAllPlainForSpaceIncludingDeleted(SEMANTIC_COMIC_SPACE_UUID)
+                    .associateBy { it.itemKey }
+                val mutated = ensureComicTaxonomyAnchorsLocked(modelVersion, existingByKey)
+                if (mutated) {
+                    driveSyncService?.scheduleSync()
+                }
+            }
+        }
+    }
+
+    private suspend fun ensureComicTaxonomyAnchorsLocked(
+        modelVersion: String,
+        existingByKey: Map<String, SemanticVectorEntity>,
+    ): Boolean {
+        val upserts = ArrayList<SemanticVectorEntity>()
+        val now = System.currentTimeMillis()
+        for (bucket in ComicTaxonomy.ALL) {
+            val itemKey = ComicTaxonomy.itemKeyFor(bucket)
+            val expectedHash = ComicTaxonomy.contentHashFor(bucket, modelVersion)
+            val existing = existingByKey[itemKey]
+            val fresh = existing != null &&
+                existing.deletedAt == null &&
+                existing.modelVersion == modelVersion &&
+                existing.contentHash == expectedHash
+            if (fresh) continue
+            val vec = runCatching {
+                engine.embedQuery(bucket.anchorPrompt, task = SemanticQueryTask.SEARCH)
+            }.getOrNull() ?: continue
+            upserts += SemanticVectorEntity(
+                itemKey = itemKey,
+                ownerKind = SEMANTIC_OWNER_COMIC_TAXONOMY,
+                ownerUuid = bucket.id,
+                containerUuid = null,
+                spaceUuid = SEMANTIC_COMIC_SPACE_UUID,
+                modality = ComicTaxonomy.modalityFor(bucket).wire,
+                modelId = SEMANTIC_MODEL_ID,
+                modelVersion = modelVersion,
+                dims = vec.size,
+                contentHash = expectedHash,
+                vectorBytes = SemanticVectorCodec.quantizeInt8(vec),
+                snippet = bucket.id,
+                lineNumber = null,
+                sealedPayload = null,
+                updatedAt = now,
+                deletedAt = null,
+            )
+        }
+        if (upserts.isEmpty()) return false
+        vectorDao.upsertAll(upserts)
+        vectorCache.invalidate()
+        return true
+    }
+
+    override suspend fun getComicCorpusSnapshot(): ComicSemanticCorpusSnapshot {
+        val version = _settings.value.installedVersion
+        val storyCorpus = vectorCache.getComicSimilarityCorpus(modelVersion = version, modality = SemanticModality.TEXT)
+        val visualCorpus = vectorCache.getComicSimilarityCorpus(modelVersion = version, modality = SemanticModality.IMAGE)
+        val (genreAnchors, visualAnchors) = vectorCache.getComicTaxonomyAnchors(modelVersion = version)
+        return ComicSemanticCorpusSnapshot(
+            storyCorpus = storyCorpus,
+            visualCorpus = visualCorpus,
+            genreAnchors = genreAnchors,
+            visualAnchors = visualAnchors,
         )
     }
 

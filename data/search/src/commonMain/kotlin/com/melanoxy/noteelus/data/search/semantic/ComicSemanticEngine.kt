@@ -64,6 +64,26 @@ data class ComicVectorEntry(
 )
 
 /**
+ * Snapshot of dequantized comic similarity corpora and taxonomy anchor vectors for local,
+ * offline stats/discovery computation on Desktop, Android, and iOS.
+ */
+data class ComicSemanticCorpusSnapshot(
+    val storyCorpus: ComicSimilarityCorpus? = null,
+    val visualCorpus: ComicSimilarityCorpus? = null,
+    val genreAnchors: Map<String, FloatArray> = emptyMap(),
+    val visualAnchors: Map<String, FloatArray> = emptyMap(),
+) {
+    val hasStoryVectors: Boolean get() = (storyCorpus?.keys?.size ?: 0) > 0
+    val hasVisualVectors: Boolean get() = (visualCorpus?.keys?.size ?: 0) > 0
+    val hasGenreAnchors: Boolean get() = genreAnchors.isNotEmpty()
+    val hasVisualAnchors: Boolean get() = visualAnchors.isNotEmpty()
+
+    companion object {
+        val EMPTY = ComicSemanticCorpusSnapshot()
+    }
+}
+
+/**
  * Pre-dequantized and anisotropy-centered similarity corpus for a single comic modality
  * (`TEXT` or `IMAGE`), allowing `O(1)` target lookup and `O(N)` primitive dot products.
  */
