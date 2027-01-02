@@ -2825,6 +2825,7 @@
     <string name="comic_continue_series_progress">%1$d / %2$d read</string>
     <string name="comic_continue_resume">Resume</string>
     <string name="comic_continue_read_next">Read</string>
+    <string name="comic_continue_view_details">Details</string>
     <string name="comic_continue_mark_read">Mark as read</string>
     <string name="comic_continue_dismiss">Remove from list</string>
     <string name="comic_continue_shelf_action">Put away</string>

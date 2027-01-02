@@ -2791,6 +2791,7 @@
     <string name="comic_continue_series_progress">已读 %1$d / %2$d</string>
     <string name="comic_continue_resume">继续</string>
     <string name="comic_continue_read_next">阅读</string>
+    <string name="comic_continue_view_details">详情</string>
     <string name="comic_continue_mark_read">标为已读</string>
     <string name="comic_continue_dismiss">移除</string>
     <string name="comic_continue_shelf_action">收起</string>

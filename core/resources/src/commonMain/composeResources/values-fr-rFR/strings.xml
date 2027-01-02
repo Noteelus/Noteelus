@@ -2820,6 +2820,7 @@
     <string name="comic_continue_series_progress">%1$d / %2$d lus</string>
     <string name="comic_continue_resume">Reprendre</string>
     <string name="comic_continue_read_next">Lire</string>
+    <string name="comic_continue_view_details">Fiche</string>
     <string name="comic_continue_mark_read">Marquer lu</string>
     <string name="comic_continue_dismiss">Retirer</string>
     <string name="comic_continue_shelf_action">Écarter</string>

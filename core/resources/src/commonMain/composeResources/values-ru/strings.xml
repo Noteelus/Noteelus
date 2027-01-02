@@ -2884,6 +2884,7 @@
     <string name="comic_continue_series_progress">Прочитано %1$d / %2$d</string>
     <string name="comic_continue_resume">Продолжить</string>
     <string name="comic_continue_read_next">Читать</string>
+    <string name="comic_continue_view_details">Детали</string>
     <string name="comic_continue_mark_read">Отметить прочитанным</string>
     <string name="comic_continue_dismiss">Убрать</string>
     <string name="comic_continue_shelf_action">Убрать</string>

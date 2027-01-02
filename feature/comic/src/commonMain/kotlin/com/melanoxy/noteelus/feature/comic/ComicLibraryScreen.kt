@@ -618,6 +618,7 @@ private fun ComicLibraryScreenImpl(
     var expandedFolderSeriesKey by remember { mutableStateOf<String?>(null) }
     var expandedAlbumKey by remember { mutableStateOf<String?>(null) }
     var expandedAlbumPlaylist by remember { mutableStateOf<List<ComicLibraryItem>>(emptyList()) }
+    var expandedContinueSeries by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     var readingOrderScreenOpen by remember { mutableStateOf(false) }
     var selectedReadingOrderId by remember { mutableStateOf<String?>(null) }
     var adHocReadingOrderSeries by remember { mutableStateOf<ComicSeriesGroup?>(null) }
@@ -631,8 +632,10 @@ private fun ComicLibraryScreenImpl(
         else if (getPlatform().platformOs == PlatformOs.MAC) "⌘F" else "Ctrl+F"
     }
 
-    LaunchedEffect(expandedSeriesKey, expandedAlbumKey) {
-        if (expandedSeriesKey != null || expandedAlbumKey != null) islandState.collapse()
+    LaunchedEffect(expandedSeriesKey, expandedAlbumKey, expandedContinueSeries) {
+        if (expandedSeriesKey != null || expandedAlbumKey != null || expandedContinueSeries != null) {
+            islandState.collapse()
+        }
     }
 
     val setDisplayLayoutAndPersist: (ComicLibraryDisplayLayout) -> Unit = { next ->
@@ -726,6 +729,7 @@ private fun ComicLibraryScreenImpl(
         expandedSeriesKey != null ||
         expandedFolderSeriesKey != null ||
         expandedAlbumKey != null ||
+        expandedContinueSeries != null ||
         (viewMode == ComicLibraryViewMode.SERIES && currentFolderPath.isNotEmpty())
 
     var cachedGroupsForItems by remember(items, standaloneLabel) {
@@ -1044,6 +1048,8 @@ private fun ComicLibraryScreenImpl(
     }
     val activeSeriesGroup = remember(
         expandedAlbumItem,
+        expandedContinueSeries,
+        items,
         derived.allSeriesGroups,
         seriesGroups,
         browseEntries,
@@ -1063,6 +1069,18 @@ private fun ComicLibraryScreenImpl(
         } ?: expandedSeriesKey?.let { key ->
             seriesGroups.firstOrNull { it.uniqueKey == key }
                 ?: derived.allSeriesGroups.firstOrNull { it.uniqueKey == key }
+        } ?: expandedContinueSeries?.let { (seriesName, itemKeys) ->
+            val byKey = items.associateBy { it.uniqueKey }
+            val liveItems = itemKeys.mapNotNull { byKey[it] }
+            if (liveItems.isNotEmpty()) {
+                ComicSeriesGroup(
+                    seriesName = seriesName,
+                    isStandaloneBucket = false,
+                    items = liveItems,
+                )
+            } else {
+                null
+            }
         }
     }
     val activeSemanticKey = remember(activeSeriesGroup, derived.allSeriesGroups, expandedAlbumItem) {
@@ -1077,8 +1095,25 @@ private fun ComicLibraryScreenImpl(
     val openAlbumDetail: (ComicLibraryItem, List<ComicLibraryItem>) -> Unit = { album, playlist ->
         expandedSeriesKey = null
         expandedFolderSeriesKey = null
+        expandedContinueSeries = null
         expandedAlbumKey = album.uniqueKey
         expandedAlbumPlaylist = playlist.ifEmpty { listOf(album) }
+    }
+
+    val openContinueDetails: (ComicContinueEntry) -> Unit = { entry ->
+        updateSelectedContinue(entry.toSelection())
+        if (entry.playlist.size <= 1) {
+            openAlbumDetail(entry.item, entry.playlist)
+        } else {
+            expandedSeriesKey = null
+            expandedFolderSeriesKey = null
+            expandedAlbumKey = null
+            expandedAlbumPlaylist = emptyList()
+            val title = entry.seriesTitle
+                ?: entry.item.effectiveSeries?.trim()?.takeIf { it.isNotEmpty() }
+                ?: cleanComicDisplayTitle(entry.item.effectiveTitle)
+            expandedContinueSeries = title to entry.playlist.map { it.uniqueKey }
+        }
     }
 
     val navigateToFolder: (List<String>) -> Unit = { nextPath ->
@@ -1090,6 +1125,7 @@ private fun ComicLibraryScreenImpl(
         currentFolderPath = nextPath
         expandedFolderSeriesKey = null
         expandedSeriesKey = null
+        expandedContinueSeries = null
         expandedAlbumKey = null
         expandedAlbumPlaylist = emptyList()
     }
@@ -1116,6 +1152,7 @@ private fun ComicLibraryScreenImpl(
         preferences?.saveLibraryViewMode(next)
         if (next == ComicLibraryViewMode.GRID) {
             expandedFolderSeriesKey = null
+            expandedContinueSeries = null
             expandedAlbumKey = null
             expandedAlbumPlaylist = emptyList()
         }
@@ -1151,6 +1188,7 @@ private fun ComicLibraryScreenImpl(
         LaunchedEffect(searchFocusSignal) {
             if (searchFocusSignal > 0) {
                 expandedSeriesKey = null
+                expandedContinueSeries = null
                 expandedAlbumKey = null
                 expandedAlbumPlaylist = emptyList()
                 if (useMobileIsland) {
@@ -1212,6 +1250,7 @@ private fun ComicLibraryScreenImpl(
                 onBack = {
                     expandedSeriesKey = null
                     expandedFolderSeriesKey = null
+                    expandedContinueSeries = null
                     expandedAlbumKey = null
                     expandedAlbumPlaylist = emptyList()
                 },
@@ -1226,12 +1265,14 @@ private fun ComicLibraryScreenImpl(
                 onSearchTag = { tag ->
                     expandedSeriesKey = null
                     expandedFolderSeriesKey = null
+                    expandedContinueSeries = null
                     expandedAlbumKey = null
                     expandedAlbumPlaylist = emptyList()
                     onSearchQueryChange(tag)
                 },
                 onOpenSeries = { target ->
                     expandedFolderSeriesKey = null
+                    expandedContinueSeries = null
                     if (target.items.size == 1) {
                         openAlbumDetail(target.leadItem, listOf(target.leadItem))
                     } else {
@@ -2058,6 +2099,7 @@ private fun ComicLibraryScreenImpl(
                                             updateSelectedContinue(entry.toSelection())
                                             handleOpenComic(entry.item, entry.playlist)
                                         },
+                                        onOpenDetails = openContinueDetails,
                                         onMarkRead = { entry ->
                                             updateSelectedContinue(entry.toSelection())
                                             onToggleRead(entry.item, true)
@@ -2139,7 +2181,10 @@ private fun ComicLibraryScreenImpl(
                                                 item = entry.group.leadItem,
                                                 seriesGroup = entry.group,
                                                 loadCover = loadCover,
-                                                onClick = { expandedFolderSeriesKey = entry.uniqueKey },
+                                                onClick = {
+                                                    expandedContinueSeries = null
+                                                    expandedFolderSeriesKey = entry.uniqueKey
+                                                },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
                                             )
@@ -2173,7 +2218,10 @@ private fun ComicLibraryScreenImpl(
                                                 item = group.leadItem,
                                                 seriesGroup = group,
                                                 loadCover = loadCover,
-                                                onClick = { expandedSeriesKey = group.uniqueKey },
+                                                onClick = {
+                                                    expandedContinueSeries = null
+                                                    expandedSeriesKey = group.uniqueKey
+                                                },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
                                             )
@@ -2233,7 +2281,10 @@ private fun ComicLibraryScreenImpl(
                                                 group = entry.group,
                                                 compact = isPhoneGrid,
                                                 loadCover = loadCover,
-                                                onClick = { expandedFolderSeriesKey = entry.uniqueKey },
+                                                onClick = {
+                                                    expandedContinueSeries = null
+                                                    expandedFolderSeriesKey = entry.uniqueKey
+                                                },
                                             )
                                             is ComicBrowseEntry.Album -> ComicCoverTile(
                                                 item = entry.item,
@@ -2268,7 +2319,10 @@ private fun ComicLibraryScreenImpl(
                                                 group = group,
                                                 compact = isPhoneGrid,
                                                 loadCover = loadCover,
-                                                onClick = { expandedSeriesKey = group.uniqueKey },
+                                                onClick = {
+                                                    expandedContinueSeries = null
+                                                    expandedSeriesKey = group.uniqueKey
+                                                },
                                                 semanticBadgeLabel = semBadge,
                                             )
                                         }

@@ -2822,6 +2822,7 @@
     <string name="comic_continue_series_progress">%1$d / %2$d okundu</string>
     <string name="comic_continue_resume">Devam et</string>
     <string name="comic_continue_read_next">Oku</string>
+    <string name="comic_continue_view_details">Detay</string>
     <string name="comic_continue_mark_read">Okundu işaretle</string>
     <string name="comic_continue_dismiss">Kaldır</string>
     <string name="comic_continue_shelf_action">Kaldır</string>

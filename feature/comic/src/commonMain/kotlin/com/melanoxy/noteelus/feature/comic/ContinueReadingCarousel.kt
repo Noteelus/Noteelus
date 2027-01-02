@@ -1,6 +1,5 @@
 package com.melanoxy.noteelus.feature.comic
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8,8 +7,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,32 +73,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronLeft
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ChevronRight
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
+import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
+import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
-import com.melanoxy.noteelus.core.resources.comic_continue_back
+import com.melanoxy.noteelus.core.resources.a11y_toolbar_more
 import com.melanoxy.noteelus.core.resources.comic_continue_badge_next
 import com.melanoxy.noteelus.core.resources.comic_continue_badge_reading
-import com.melanoxy.noteelus.core.resources.comic_continue_ignore_desc
 import com.melanoxy.noteelus.core.resources.comic_continue_ignore_item_title
 import com.melanoxy.noteelus.core.resources.comic_continue_ignore_series_title
 import com.melanoxy.noteelus.core.resources.comic_continue_ignored_feedback
+import com.melanoxy.noteelus.core.resources.comic_continue_mark_read
 import com.melanoxy.noteelus.core.resources.comic_continue_next_a11y
 import com.melanoxy.noteelus.core.resources.comic_continue_pages_left
 import com.melanoxy.noteelus.core.resources.comic_continue_prev_a11y
-import com.melanoxy.noteelus.core.resources.comic_continue_put_back_desc
 import com.melanoxy.noteelus.core.resources.comic_continue_put_back_title
 import com.melanoxy.noteelus.core.resources.comic_continue_read_next
 import com.melanoxy.noteelus.core.resources.comic_continue_removed_feedback
 import com.melanoxy.noteelus.core.resources.comic_continue_resume
 import com.melanoxy.noteelus.core.resources.comic_continue_series_progress
-import com.melanoxy.noteelus.core.resources.comic_continue_shelf_action
 import com.melanoxy.noteelus.core.resources.comic_continue_swipe_put_back
 import com.melanoxy.noteelus.core.resources.comic_continue_undo
+import com.melanoxy.noteelus.core.resources.comic_continue_view_details
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
 import com.melanoxy.noteelus.core.resources.comic_drive_request_action
@@ -109,7 +110,6 @@ import com.melanoxy.noteelus.core.resources.comic_drive_waiting_disk
 import com.melanoxy.noteelus.core.resources.comic_library_continue_reading
 import com.melanoxy.noteelus.core.resources.comic_library_full_collection_heading
 import com.melanoxy.noteelus.core.resources.comic_progress_page
-import com.melanoxy.noteelus.core.resources.comic_read_badge
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -221,8 +221,10 @@ internal data class ContinueUndoBanner(
  *   centered Hero + 3 right when there are 7+ items).
  * - Deferred layout/graphicsLayer reads ensure smooth 60/120fps transitions with constant gaps,
  *   zero rubber-band wobble, and zero hover scale oscillation.
- * - Concept removal: click `Écarter` to flip the inline panel between temporary *Reposer pour
- *   l'instant* and permanent *Ignorer*, or lift the hero card upward to put it back on the shelf.
+ * - Secondary actions (`Marquer lu`, `Reposer pour l'instant`, `Ignorer`) live in a top-right
+ *   overflow menu (`…`); lifting the hero card upward also puts it back on the shelf.
+ * - The bottom action bar pairs the primary reader CTA (`Reprendre` / `Lire`) with a short
+ *   secondary CTA (`Fiche` / `Details`) to open the comic or series detail view directly.
  * - Includes an inline Undo pill so accidental removals or ignores can be reverted immediately.
  */
 @Composable
@@ -232,6 +234,7 @@ internal fun ContinueReadingCarousel(
     isCompact: Boolean,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onOpen: (ComicContinueEntry) -> Unit,
+    onOpenDetails: (ComicContinueEntry) -> Unit,
     onMarkRead: (ComicContinueEntry) -> Unit,
     onDismiss: (ComicContinueEntry) -> Unit,
     onIgnore: (ComicContinueEntry) -> Unit,
@@ -275,7 +278,6 @@ internal fun ContinueReadingCarousel(
     val scrollPos = remember { Animatable(initialIdx.toFloat()) }
     val liftPx = remember { Animatable(0f) }
     var isDragging by remember { mutableStateOf(false) }
-    var showingRemoveOptions by remember { mutableStateOf(false) }
 
     val n = entries.size
     val slotA by remember { derivedStateOf { floor(scrollPos.value).toInt() } }
@@ -291,7 +293,6 @@ internal fun ContinueReadingCarousel(
     LaunchedEffect(entries, selectedEntry) {
         if (n <= 0) {
             scrollPos.snapTo(0f)
-            showingRemoveOptions = false
             liftPx.snapTo(0f)
             return@LaunchedEffect
         }
@@ -299,7 +300,6 @@ internal fun ContinueReadingCarousel(
             scrollPos.snapTo(0f)
             val only = entries[0].toSelection()
             if (only != selectedEntry) latestOnSelectionChange(only)
-            showingRemoveOptions = false
             liftPx.snapTo(0f)
             return@LaunchedEffect
         }
@@ -322,7 +322,6 @@ internal fun ContinueReadingCarousel(
             val clampedIdx = floorMod(scrollPos.value.roundToInt(), n)
             entries.getOrNull(clampedIdx)?.let { latestOnSelectionChange(it.toSelection()) }
         }
-        showingRemoveOptions = false
         liftPx.snapTo(0f)
     }
 
@@ -333,7 +332,6 @@ internal fun ContinueReadingCarousel(
     val animateToSlot: (Int) -> Unit = remember(n, scope) {
         { targetSlot ->
             if (n > 0) {
-                showingRemoveOptions = false
                 scope.launch {
                     liftPx.snapTo(0f)
                     scrollPos.animateTo(
@@ -367,7 +365,6 @@ internal fun ContinueReadingCarousel(
     val heroBg = if (colors.isDark) colors.menuBg else colors.cardBg
     val detailsWidth = heroWidth - coverWidth
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
-    val readGreenBg = readGreen.copy(alpha = if (colors.isDark) 0.18f else 0.13f)
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val heroAccentBorder = colors.accent.copy(alpha = if (colors.isDark) 0.44f else 0.38f)
 
@@ -541,7 +538,6 @@ internal fun ContinueReadingCarousel(
                             detectHorizontalDragGestures(
                                 onDragStart = {
                                     isDragging = true
-                                    showingRemoveOptions = false
                                     scope.launch { liftPx.snapTo(0f) }
                                 },
                                 onHorizontalDrag = { _, dragAmount ->
@@ -601,9 +597,9 @@ internal fun ContinueReadingCarousel(
                         }
                     }
 
-                    val latestShowingRemove by rememberUpdatedState(showingRemoveOptions)
                     val latestEntries by rememberUpdatedState(entries)
                     val latestOnOpen by rememberUpdatedState(onOpen)
+                    val latestOnOpenDetails by rememberUpdatedState(onOpenDetails)
                     val latestOnMarkRead by rememberUpdatedState(onMarkRead)
                     val latestOnDismiss by rememberUpdatedState(onDismiss)
                     val latestOnIgnore by rememberUpdatedState(onIgnore)
@@ -627,12 +623,11 @@ internal fun ContinueReadingCarousel(
                                 heroAccentBorder = heroAccentBorder,
                                 progressTrackBg = progressTrackBg,
                                 readGreen = readGreen,
-                                readGreenBg = readGreenBg,
                                 isCompact = isCompact,
                                 isDark = colors.isDark,
                                 isActiveHero = isActiveHero,
+                                isDragging = isDragging,
                                 composeDetails = composeDetails,
-                                showRemoveOptions = isActiveHero && showingRemoveOptions,
                                 scrollPosProvider = scrollPosProvider,
                                 liftPxProvider = liftPxProvider,
                                 liftThresholdPx = liftThresholdPx,
@@ -641,12 +636,8 @@ internal fun ContinueReadingCarousel(
                                 onCardTap = {
                                     val dist = abs(slot - scrollPos.value)
                                     if (dist < 0.2f) {
-                                        if (latestShowingRemove) {
-                                            showingRemoveOptions = false
-                                        } else {
-                                            latestOnSelectionChange(entry.toSelection())
-                                            latestOnOpen(entry)
-                                        }
+                                        latestOnSelectionChange(entry.toSelection())
+                                        latestOnOpen(entry)
                                     } else {
                                         animateToSlot(slot)
                                     }
@@ -660,26 +651,23 @@ internal fun ContinueReadingCarousel(
                                         animateToSlot(slot)
                                     }
                                 },
+                                onOpenDetails = {
+                                    val dist = abs(slot - scrollPos.value)
+                                    if (dist < 0.2f) {
+                                        latestOnSelectionChange(entry.toSelection())
+                                        latestOnOpenDetails(entry)
+                                    } else {
+                                        animateToSlot(slot)
+                                    }
+                                },
                                 onMarkRead = {
                                     latestOnSelectionChange(entry.toSelection())
                                     latestOnMarkRead(entry)
                                 },
-                                onShowRemoveOptions = {
-                                    val dist = abs(slot - scrollPos.value)
-                                    if (dist >= 0.2f) animateToSlot(slot)
-                                    showingRemoveOptions = true
-                                },
-                                onPutBack = {
-                                    showingRemoveOptions = false
-                                    latestOnDismiss(entry)
-                                },
-                                onIgnore = {
-                                    showingRemoveOptions = false
-                                    latestOnIgnore(entry)
-                                },
-                                onBackFromRemove = { showingRemoveOptions = false },
+                                onPutBack = { latestOnDismiss(entry) },
+                                onIgnore = { latestOnIgnore(entry) },
                                 onVerticalLiftDrag = { dragAmount ->
-                                    if (!latestShowingRemove && abs(slot - scrollPos.value) < 0.25f) {
+                                    if (abs(slot - scrollPos.value) < 0.25f) {
                                         val next = (liftPx.value + dragAmount).coerceIn(-liftOutPx, 0f)
                                         if (next < 0f || liftPx.value < 0f) {
                                             scope.launch { liftPx.snapTo(next) }
@@ -770,10 +758,11 @@ private fun HeroEditorialPanel(
     isCompact: Boolean,
     progressTrackBg: Color,
     readGreen: Color,
-    readGreenBg: Color,
     onOpen: () -> Unit,
+    onOpenDetails: () -> Unit,
     onMarkRead: () -> Unit,
-    onShowRemoveOptions: () -> Unit,
+    onPutBack: () -> Unit,
+    onIgnore: () -> Unit,
     interactive: Boolean = true,
 ) {
     val colors = Notee.colors
@@ -788,6 +777,22 @@ private fun HeroEditorialPanel(
     } else {
         0f
     }
+
+    var menuExpanded by remember(entry.id) { mutableStateOf(false) }
+    LaunchedEffect(interactive) {
+        if (!interactive) menuExpanded = false
+    }
+    val dotsInteraction = remember(entry.id) { MutableInteractionSource() }
+    val dotsHovered by dotsInteraction.collectIsHoveredAsState()
+    val detailsInteraction = remember(entry.id) { MutableInteractionSource() }
+    val detailsHovered by detailsInteraction.collectIsHoveredAsState()
+    val moreOptionsDesc = stringResource(Res.string.a11y_toolbar_more)
+    val markReadLabel = stringResource(Res.string.comic_continue_mark_read)
+    val putBackLabel = stringResource(Res.string.comic_continue_put_back_title)
+    val ignoreLabel = stringResource(
+        if (entry.seriesTotalCount > 1) Res.string.comic_continue_ignore_series_title
+        else Res.string.comic_continue_ignore_item_title,
+    )
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -820,19 +825,55 @@ private fun HeroEditorialPanel(
                     ),
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = stringResource(Res.string.comic_continue_shelf_action),
-                    color = colors.textMuted,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(colors.insetBg.copy(alpha = if (colors.isDark) 0.7f else 0.9f))
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(enabled = interactive, role = Role.Button, onClick = onShowRemoveOptions)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                Box {
+                    val dotsBg = if (colors.isDark) {
+                        Color.White.copy(alpha = if (menuExpanded || dotsHovered) 0.13f else 0.06f)
+                    } else {
+                        if (menuExpanded || dotsHovered) colors.insetBg else colors.insetBgSoft
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(if (isCompact) 26.dp else 28.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(dotsBg)
+                            .hoverable(dotsInteraction)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .semantics { contentDescription = moreOptionsDesc }
+                            .clickable(enabled = interactive, role = Role.Button) { menuExpanded = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ActionbarIconPack.Dots,
+                            contentDescription = null,
+                            tint = if (menuExpanded || dotsHovered) colors.text else colors.textMuted,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    NoteeMenu(
+                        expanded = menuExpanded && interactive,
+                        onDismissRequest = { menuExpanded = false },
+                        entries = listOf(
+                            NoteeMenuEntry.Action(
+                                label = markReadLabel,
+                                icon = ComicCheckIcon,
+                                iconTint = readGreen,
+                                onClick = onMarkRead,
+                            ),
+                            NoteeMenuEntry.Divider,
+                            NoteeMenuEntry.Action(
+                                label = putBackLabel,
+                                icon = NoteeIconPack.X,
+                                onClick = onPutBack,
+                            ),
+                            NoteeMenuEntry.Action(
+                                label = ignoreLabel,
+                                icon = ComicEyeOffIcon,
+                                isDestructive = true,
+                                onClick = onIgnore,
+                            ),
+                        ),
+                    )
+                }
             }
 
             Text(
@@ -974,6 +1015,7 @@ private fun HeroEditorialPanel(
                         else -> stringResource(Res.string.comic_continue_read_next)
                     }
                     Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -990,6 +1032,7 @@ private fun HeroEditorialPanel(
                             color = colors.onAccent,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             style = NoteeStyle().copy(
                                 fontSize = if (isCompact) 12.sp else 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -997,26 +1040,34 @@ private fun HeroEditorialPanel(
                         )
                     }
                 }
+                val detailsShape = RoundedCornerShape(9.dp)
+                val detailsBg = if (colors.isDark) {
+                    Color.White.copy(alpha = if (detailsHovered) 0.14f else 0.08f)
+                } else {
+                    if (detailsHovered) colors.insetBg else colors.insetBgSoft
+                }
                 Row(
                     modifier = Modifier
                         .height(if (isCompact) 30.dp else 34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(readGreenBg)
+                        .clip(detailsShape)
+                        .background(detailsBg)
+                        .border(1.dp, colors.cardBorder, detailsShape)
+                        .hoverable(detailsInteraction)
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable(enabled = interactive, role = Role.Button, onClick = onMarkRead)
+                        .clickable(enabled = interactive, role = Role.Button, onClick = onOpenDetails)
                         .padding(horizontal = if (isCompact) 10.dp else 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
-                        imageVector = ComicCheckIcon,
+                        imageVector = ComicInfoIcon,
                         contentDescription = null,
-                        tint = readGreen,
+                        tint = colors.textMuted,
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
-                        text = stringResource(Res.string.comic_read_badge),
-                        color = readGreen,
+                        text = stringResource(Res.string.comic_continue_view_details),
+                        color = colors.text,
                         maxLines = 1,
                         softWrap = false,
                         style = NoteeStyle().copy(
@@ -1026,115 +1077,6 @@ private fun HeroEditorialPanel(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HeroRemoveOptionsPanel(
-    entry: ComicContinueEntry,
-    isCompact: Boolean,
-    onPutBack: () -> Unit,
-    onIgnore: () -> Unit,
-    onBack: () -> Unit,
-) {
-    val colors = Notee.colors
-    val isSeries = entry.seriesTotalCount > 1
-    val optionShape = RoundedCornerShape(10.dp)
-    val label = entry.seriesTitle ?: cleanComicDisplayTitle(entry.item.effectiveTitle)
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)) {
-            Text(
-                text = label,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = NoteeStyle().copy(
-                    fontSize = if (isCompact) 12.5.sp else 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(optionShape)
-                    .background(colors.insetBg)
-                    .border(1.dp, colors.cardBorder, optionShape)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(role = Role.Button, onClick = onPutBack)
-                    .padding(horizontal = 11.dp, vertical = if (isCompact) 7.dp else 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.comic_continue_put_back_title),
-                    color = colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = if (isCompact) 11.5.sp else 12.5.sp, fontWeight = FontWeight.SemiBold),
-                )
-                Text(
-                    text = stringResource(Res.string.comic_continue_put_back_desc),
-                    color = colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 10.5.sp),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(optionShape)
-                    .background(colors.error.copy(alpha = if (colors.isDark) 0.12f else 0.08f))
-                    .border(1.dp, colors.error.copy(alpha = 0.28f), optionShape)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(role = Role.Button, onClick = onIgnore)
-                    .padding(horizontal = 11.dp, vertical = if (isCompact) 7.dp else 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(
-                        if (isSeries) Res.string.comic_continue_ignore_series_title
-                        else Res.string.comic_continue_ignore_item_title,
-                    ),
-                    color = colors.error,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = if (isCompact) 11.5.sp else 12.5.sp, fontWeight = FontWeight.SemiBold),
-                )
-                Text(
-                    text = stringResource(Res.string.comic_continue_ignore_desc),
-                    color = colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 10.5.sp),
-                )
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button, onClick = onBack)
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-        ) {
-            Icon(
-                imageVector = ActionbarIconPack.ChevronLeft,
-                contentDescription = null,
-                tint = colors.textMuted,
-                modifier = Modifier.size(13.dp),
-            )
-            Text(
-                text = stringResource(Res.string.comic_continue_back),
-                color = colors.textMuted,
-                style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
-            )
         }
     }
 }
@@ -1152,12 +1094,11 @@ private fun CarouselSlotCard(
     heroAccentBorder: Color,
     progressTrackBg: Color,
     readGreen: Color,
-    readGreenBg: Color,
     isCompact: Boolean,
     isDark: Boolean,
     isActiveHero: Boolean,
+    isDragging: Boolean,
     composeDetails: Boolean,
-    showRemoveOptions: Boolean,
     scrollPosProvider: () -> Float,
     liftPxProvider: () -> Float,
     liftThresholdPx: Float,
@@ -1165,11 +1106,10 @@ private fun CarouselSlotCard(
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onCardTap: () -> Unit,
     onOpen: () -> Unit,
+    onOpenDetails: () -> Unit,
     onMarkRead: () -> Unit,
-    onShowRemoveOptions: () -> Unit,
     onPutBack: () -> Unit,
     onIgnore: () -> Unit,
-    onBackFromRemove: () -> Unit,
     onVerticalLiftDrag: (Float) -> Unit,
     onVerticalLiftEnd: () -> Unit,
     onVerticalLiftCancel: () -> Unit,
@@ -1391,26 +1331,13 @@ private fun CarouselSlotCard(
                         isCompact = isCompact,
                         progressTrackBg = progressTrackBg,
                         readGreen = readGreen,
-                        readGreenBg = readGreenBg,
                         onOpen = onOpen,
+                        onOpenDetails = onOpenDetails,
                         onMarkRead = onMarkRead,
-                        onShowRemoveOptions = onShowRemoveOptions,
-                        interactive = isActiveHero,
+                        onPutBack = onPutBack,
+                        onIgnore = onIgnore,
+                        interactive = isActiveHero && !isDragging,
                     )
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = showRemoveOptions,
-                        enter = fadeIn(tween(150)),
-                        exit = fadeOut(tween(120)),
-                        modifier = Modifier.fillMaxSize().background(heroBg),
-                    ) {
-                        HeroRemoveOptionsPanel(
-                            entry = entry,
-                            isCompact = isCompact,
-                            onPutBack = onPutBack,
-                            onIgnore = onIgnore,
-                            onBack = onBackFromRemove,
-                        )
-                    }
                 }
             }
         }

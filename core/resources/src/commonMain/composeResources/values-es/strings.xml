@@ -2822,6 +2822,7 @@
     <string name="comic_continue_series_progress">%1$d / %2$d leídos</string>
     <string name="comic_continue_resume">Reanudar</string>
     <string name="comic_continue_read_next">Leer</string>
+    <string name="comic_continue_view_details">Ficha</string>
     <string name="comic_continue_mark_read">Marcar leído</string>
     <string name="comic_continue_dismiss">Quitar</string>
     <string name="comic_continue_shelf_action">Apartar</string>
