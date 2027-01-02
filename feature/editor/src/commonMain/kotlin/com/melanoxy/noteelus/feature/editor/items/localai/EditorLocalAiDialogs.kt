@@ -62,7 +62,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.melanoxy.noteelus.core.designsystem.icons.LocalAiSparklesIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalAutoOrganizeIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalCleanOcrIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalExtractTasksIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalMeetingNotesIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalRewriteClearIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalRewriteConciseIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalRewriteFormalIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalSpellCheckIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalSummarizeIcon
 import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
 import com.melanoxy.noteelus.core.designsystem.icons.NoteeIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.noteeiconpack.X
@@ -542,7 +550,7 @@ fun EditorWritingAssistDialog(
     DisposableEffect(Unit) { onDispose { activeJob?.cancel() } }
 
     LocalAiModalFrame(
-        icon = LocalAiSparklesIcon,
+        icon = writingActionIcon(currentAction),
         title = stringResource(writingActionLabelRes(currentAction)),
         onDismiss = onDismiss,
     ) {
@@ -678,7 +686,7 @@ fun EditorExtractTasksDialog(
     val selectedCount = tasks.count { it.selected && it.title.isNotBlank() }
 
     LocalAiModalFrame(
-        icon = LocalAiSparklesIcon,
+        icon = LocalExtractTasksIcon,
         title = stringResource(Res.string.local_ai_extract_tasks_title),
         onDismiss = onDismiss,
     ) {
@@ -819,7 +827,7 @@ fun EditorAutoOrganizeDialog(
     }
 
     LocalAiModalFrame(
-        icon = LocalAiSparklesIcon,
+        icon = LocalAutoOrganizeIcon,
         title = stringResource(Res.string.local_ai_auto_org_title),
         onDismiss = onDismiss,
     ) {
@@ -1069,4 +1077,14 @@ fun writingActionLabelRes(action: WritingAssistAction): StringResource = when (a
     WritingAssistAction.CLEAN_OCR -> Res.string.local_ai_clean_ocr
     WritingAssistAction.SUMMARIZE_KEY_POINTS -> Res.string.local_ai_summarize_note
     WritingAssistAction.STRUCTURE_MEETING_NOTES -> Res.string.local_ai_structure_meeting
+}
+
+private fun writingActionIcon(action: WritingAssistAction): ImageVector = when (action) {
+    WritingAssistAction.FIX_SPELLING_GRAMMAR -> LocalSpellCheckIcon
+    WritingAssistAction.REWRITE_CONCISE -> LocalRewriteConciseIcon
+    WritingAssistAction.REWRITE_CLEAR -> LocalRewriteClearIcon
+    WritingAssistAction.REWRITE_FORMAL -> LocalRewriteFormalIcon
+    WritingAssistAction.CLEAN_OCR -> LocalCleanOcrIcon
+    WritingAssistAction.SUMMARIZE_KEY_POINTS -> LocalSummarizeIcon
+    WritingAssistAction.STRUCTURE_MEETING_NOTES -> LocalMeetingNotesIcon
 }

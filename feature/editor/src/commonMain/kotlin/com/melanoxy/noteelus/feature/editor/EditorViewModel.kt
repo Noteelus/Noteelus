@@ -139,7 +139,18 @@ import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.feature.whiteboard.whiteboardPickableNotesOf
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
 import com.melanoxy.noteelus.core.designsystem.icons.LocalAiSparklesIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalAutoOrganizeIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalCleanOcrIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalExtractTasksIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalMeetingNotesIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalRewriteClearIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalRewriteConciseIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalRewriteFormalIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalSpellCheckIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalSummarizeIcon
 import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateNoteIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateSelectionIcon
 import com.melanoxy.noteelus.core.designsystem.icons.WhiteboardIcons
 import com.melanoxy.noteelus.data.agenda.AgendaRepository
 import com.melanoxy.noteelus.data.localai.WritingAssistAction
@@ -784,57 +795,57 @@ class EditorViewModel : ViewModel(), KoinComponent {
                     action = { onToolbarItemAction(ToolbarItemAction.OnOpenLocalTranslatorClicked) },
                 ),
                 DropDownItem(
-                    icon = LocalTranslateIcon,
+                    icon = LocalTranslateSelectionIcon,
                     labelResourceId = Res.string.local_ai_translate_selection,
                     action = { onToolbarItemAction(ToolbarItemAction.OnTranslateSelectionClicked) },
                 ),
                 DropDownItem(
-                    icon = LocalTranslateIcon,
+                    icon = LocalTranslateNoteIcon,
                     labelResourceId = Res.string.local_ai_translate_note,
                     action = { onToolbarItemAction(ToolbarItemAction.OnTranslateEntireNoteClicked) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalSpellCheckIcon,
                     labelResourceId = Res.string.local_ai_fix_spelling,
                     action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.FIX_SPELLING_GRAMMAR)) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalRewriteConciseIcon,
                     labelResourceId = Res.string.local_ai_rewrite_concise,
                     action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.REWRITE_CONCISE)) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalRewriteClearIcon,
                     labelResourceId = Res.string.local_ai_rewrite_clear,
                     action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.REWRITE_CLEAR)) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalRewriteFormalIcon,
                     labelResourceId = Res.string.local_ai_rewrite_formal,
                     action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.REWRITE_FORMAL)) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalCleanOcrIcon,
                     labelResourceId = Res.string.local_ai_clean_ocr,
                     action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.CLEAN_OCR)) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalSummarizeIcon,
                     labelResourceId = Res.string.local_ai_summarize_note,
                     action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.SUMMARIZE_KEY_POINTS)) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalMeetingNotesIcon,
                     labelResourceId = Res.string.local_ai_structure_meeting,
                     action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.STRUCTURE_MEETING_NOTES)) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalExtractTasksIcon,
                     labelResourceId = Res.string.local_ai_extract_tasks,
                     action = { onToolbarItemAction(ToolbarItemAction.OnExtractTasksToAgendaClicked) },
                 ),
                 DropDownItem(
-                    icon = LocalAiSparklesIcon,
+                    icon = LocalAutoOrganizeIcon,
                     labelResourceId = Res.string.local_ai_auto_organize,
                     action = { onToolbarItemAction(ToolbarItemAction.OnAutoOrganizeNoteClicked) },
                 ),
