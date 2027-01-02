@@ -2981,7 +2981,7 @@
     <string name="comic_stats_series_count">%1$d 个系列</string>
     <string name="comic_stats_unread_count">%1$d 未读</string>
     <string name="comic_stats_read_unread_summary">已读 %1$d · 未读 %2$d</string>
-    <string name="comic_stats_primary_share">%1$d%%</string>
+    <string name="comic_stats_primary_share">%1$d%</string>
     <string name="comic_stats_drill_back">统计</string>
     <string name="comic_stats_drill_empty">没有符合此筛选条件的系列。</string>
     <string name="comic_stats_drill_filter_all">全部</string>

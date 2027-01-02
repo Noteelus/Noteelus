@@ -3015,7 +3015,7 @@
     <string name="comic_stats_series_count">%1$d series</string>
     <string name="comic_stats_unread_count">%1$d unread</string>
     <string name="comic_stats_read_unread_summary">%1$d read · %2$d unread</string>
-    <string name="comic_stats_primary_share">%1$d%%</string>
+    <string name="comic_stats_primary_share">%1$d%</string>
     <string name="comic_stats_drill_back">Stats</string>
     <string name="comic_stats_drill_empty">No series match this filter.</string>
     <string name="comic_stats_drill_filter_all">All</string>

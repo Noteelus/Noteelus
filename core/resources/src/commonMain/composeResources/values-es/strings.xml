@@ -3012,7 +3012,7 @@
     <string name="comic_stats_series_count">%1$d series</string>
     <string name="comic_stats_unread_count">%1$d por leer</string>
     <string name="comic_stats_read_unread_summary">%1$d leídas · %2$d por leer</string>
-    <string name="comic_stats_primary_share">%1$d%%</string>
+    <string name="comic_stats_primary_share">%1$d%</string>
     <string name="comic_stats_drill_back">Estadísticas</string>
     <string name="comic_stats_drill_empty">Ninguna serie coincide con este filtro.</string>
     <string name="comic_stats_drill_filter_all">Todas</string>

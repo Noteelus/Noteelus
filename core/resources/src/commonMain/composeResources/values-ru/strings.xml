@@ -3074,7 +3074,7 @@
     <string name="comic_stats_series_count">%1$d серий</string>
     <string name="comic_stats_unread_count">%1$d не прочитано</string>
     <string name="comic_stats_read_unread_summary">%1$d прочит. · %2$d новых</string>
-    <string name="comic_stats_primary_share">%1$d%%</string>
+    <string name="comic_stats_primary_share">%1$d%</string>
     <string name="comic_stats_drill_back">Статистика</string>
     <string name="comic_stats_drill_empty">Нет серий для этого фильтра.</string>
     <string name="comic_stats_drill_filter_all">Все</string>
