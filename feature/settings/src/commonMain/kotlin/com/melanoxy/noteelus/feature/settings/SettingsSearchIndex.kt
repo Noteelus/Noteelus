@@ -40,6 +40,9 @@ import com.melanoxy.noteelus.core.resources.mcp_settings_write_toast
 import com.melanoxy.noteelus.core.resources.mcp_settings_manual_title
 import com.melanoxy.noteelus.core.resources.mcp_settings_spaces
 import com.melanoxy.noteelus.core.resources.semantic_pack_audio_title
+import com.melanoxy.noteelus.core.resources.comic_tr_settings_header
+import com.melanoxy.noteelus.core.resources.comic_tr_settings_llm_header
+import com.melanoxy.noteelus.core.resources.comic_tr_settings_packs_header
 import com.melanoxy.noteelus.core.resources.semantic_pack_text_title
 import com.melanoxy.noteelus.core.resources.semantic_pack_vision_title
 import com.melanoxy.noteelus.core.resources.semantic_settings_drive_sync
@@ -499,6 +502,9 @@ fun rememberSettingsSearchEntries(
     val tSemAudio = stringResource(Res.string.semantic_pack_audio_title)
     val tSemDrive = stringResource(Res.string.semantic_settings_drive_sync)
     val tSemReindex = stringResource(Res.string.semantic_settings_reindex)
+    val tComicTrHeader = stringResource(Res.string.comic_tr_settings_header)
+    val tComicTrPacks = stringResource(Res.string.comic_tr_settings_packs_header)
+    val tComicTrLlm = stringResource(Res.string.comic_tr_settings_llm_header)
 
     val tTheme = stringResource(Res.string.settings_theme)
     val tDarkBg = stringResource(Res.string.settings_dark_background)
@@ -633,6 +639,9 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("sem_packs", SettingsSection.SEMANTIC, "$tSemText · $tSemVision · $tSemAudio", "", secSemantic, "model download q4 pack multimodal image photo video voice mp3 onnx", isAvailable = showSemanticSection))
             add(SettingsSearchEntry("sem_drive_sync", SettingsSection.SEMANTIC, tSemDrive, "", secSemantic, "phone mobile vector index sync android ios google drive", isAvailable = showSemanticSection))
             add(SettingsSearchEntry("sem_reindex", SettingsSection.SEMANTIC, tSemReindex, "", secSemantic, "rebuild vectors model updates notes map réindexer vecteurs mise à jour", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("comic_tr_enable", SettingsSection.SEMANTIC, tComicTrHeader, "", secSemantic, "comic bd manga webtoon translate traduction vf vo onomatopée sfx onnx local", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("comic_tr_packs", SettingsSection.SEMANTIC, tComicTrPacks, "", secSemantic, "onnx model download rt-detr pp-ocr manga-ocr lama m2m100 cjk latin pack", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("comic_tr_llm", SettingsSection.SEMANTIC, tComicTrLlm, "", secSemantic, "ollama lm studio local llm vision vlm localhost openai", isAvailable = showSemanticSection))
 
             // APPEARANCE
             add(SettingsSearchEntry("app_theme", SettingsSection.APPEARANCE, tTheme, "", secAppearance, "light dark system mode thème clair sombre système"))

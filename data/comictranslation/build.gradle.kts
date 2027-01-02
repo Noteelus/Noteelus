@@ -39,4 +39,7 @@ tasks.withType<Test>().configureEach {
     System.getProperty("noteelus.renderComicPreviewPath")?.let {
         systemProperty("noteelus.renderComicPreviewPath", it)
     }
+    System.getProperty("noteelus.comicTranslation.liveBenchmark")?.let {
+        systemProperty("noteelus.comicTranslation.liveBenchmark", it)
+    }
 }

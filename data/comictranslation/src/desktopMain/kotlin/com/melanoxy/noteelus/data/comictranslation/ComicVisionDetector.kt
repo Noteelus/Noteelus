@@ -185,7 +185,9 @@ class ComicVisionDetector(
     private val detectorSession = LazyOrtSession(
         modelFileProvider = { modelManager.resolveFile(ComicTranslationPackKind.VISION_CORE, "detector_int8.onnx") },
         scope = scope,
-        preferCoreMl = true,
+        // Live benchmark on Apple Silicon ORT 1.23.2 showed CPU (293ms load / 172ms infer) beats
+        // CoreML EP (3251ms load / 474ms infer) due to INT8 graph partitioning overhead.
+        preferCoreMl = false,
     )
 
     suspend fun detectRegions(
