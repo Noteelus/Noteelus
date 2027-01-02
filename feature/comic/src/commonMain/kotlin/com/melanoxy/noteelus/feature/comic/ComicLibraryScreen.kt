@@ -1176,12 +1176,10 @@ private fun ComicLibraryScreenImpl(
             val detailParentFolderPath = remember(activeSeriesGroup, items) {
                 resolveSeriesParentFolderPath(activeSeriesGroup, items)
             }
-            val detailHasSavedReadingOrder = remember(activeSeriesGroup, readingOrders) {
-                val targetKeys = activeSeriesGroup.items.mapTo(HashSet(activeSeriesGroup.items.size)) { it.storedName }
-                readingOrders.any { ord ->
-                    ord.deletedAt == null && ord.entries.any { it.comicKey != null && it.comicKey in targetKeys }
-                }
+            val detailMatchingReadingOrder = remember(activeSeriesGroup, readingOrders) {
+                findMatchingSavedReadingOrder(readingOrders, activeSeriesGroup.items)
             }
+            val detailHasSavedReadingOrder = detailMatchingReadingOrder != null
             ComicSeriesDetailView(
                 group = activeSeriesGroup,
                 isCompact = isCompact,
@@ -1219,10 +1217,7 @@ private fun ComicLibraryScreenImpl(
                 },
                 onOpenReadingOrder = if (onSaveReadingOrder != null) {
                     { targetGroup ->
-                        val targetKeys = targetGroup.items.map { it.storedName }.toSet()
-                        val matching = readingOrders.firstOrNull { ord ->
-                            ord.entries.any { it.comicKey != null && it.comicKey in targetKeys }
-                        }
+                        val matching = findMatchingSavedReadingOrder(readingOrders, targetGroup.items)
                         if (matching != null) {
                             selectedReadingOrderId = matching.id
                             adHocReadingOrderSeries = null

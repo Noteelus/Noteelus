@@ -174,6 +174,17 @@ fun findLibraryItemForReadingOrderEntry(
     ),
 )
 
+fun findMatchingSavedReadingOrder(
+    orders: List<ComicReadingOrderDto>,
+    seriesItems: List<ComicLibraryItem>,
+): ComicReadingOrderDto? {
+    if (orders.isEmpty() || seriesItems.isEmpty()) return null
+    val index = LibraryMatchIndex(seriesItems)
+    return orders.firstOrNull { ord ->
+        ord.deletedAt == null && ord.entries.any { entry -> index.match(entry) != null }
+    }
+}
+
 fun resolveReadingOrderEntries(
     order: ComicReadingOrderDto,
     libraryItems: List<ComicLibraryItem>,

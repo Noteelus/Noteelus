@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -167,6 +168,26 @@ internal fun ComicSeriesDetailView(
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
     val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
+    val readingOrderBlue = colors.link
+    val readingOrderBg = if (hasSavedReadingOrder) {
+        lerp(colors.cardBg, readingOrderBlue, if (colors.isDark) 0.18f else 0.12f)
+            .copy(alpha = if (colors.isDark) 0.90f else 0.94f)
+    } else {
+        innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f)
+    }
+    val readingOrderCompactBg = if (hasSavedReadingOrder) {
+        lerp(colors.cardBg, readingOrderBlue, if (colors.isDark) 0.18f else 0.12f)
+            .copy(alpha = if (colors.isDark) 0.92f else 0.95f)
+    } else {
+        innerCardBg.copy(alpha = 0.92f)
+    }
+    val readingOrderBorder = if (hasSavedReadingOrder) {
+        readingOrderBlue.copy(alpha = if (colors.isDark) 0.42f else 0.38f)
+    } else {
+        colors.cardBorder
+    }
+    val readingOrderIconTint = if (hasSavedReadingOrder) readingOrderBlue else colors.icon
+    val readingOrderTextColor = if (hasSavedReadingOrder) readingOrderBlue else colors.text
     val segActiveBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.cardBg
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val lead = group.leadItem
@@ -716,8 +737,8 @@ internal fun ComicSeriesDetailView(
                                                 modifier = Modifier
                                                     .height(40.dp)
                                                     .clip(infoShape)
-                                                    .background(innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f))
-                                                    .border(1.dp, colors.cardBorder, infoShape)
+                                                    .background(readingOrderBg)
+                                                    .border(1.dp, readingOrderBorder, infoShape)
                                                     .pointerHoverIcon(PointerIcon.Hand)
                                                     .clickable(role = Role.Button) { onOpenReadingOrder(group) }
                                                     .padding(horizontal = 14.dp),
@@ -727,12 +748,12 @@ internal fun ComicSeriesDetailView(
                                                 Icon(
                                                     imageVector = ComicReadingOrderIcon,
                                                     contentDescription = null,
-                                                    tint = colors.icon,
+                                                    tint = readingOrderIconTint,
                                                     modifier = Modifier.size(14.dp),
                                                 )
                                                 Text(
                                                     text = stringResource(Res.string.comic_reading_order_title),
-                                                    color = colors.text,
+                                                    color = readingOrderTextColor,
                                                     maxLines = 1,
                                                     softWrap = false,
                                                     style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
@@ -825,8 +846,8 @@ internal fun ComicSeriesDetailView(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(infoShape)
-                                            .background(innerCardBg.copy(alpha = 0.92f))
-                                            .border(1.dp, colors.cardBorder, infoShape)
+                                            .background(readingOrderCompactBg)
+                                            .border(1.dp, readingOrderBorder, infoShape)
                                             .pointerHoverIcon(PointerIcon.Hand)
                                             .semantics { contentDescription = roDesc }
                                             .clickable(role = Role.Button) { onOpenReadingOrder(group) },
@@ -835,7 +856,7 @@ internal fun ComicSeriesDetailView(
                                         Icon(
                                             imageVector = ComicReadingOrderIcon,
                                             contentDescription = null,
-                                            tint = colors.icon,
+                                            tint = readingOrderIconTint,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     }

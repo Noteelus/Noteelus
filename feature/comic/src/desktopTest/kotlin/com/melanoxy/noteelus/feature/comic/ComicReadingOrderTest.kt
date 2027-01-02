@@ -510,4 +510,41 @@ class ComicReadingOrderTest {
         assertEquals(3, matched.single().totalCount)
         assertTrue(order.entries.any { it.comicKey == karma1.storedName })
     }
+
+    @Test
+    fun findMatchingSavedReadingOrderMatchesByKeyOrSeriesAndIgnoresDeleted() {
+        val carmen1 = fakeItem(storedName = "fp_c1", series = "Carmen Mc Callum", issue = "01", title = "Jukurpa")
+        val travis1 = fakeItem(storedName = "fp_t1", series = "Travis", issue = "01", title = "Huracan")
+        val other = fakeItem(storedName = "fp_o1", series = "Autre", issue = "01", title = "Autre T01")
+
+        val deletedOrder = ComicReadingOrderDto(
+            id = "deleted-order",
+            title = "Deleted Order",
+            deletedAt = 1234L,
+            entries = listOf(
+                ComicReadingOrderEntryDto("d1", carmen1.storedName, "Carmen Mc Callum", "T01", "Jukurpa"),
+            ),
+        )
+        val byKeyOrder = ComicReadingOrderDto(
+            id = "by-key",
+            title = "By Key",
+            entries = listOf(
+                ComicReadingOrderEntryDto("k1", carmen1.storedName, "Carmen Mc Callum", "T01", "Jukurpa"),
+            ),
+        )
+        val bySeriesOrder = ComicReadingOrderDto(
+            id = "by-series",
+            title = "By Series",
+            entries = listOf(
+                ComicReadingOrderEntryDto("s1", null, "Travis", "T01", "Huracan"),
+            ),
+        )
+
+        val orders = listOf(deletedOrder, byKeyOrder, bySeriesOrder)
+
+        assertEquals("by-key", findMatchingSavedReadingOrder(orders, listOf(carmen1))?.id)
+        assertEquals("by-series", findMatchingSavedReadingOrder(orders, listOf(travis1))?.id)
+        assertEquals(null, findMatchingSavedReadingOrder(listOf(deletedOrder), listOf(carmen1)))
+        assertEquals(null, findMatchingSavedReadingOrder(orders, listOf(other)))
+    }
 }
