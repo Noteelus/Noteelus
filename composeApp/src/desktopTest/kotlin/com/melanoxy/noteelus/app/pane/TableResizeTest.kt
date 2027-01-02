@@ -336,4 +336,111 @@ class TableResizeTest {
             tempFile.delete()
         }
     }
+
+    @Test
+    fun menuPropagatesRowHeightAndColumnWidthToAllAndResetsAll() = runBlocking {
+        val note = "| Quoi {w=220 h=50} | Prix |\n|---|---|\n| Musée {h=80} | 12 |\n| Café | 3 |"
+        openNote(note)
+        app.waitUntil("cells drawn") { textBounds("Musée") != null }
+
+        suspend fun waitForMenuDismissed() {
+            app.waitUntil("menu fully dismissed") {
+                scene.clockMillis += 50
+                scene.renderFrame()
+                scene.boundsOf { n ->
+                    n.config.getOrNull(SemanticsProperties.Text)?.any {
+                        it.text == "Row" || it.text == "Ligne" || it.text == "Column" || it.text == "Colonne"
+                    } == true
+                } == null
+            }
+        }
+
+        // Open Row submenu on Musée and click "Apply height to all rows"
+        val musee = assertNotNull(textBounds("Musée"))
+        scene.rightClickAt(musee.center.x, musee.center.y)
+        app.waitUntil("row menu open") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Row" || it.text == "Ligne" } == true } != null
+        }
+        val rowMenu = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Row" || it.text == "Ligne" } == true }
+        )
+        scene.clickAt(rowMenu.center.x, rowMenu.center.y)
+        app.waitUntil("apply height all visible") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Apply height to all rows" || it.text == "Appliquer la hauteur à toutes les lignes" } == true } != null
+        }
+        val applyAllRows = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Apply height to all rows" || it.text == "Appliquer la hauteur à toutes les lignes" } == true }
+        )
+        scene.clickAt(applyAllRows.center.x, applyAllRows.center.y)
+        val afterAllRows = "| Quoi {w=220 h=50} | Prix |\n|---|---|\n| Musée {h=80} | 12 |\n| Café {h=80} | 3 |"
+        app.waitForEditorText(afterAllRows)
+
+        // Single Undo reverts all rows
+        app.ui { tables.single().uiState.onUndo() }
+        app.waitForEditorText(note)
+
+        // Redo then reset all body rows to auto (header height untouched)
+        app.ui { tables.single().uiState.onRedo() }
+        app.waitForEditorText(afterAllRows)
+        app.waitUntil("row heights synced after redo") { tables.single().uiState.rowHeightsDp == listOf(80, 80) }
+        waitForMenuDismissed()
+        val museeAfter = assertNotNull(textBounds("Musée"))
+        scene.rightClickAt(museeAfter.center.x, museeAfter.center.y)
+        app.waitUntil("row menu reopen") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Row" || it.text == "Ligne" } == true } != null
+        }
+        val rowMenu2 = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Row" || it.text == "Ligne" } == true }
+        )
+        scene.clickAt(rowMenu2.center.x, rowMenu2.center.y)
+        app.waitUntil("auto height all visible") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Auto height (all rows)" || it.text == "Hauteur automatique (toutes les lignes)" } == true } != null
+        }
+        val autoAllRows = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Auto height (all rows)" || it.text == "Hauteur automatique (toutes les lignes)" } == true }
+        )
+        scene.clickAt(autoAllRows.center.x, autoAllRows.center.y)
+        app.waitForEditorText("| Quoi {w=220 h=50} | Prix |\n|---|---|\n| Musée | 12 |\n| Café | 3 |")
+
+        // Apply column width to all columns and reset all columns
+        app.waitUntil("row heights cleared in uiState") { tables.single().uiState.rowHeightsDp.all { it == null } }
+        waitForMenuDismissed()
+        val museeForCol = assertNotNull(textBounds("Musée"))
+        scene.rightClickAt(museeForCol.center.x, museeForCol.center.y)
+        app.waitUntil("column menu open") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Column" || it.text == "Colonne" } == true } != null
+        }
+        val colMenu = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Column" || it.text == "Colonne" } == true }
+        )
+        scene.clickAt(colMenu.center.x, colMenu.center.y)
+        app.waitUntil("apply width all visible") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Apply width to all columns" || it.text == "Appliquer la largeur à toutes les colonnes" } == true } != null
+        }
+        val applyAllCols = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Apply width to all columns" || it.text == "Appliquer la largeur à toutes les colonnes" } == true }
+        )
+        scene.clickAt(applyAllCols.center.x, applyAllCols.center.y)
+        app.waitForEditorText("| Quoi {w=220 h=50} | Prix {w=220} |\n|---|---|\n| Musée | 12 |\n| Café | 3 |")
+
+        app.waitUntil("column widths synced in uiState") { tables.single().uiState.columnWidthsDp == listOf(220, 220) }
+        waitForMenuDismissed()
+        val museeForColReset = assertNotNull(textBounds("Musée"))
+        scene.rightClickAt(museeForColReset.center.x, museeForColReset.center.y)
+        app.waitUntil("column menu reopen") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Column" || it.text == "Colonne" } == true } != null
+        }
+        val colMenu2 = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Column" || it.text == "Colonne" } == true }
+        )
+        scene.clickAt(colMenu2.center.x, colMenu2.center.y)
+        app.waitUntil("auto width all visible") {
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Auto width (all columns)" || it.text == "Largeur automatique (toutes les colonnes)" } == true } != null
+        }
+        val autoAllCols = assertNotNull(
+            scene.boundsOf { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Auto width (all columns)" || it.text == "Largeur automatique (toutes les colonnes)" } == true }
+        )
+        scene.clickAt(autoAllCols.center.x, autoAllCols.center.y)
+        app.waitForEditorText("| Quoi {h=50} | Prix |\n|---|---|\n| Musée | 12 |\n| Café | 3 |")
+    }
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,6 +68,7 @@ internal data class ActiveTableResize(
     val edge: TableResizeEdge,
     val startSizePx: Int,
     val currentSizePx: Int,
+    val applyToAll: Boolean = false,
 )
 
 internal data class PendingTableResize(
@@ -75,7 +77,11 @@ internal data class PendingTableResize(
     val prevColumnWidthsDp: List<Int?>,
     val prevHeaderHeightDp: Int?,
     val prevRowHeightsDp: List<Int?>,
+    val applyToAll: Boolean = false,
 )
+
+private fun canApplyToAll(edge: TableResizeEdge): Boolean =
+    edge.axis == TableResizeAxis.Column || edge.index != NOTEE_HEADER_ROW
 
 @Stable
 internal class TableResizeState {
@@ -243,6 +249,7 @@ private fun schedulePendingResize(
     edge: TableResizeEdge,
     targetSizePx: Int?,
     uiState: NoteeTableUiState,
+    applyToAll: Boolean = false,
     onCommitResize: (NoteeTableAction) -> Unit,
     action: NoteeTableAction,
 ) {
@@ -253,6 +260,7 @@ private fun schedulePendingResize(
         prevColumnWidthsDp = uiState.columnWidthsDp,
         prevHeaderHeightDp = uiState.headerHeightDp,
         prevRowHeightsDp = uiState.rowHeightsDp,
+        applyToAll = applyToAll,
     )
     resizeState.pendingCommit = pending
     resizeState.pendingTimeoutJob = scope.launch {
@@ -268,6 +276,7 @@ private fun schedulePendingResize(
 private fun finishResizeDrag(
     edge: TableResizeEdge,
     clampedPx: Int,
+    applyToAll: Boolean,
     density: Float,
     lines: GridLines,
     uiState: NoteeTableUiState,
@@ -279,21 +288,69 @@ private fun finishResizeDrag(
         TableResizeAxis.Column -> {
             val finalDp = (clampedPx / density).roundToInt()
                 .coerceIn(NOTEE_TABLE_MIN_COLUMN_WIDTH_DP, NOTEE_TABLE_MAX_COLUMN_WIDTH_DP)
-            if (uiState.columnWidthsDp.getOrNull(edge.index) == finalDp) return
-            val targetPx = (finalDp * density).roundToInt()
-            schedulePendingResize(
-                resizeState = resizeState,
-                scope = scope,
-                edge = edge,
-                targetSizePx = targetPx,
-                uiState = uiState,
-                onCommitResize = onCommitResize,
-                action = NoteeTableAction.ResizeColumn(edge.index, finalDp),
-            )
+            if (applyToAll) {
+                val colCount = uiState.columns.size
+                if (colCount == 0) return
+                if (uiState.columnWidthsDp.size == colCount && uiState.columnWidthsDp.all { it == finalDp }) return
+                val targetPx = (finalDp * density).roundToInt()
+                schedulePendingResize(
+                    resizeState = resizeState,
+                    scope = scope,
+                    edge = edge,
+                    targetSizePx = targetPx,
+                    uiState = uiState,
+                    applyToAll = true,
+                    onCommitResize = onCommitResize,
+                    action = NoteeTableAction.ResizeAllColumns(finalDp),
+                )
+            } else {
+                if (uiState.columnWidthsDp.getOrNull(edge.index) == finalDp) return
+                val targetPx = (finalDp * density).roundToInt()
+                schedulePendingResize(
+                    resizeState = resizeState,
+                    scope = scope,
+                    edge = edge,
+                    targetSizePx = targetPx,
+                    uiState = uiState,
+                    onCommitResize = onCommitResize,
+                    action = NoteeTableAction.ResizeColumn(edge.index, finalDp),
+                )
+            }
         }
         TableResizeAxis.Row -> {
             val naturalH = lines.naturalRowHeightPx(edge.index)
-            if (naturalH > 0 && clampedPx <= naturalH) {
+            if (applyToAll && edge.index != NOTEE_HEADER_ROW) {
+                if (naturalH > 0 && clampedPx <= naturalH) {
+                    if (uiState.rowHeightsDp.none { it != null }) return
+                    schedulePendingResize(
+                        resizeState = resizeState,
+                        scope = scope,
+                        edge = edge,
+                        targetSizePx = null,
+                        uiState = uiState,
+                        applyToAll = true,
+                        onCommitResize = onCommitResize,
+                        action = NoteeTableAction.ResizeAllRows(null),
+                    )
+                } else {
+                    val rowCount = uiState.rows.size
+                    if (rowCount == 0) return
+                    val finalDp = (clampedPx / density).roundToInt()
+                        .coerceIn(NOTEE_TABLE_MIN_ROW_HEIGHT_DP, NOTEE_TABLE_MAX_ROW_HEIGHT_DP)
+                    if (uiState.rowHeightsDp.size == rowCount && uiState.rowHeightsDp.all { it == finalDp }) return
+                    val targetPx = (finalDp * density).roundToInt()
+                    schedulePendingResize(
+                        resizeState = resizeState,
+                        scope = scope,
+                        edge = edge,
+                        targetSizePx = targetPx,
+                        uiState = uiState,
+                        applyToAll = true,
+                        onCommitResize = onCommitResize,
+                        action = NoteeTableAction.ResizeAllRows(finalDp),
+                    )
+                }
+            } else if (naturalH > 0 && clampedPx <= naturalH) {
                 if (!hasCustomSize(edge, uiState)) return
                 schedulePendingResize(
                     resizeState = resizeState,
@@ -326,15 +383,29 @@ private fun finishResizeDrag(
 
 private fun resetResizeEdge(
     edge: TableResizeEdge,
+    applyToAll: Boolean,
     uiState: NoteeTableUiState,
     resizeState: TableResizeState,
     scope: CoroutineScope,
     onCommitResize: (NoteeTableAction) -> Unit,
 ) {
-    if (!hasCustomSize(edge, uiState)) return
-    val action = when (edge.axis) {
-        TableResizeAxis.Column -> NoteeTableAction.ResizeColumn(edge.index, null)
-        TableResizeAxis.Row -> NoteeTableAction.ResizeRow(edge.index, null)
+    val action = if (applyToAll && canApplyToAll(edge)) {
+        when (edge.axis) {
+            TableResizeAxis.Column -> {
+                if (uiState.columnWidthsDp.none { it != null }) return
+                NoteeTableAction.ResizeAllColumns(null)
+            }
+            TableResizeAxis.Row -> {
+                if (uiState.rowHeightsDp.none { it != null }) return
+                NoteeTableAction.ResizeAllRows(null)
+            }
+        }
+    } else {
+        if (!hasCustomSize(edge, uiState)) return
+        when (edge.axis) {
+            TableResizeAxis.Column -> NoteeTableAction.ResizeColumn(edge.index, null)
+            TableResizeAxis.Row -> NoteeTableAction.ResizeRow(edge.index, null)
+        }
     }
     schedulePendingResize(
         resizeState = resizeState,
@@ -342,6 +413,7 @@ private fun resetResizeEdge(
         edge = edge,
         targetSizePx = null,
         uiState = uiState,
+        applyToAll = applyToAll && canApplyToAll(edge),
         onCommitResize = onCommitResize,
         action = action,
     )
@@ -421,13 +493,16 @@ internal fun Modifier.tableBorderResize(
             val (minPx, maxPx) = minMaxPxFor(edge.axis, density)
             var isDragging = false
             var lastClampedPx = startSizePx
+            var applyToAll = canApplyToAll(edge) && currentEvent.keyboardModifiers.isAltPressed
             var upTimeMs = down.uptimeMillis
 
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 upTimeMs = change.uptimeMillis
+                val nextApplyToAll = canApplyToAll(edge) && event.keyboardModifiers.isAltPressed
                 if (!change.pressed) {
+                    applyToAll = applyToAll || nextApplyToAll
                     change.consume()
                     break
                 }
@@ -442,13 +517,15 @@ internal fun Modifier.tableBorderResize(
                 }
                 if (!isDragging && abs(delta) >= dragSlopPx) {
                     isDragging = true
-                    resizeState.activeDrag = ActiveTableResize(edge, startSizePx, lastClampedPx)
+                    applyToAll = nextApplyToAll
+                    resizeState.activeDrag = ActiveTableResize(edge, startSizePx, lastClampedPx, applyToAll)
                 }
                 if (isDragging) {
                     val clampedPx = (startSizePx + delta.roundToInt()).coerceIn(minPx, maxPx)
-                    if (clampedPx != lastClampedPx) {
+                    if (clampedPx != lastClampedPx || nextApplyToAll != applyToAll) {
                         lastClampedPx = clampedPx
-                        resizeState.activeDrag = ActiveTableResize(edge, startSizePx, clampedPx)
+                        applyToAll = nextApplyToAll
+                        resizeState.activeDrag = ActiveTableResize(edge, startSizePx, clampedPx, applyToAll)
                     }
                     change.consume()
                 }
@@ -463,11 +540,12 @@ internal fun Modifier.tableBorderResize(
             val uiState = latestUiState()
             if (isDragging) {
                 lastClickEdge = null
-                finishResizeDrag(edge, lastClampedPx, density, lines, uiState, resizeState, scope, onCommitResize)
+                finishResizeDrag(edge, lastClampedPx, applyToAll, density, lines, uiState, resizeState, scope, onCommitResize)
             } else {
                 if (lastClickEdge == edge && upTimeMs - lastClickTimeMs <= doubleTapMs) {
                     lastClickEdge = null
-                    resetResizeEdge(edge, uiState, resizeState, scope, onCommitResize)
+                    val resetAll = canApplyToAll(edge) && (applyToAll || currentEvent.keyboardModifiers.isAltPressed)
+                    resetResizeEdge(edge, resetAll, uiState, resizeState, scope, onCommitResize)
                 } else {
                     lastClickEdge = edge
                     lastClickTimeMs = upTimeMs
@@ -597,7 +675,7 @@ internal fun TableResizeOverlay(
                                 val current = resizeState.activeDrag?.currentSizePx ?: startSizePx
                                 resizeState.activeDrag = null
                                 if (startSizePx > 0) {
-                                    finishResizeDrag(colEdge, current, density, lines, latestState(), resizeState, scope, latestCommit)
+                                    finishResizeDrag(colEdge, current, false, density, lines, latestState(), resizeState, scope, latestCommit)
                                 }
                             },
                             onDragCancel = {
@@ -608,7 +686,7 @@ internal fun TableResizeOverlay(
                     .pointerInput(colEdge, resizeState, scope) {
                         detectTapGestures(
                             onDoubleTap = {
-                                resetResizeEdge(colEdge, latestState(), resizeState, scope, latestCommit)
+                                resetResizeEdge(colEdge, false, latestState(), resizeState, scope, latestCommit)
                             },
                         )
                     }
@@ -662,7 +740,7 @@ internal fun TableResizeOverlay(
                                 val current = resizeState.activeDrag?.currentSizePx ?: startSizePx
                                 resizeState.activeDrag = null
                                 if (startSizePx > 0) {
-                                    finishResizeDrag(rowEdge, current, density, lines, latestState(), resizeState, scope, latestCommit)
+                                    finishResizeDrag(rowEdge, current, false, density, lines, latestState(), resizeState, scope, latestCommit)
                                 }
                             },
                             onDragCancel = {
@@ -673,7 +751,7 @@ internal fun TableResizeOverlay(
                     .pointerInput(rowEdge, resizeState, scope) {
                         detectTapGestures(
                             onDoubleTap = {
-                                resetResizeEdge(rowEdge, latestState(), resizeState, scope, latestCommit)
+                                resetResizeEdge(rowEdge, false, latestState(), resizeState, scope, latestCommit)
                             },
                         )
                     }

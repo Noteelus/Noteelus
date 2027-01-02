@@ -1040,7 +1040,11 @@
     <string name="composition_table_colour">Color</string>
     <string name="composition_table_colour_none">Ninguno</string>
     <string name="composition_table_column_auto_width">Ancho automático</string>
+    <string name="composition_table_column_apply_width_all">Aplicar ancho a todas las columnas</string>
+    <string name="composition_table_column_auto_width_all">Ancho automático (todas las columnas)</string>
     <string name="composition_table_row_auto_height">Alto automático</string>
+    <string name="composition_table_row_apply_height_all">Aplicar alto a todas las filas</string>
+    <string name="composition_table_row_auto_height_all">Alto automático (todas las filas)</string>
     <string name="composition_table_resize_column">Cambiar ancho de columna</string>
     <string name="composition_table_resize_row">Cambiar alto de fila</string>
     <plurals name="composition_warning_formulas_read">

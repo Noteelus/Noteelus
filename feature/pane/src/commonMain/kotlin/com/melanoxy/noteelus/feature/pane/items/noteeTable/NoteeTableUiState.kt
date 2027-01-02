@@ -127,4 +127,6 @@ sealed interface NoteeTableAction {
     // Explicit width (in dp) for a column header, or minimum height (in dp) for a row (-1 is header); null resets to auto
     data class ResizeColumn(val column: Int, val widthDp: Int?) : NoteeTableAction
     data class ResizeRow(val row: Int, val heightDp: Int?) : NoteeTableAction
+    data class ResizeAllColumns(val widthDp: Int?) : NoteeTableAction
+    data class ResizeAllRows(val heightDp: Int?) : NoteeTableAction
 }

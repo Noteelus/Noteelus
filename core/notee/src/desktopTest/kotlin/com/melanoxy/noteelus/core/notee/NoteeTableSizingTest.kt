@@ -148,6 +148,48 @@ class NoteeTableSizingTest {
         assertEquals("| a | b |\n|---|---|\n| 1 | 2 {bg=blue} |\n| 3 {h=60} | 4 |", cleared)
     }
 
+    @Test
+    fun allColumnsAndAllRowsResizePropagatesPreservesAttributesAndResets() {
+        val base = "| Quoi {bg=red} | Prix | Note |\n|---|---|---|\n| Musée {h=80 bg=blue} | 12 | Ok |\n| Café | 3 {h=50} | 4 {h=70} |"
+        val allCols = assertNotNull(apply(base, noteeAllColumnsResized(base, 180)))
+        assertEquals(
+            "| Quoi {bg=red w=180} | Prix {w=180} | Note {w=180} |\n|---|---|---|\n| Musée {h=80 bg=blue} | 12 | Ok |\n| Café | 3 {h=50} | 4 {h=70} |",
+            allCols,
+        )
+        assertEquals(emptyList(), noteeAllColumnsResized(allCols, 180))
+
+        val clampedCols = assertNotNull(apply(base, noteeAllColumnsResized(base, 10)))
+        assertEquals(
+            "| Quoi {bg=red w=$NOTEE_TABLE_MIN_COLUMN_WIDTH_DP} | Prix {w=$NOTEE_TABLE_MIN_COLUMN_WIDTH_DP} | Note {w=$NOTEE_TABLE_MIN_COLUMN_WIDTH_DP} |\n|---|---|---|\n| Musée {h=80 bg=blue} | 12 | Ok |\n| Café | 3 {h=50} | 4 {h=70} |",
+            clampedCols,
+        )
+
+        val resetCols = assertNotNull(apply(allCols, noteeAllColumnsResized(allCols, null)))
+        assertEquals(base, resetCols)
+        assertEquals(emptyList(), noteeAllColumnsResized(base, null))
+
+        val withHeaderH = "| Quoi {h=64} | Prix | Note |\n|---|---|---|\n| Musée {h=80 bg=blue} | 12 | Ok |\n| Café | 3 {h=50} | 4 {h=70} |"
+        val allRows = assertNotNull(apply(withHeaderH, noteeAllRowsResized(withHeaderH, 96)))
+        assertEquals(
+            "| Quoi {h=64} | Prix | Note |\n|---|---|---|\n| Musée {h=96 bg=blue} | 12 | Ok |\n| Café | 3 {h=96} | 4 |",
+            allRows,
+        )
+        assertEquals(emptyList(), noteeAllRowsResized(allRows, 96))
+
+        val clampedRows = assertNotNull(apply(withHeaderH, noteeAllRowsResized(withHeaderH, 2000)))
+        assertEquals(
+            "| Quoi {h=64} | Prix | Note |\n|---|---|---|\n| Musée {h=$NOTEE_TABLE_MAX_ROW_HEIGHT_DP bg=blue} | 12 | Ok |\n| Café | 3 {h=$NOTEE_TABLE_MAX_ROW_HEIGHT_DP} | 4 |",
+            clampedRows,
+        )
+
+        val resetRows = assertNotNull(apply(allRows, noteeAllRowsResized(allRows, null)))
+        assertEquals(
+            "| Quoi {h=64} | Prix | Note |\n|---|---|---|\n| Musée {bg=blue} | 12 | Ok |\n| Café | 3 | 4 |",
+            resetRows,
+        )
+        assertEquals(emptyList(), noteeAllRowsResized(resetRows, null))
+    }
+
     // ---- OTHER WRITES PRESERVE SIZING ----
 
     @Test

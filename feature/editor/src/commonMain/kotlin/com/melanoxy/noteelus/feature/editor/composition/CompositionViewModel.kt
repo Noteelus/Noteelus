@@ -266,6 +266,8 @@ import com.melanoxy.noteelus.core.notee.noteeFormulasReadingTable
 import com.melanoxy.noteelus.core.notee.noteeCellsCleared
 import com.melanoxy.noteelus.core.notee.noteeCellsColoured
 import com.melanoxy.noteelus.core.notee.noteeColumnColoured
+import com.melanoxy.noteelus.core.notee.noteeAllColumnsResized
+import com.melanoxy.noteelus.core.notee.noteeAllRowsResized
 import com.melanoxy.noteelus.core.notee.noteeColumnResized
 import com.melanoxy.noteelus.core.notee.noteeRowResized
 import com.melanoxy.noteelus.core.notee.noteeRowColoured
@@ -4364,6 +4366,8 @@ class CompositionViewModel(
                 is NoteeTableAction.ColourColumn -> noteeColumnColoured(table, action.column, action.colour)
                 is NoteeTableAction.ResizeColumn -> noteeColumnResized(table, action.column, action.widthDp)
                 is NoteeTableAction.ResizeRow -> noteeRowResized(table, action.row, action.heightDp)
+                is NoteeTableAction.ResizeAllColumns -> noteeAllColumnsResized(table, action.widthDp)
+                is NoteeTableAction.ResizeAllRows -> noteeAllRowsResized(table, action.heightDp)
             }
             focus = when (action) {
                 is NoteeTableAction.InsertRow -> (if (action.below) action.row + 1 else action.row) to 0

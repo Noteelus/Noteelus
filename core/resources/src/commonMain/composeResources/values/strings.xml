@@ -1044,7 +1044,11 @@
     <string name="composition_table_colour">Colour</string>
     <string name="composition_table_colour_none">None</string>
     <string name="composition_table_column_auto_width">Auto width</string>
+    <string name="composition_table_column_apply_width_all">Apply width to all columns</string>
+    <string name="composition_table_column_auto_width_all">Auto width (all columns)</string>
     <string name="composition_table_row_auto_height">Auto height</string>
+    <string name="composition_table_row_apply_height_all">Apply height to all rows</string>
+    <string name="composition_table_row_auto_height_all">Auto height (all rows)</string>
     <string name="composition_table_resize_column">Resize column</string>
     <string name="composition_table_resize_row">Resize row</string>
     <plurals name="composition_warning_formulas_read">

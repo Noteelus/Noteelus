@@ -1037,7 +1037,11 @@
     <string name="composition_table_colour">Couleur</string>
     <string name="composition_table_colour_none">Aucune</string>
     <string name="composition_table_column_auto_width">Largeur automatique</string>
+    <string name="composition_table_column_apply_width_all">Appliquer la largeur à toutes les colonnes</string>
+    <string name="composition_table_column_auto_width_all">Largeur automatique (toutes les colonnes)</string>
     <string name="composition_table_row_auto_height">Hauteur automatique</string>
+    <string name="composition_table_row_apply_height_all">Appliquer la hauteur à toutes les lignes</string>
+    <string name="composition_table_row_auto_height_all">Hauteur automatique (toutes les lignes)</string>
     <string name="composition_table_resize_column">Redimensionner la colonne</string>
     <string name="composition_table_resize_row">Redimensionner la ligne</string>
     <plurals name="composition_warning_formulas_read">

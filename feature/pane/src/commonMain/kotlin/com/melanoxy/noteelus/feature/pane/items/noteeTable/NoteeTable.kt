@@ -673,21 +673,31 @@ fun NoteeTable(
                         pointerState = pointerState,
                         isTouch = isTouch,
                         rowEntries = { row ->
+                            val rowH = latest.rowHeightsDp.getOrNull(row)
+                            val customRowCount = latest.rowHeightsDp.count { it != null }
+                            val allSameRowH = rowH != null && rowCount > 1 && latest.rowHeightsDp.size == rowCount && latest.rowHeightsDp.all { it == rowH }
                             tableRowEntries(
                                 row = row,
                                 rowCount = rowCount,
                                 rowColours = List(columnCount) { latest.backgrounds.getOrNull(row)?.getOrNull(it) },
                                 onAction = ::onAction,
-                                hasCustomHeight = latest.rowHeightsDp.getOrNull(row) != null,
+                                rowHeightDp = rowH,
+                                customRowHeightCount = customRowCount,
+                                allRowsSameHeight = allSameRowH,
                             )
                         },
                         columnEntries = { column ->
+                            val colW = latest.columnWidthsDp.getOrNull(column)
+                            val customColCount = latest.columnWidthsDp.count { it != null }
+                            val allSameColW = colW != null && columnCount > 1 && latest.columnWidthsDp.size == columnCount && latest.columnWidthsDp.all { it == colW }
                             tableHeaderMenuEntries(
                                 column = column,
                                 columnCount = columnCount,
                                 columnColours = listOf(latest.headerBackgrounds.getOrNull(column)) + latest.backgrounds.map { it.getOrNull(column) },
                                 onAction = ::onAction,
-                                hasCustomWidth = latest.columnWidthsDp.getOrNull(column) != null,
+                                columnWidthDp = colW,
+                                customColumnWidthCount = customColCount,
+                                allColumnsSameWidth = allSameColW,
                             )
                         },
                     )
@@ -857,13 +867,18 @@ private class TableGridController(
             if (r == 0) uiState.headerBackgrounds.getOrNull(column)
             else uiState.backgrounds.getOrNull(r - 1)?.getOrNull(column)
         }
+        val colW = uiState.columnWidthsDp.getOrNull(column)
+        val customColCount = uiState.columnWidthsDp.count { it != null }
+        val allSameColW = colW != null && columnCount > 1 && uiState.columnWidthsDp.size == columnCount && uiState.columnWidthsDp.all { it == colW }
         return withTheTablesInsert(
             tableHeaderMenuEntries(
                 column = column,
                 columnCount = columnCount,
                 columnColours = columnColours,
                 onAction = onAction,
-                hasCustomWidth = uiState.columnWidthsDp.getOrNull(column) != null,
+                columnWidthDp = colW,
+                customColumnWidthCount = customColCount,
+                allColumnsSameWidth = allSameColW,
             ),
             insertEntry,
         )
@@ -879,6 +894,12 @@ private class TableGridController(
             if (r == 0) uiState.headerBackgrounds.getOrNull(column)
             else uiState.backgrounds.getOrNull(r - 1)?.getOrNull(column)
         }
+        val rowH = uiState.rowHeightsDp.getOrNull(row)
+        val customRowCount = uiState.rowHeightsDp.count { it != null }
+        val allSameRowH = rowH != null && rowCount > 1 && uiState.rowHeightsDp.size == rowCount && uiState.rowHeightsDp.all { it == rowH }
+        val colW = uiState.columnWidthsDp.getOrNull(column)
+        val customColCount = uiState.columnWidthsDp.count { it != null }
+        val allSameColW = colW != null && columnCount > 1 && uiState.columnWidthsDp.size == columnCount && uiState.columnWidthsDp.all { it == colW }
         val rowEntries = tableRowMenuEntries(
             row = row,
             rowCount = rowCount,
@@ -887,8 +908,12 @@ private class TableGridController(
             rowColours = rowColours,
             columnColours = columnColours,
             onAction = onAction,
-            hasCustomHeight = uiState.rowHeightsDp.getOrNull(row) != null,
-            hasCustomWidth = uiState.columnWidthsDp.getOrNull(column) != null,
+            rowHeightDp = rowH,
+            customRowHeightCount = customRowCount,
+            allRowsSameHeight = allSameRowH,
+            columnWidthDp = colW,
+            customColumnWidthCount = customColCount,
+            allColumnsSameWidth = allSameColW,
         )
         val selected = latestSelection.value?.within(rowCount, columnCount)
         val ownEntries = if (isSelected && selected != null) {
@@ -1382,6 +1407,7 @@ private fun NoteeTableCells(
             // Read live/pending resize strictly inside MeasureScope so drag frames never recompose cells
             val active = resizeState.activeDrag
             val pending = if (active == null) resizeState.pendingCommit else null
+            val liveApplyAll = active?.applyToAll ?: pending?.applyToAll ?: false
             val liveColIdx = when {
                 active?.edge?.axis == TableResizeAxis.Column -> active.edge.index
                 pending?.edge?.axis == TableResizeAxis.Column && pending.targetSizePx != null -> pending.edge.index
@@ -1418,7 +1444,11 @@ private fun NoteeTableCells(
 
             val widths = metrics.widths.copyOf()
             if (liveColIdx in 0 until columnCount && liveColW > 0) {
-                widths[liveColIdx] = liveColW
+                if (liveApplyAll) {
+                    for (c in 0 until columnCount) widths[c] = liveColW
+                } else {
+                    widths[liveColIdx] = liveColW
+                }
             }
             val heights = metrics.heights.copyOf()
             val naturalHeights = metrics.contentHeights.copyOf()
@@ -1436,7 +1466,7 @@ private fun NoteeTableCells(
                     rowEndModifier = rowEnd,
                 )
             }
-            if (headerEditingCol in 0 until columnCount && customColWidthsPx[headerEditingCol] <= 0 && headerEditingCol != liveColIdx) {
+            if (headerEditingCol in 0 until columnCount && customColWidthsPx[headerEditingCol] <= 0 && !(liveColIdx >= 0 && (liveApplyAll || headerEditingCol == liveColIdx))) {
                 val editW = headerMeasurables[headerEditingCol].maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(maxCellWidth)
                 if (editW > widths[headerEditingCol]) widths[headerEditingCol] = editW
             }
@@ -1466,7 +1496,7 @@ private fun NoteeTableCells(
                         rowEndModifier = rowEnd,
                     )
                 }
-                if (editingCol in 0 until columnCount && customColWidthsPx[editingCol] <= 0 && editingCol != liveColIdx) {
+                if (editingCol in 0 until columnCount && customColWidthsPx[editingCol] <= 0 && !(liveColIdx >= 0 && (liveApplyAll || editingCol == liveColIdx))) {
                     val editW = measurables[editingCol].maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(maxCellWidth)
                     if (editW > widths[editingCol]) widths[editingCol] = editW
                 }
@@ -1481,10 +1511,15 @@ private fun NoteeTableCells(
                 if (h > headerNaturalH) headerNaturalH = h
             }
             naturalHeights[0] = headerNaturalH
-            val headerMinH = if (liveRowGridIdx == 0 && liveRowMinH >= 0) liveRowMinH else customRowMinHeightsPx[0]
+            val headerMinH = if (!liveApplyAll && liveRowGridIdx == 0 && liveRowMinH >= 0) liveRowMinH else customRowMinHeightsPx[0]
             heights[0] = maxOf(headerNaturalH, headerMinH)
             val headerPlaceables = Array(columnCount) { c ->
                 headerMeasurables[c].measure(Constraints.fixed(widths[c], heights[0]))
+            }
+            if (liveRowGridIdx >= 0 && liveApplyAll && liveRowMinH >= 0) {
+                for (gr in 1..rowCount) {
+                    heights[gr] = maxOf(naturalHeights[gr], liveRowMinH)
+                }
             }
 
             val rowPlaceables = Array(mountedRowCount) { i ->
@@ -1497,7 +1532,7 @@ private fun NoteeTableCells(
                     if (h > rowNaturalH) rowNaturalH = h
                 }
                 naturalHeights[gr] = rowNaturalH
-                val rowMinH = if (liveRowGridIdx == gr && liveRowMinH >= 0) liveRowMinH else customRowMinHeightsPx[gr]
+                val rowMinH = if (liveRowGridIdx >= 0 && (liveApplyAll || liveRowGridIdx == gr) && liveRowMinH >= 0) liveRowMinH else customRowMinHeightsPx[gr]
                 val rowH = maxOf(rowNaturalH, rowMinH)
                 heights[gr] = rowH
                 Array(columnCount) { c ->
@@ -1592,6 +1627,7 @@ private fun NoteeTableCells(
         // Read live/pending resize strictly inside MeasureScope so drag frames never recompose cells
         val active = resizeState.activeDrag
         val pending = if (active == null) resizeState.pendingCommit else null
+        val liveApplyAll = active?.applyToAll ?: pending?.applyToAll ?: false
         val liveColIdx = when {
             active?.edge?.axis == TableResizeAxis.Column -> active.edge.index
             pending?.edge?.axis == TableResizeAxis.Column -> pending.edge.index
@@ -1616,7 +1652,7 @@ private fun NoteeTableCells(
         // A column takes its explicit/live width if set, otherwise the width of its widest cell up to MaxCellWidth
         val widths = IntArray(columnCount) { column ->
             val overrideW = when {
-                column == liveColIdx && liveColW >= 0 -> liveColW
+                liveColIdx >= 0 && (liveApplyAll || column == liveColIdx) && liveColW >= 0 -> liveColW
                 else -> nonVirtColWidthsPx.getOrElse(column) { 0 }
             }
             if (overrideW > 0) overrideW
@@ -1628,7 +1664,11 @@ private fun NoteeTableCells(
             (0 until columnCount).maxOf { column -> cells[row * columnCount + column].minIntrinsicHeight(widths[column]) }
         }
         val heights = IntArray(totalRowCount) { row ->
-            val minH = if (row == liveRowGridIdx && liveRowMinH >= 0) liveRowMinH else nonVirtRowMinHeightsPx.getOrElse(row) { 0 }
+            val minH = if (liveRowGridIdx >= 0 && (if (liveApplyAll) row >= 1 else row == liveRowGridIdx) && liveRowMinH >= 0) {
+                liveRowMinH
+            } else {
+                nonVirtRowMinHeightsPx.getOrElse(row) { 0 }
+            }
             maxOf(naturalHeights[row], minH)
         }
         val placed = cells.mapIndexed { index, cell ->

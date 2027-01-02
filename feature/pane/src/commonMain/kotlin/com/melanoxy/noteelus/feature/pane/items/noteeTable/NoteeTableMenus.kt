@@ -31,7 +31,9 @@ import com.melanoxy.noteelus.core.resources.composition_table_align_center
 import com.melanoxy.noteelus.core.resources.composition_table_align_left
 import com.melanoxy.noteelus.core.resources.composition_table_align_right
 import com.melanoxy.noteelus.core.resources.composition_table_column_align
+import com.melanoxy.noteelus.core.resources.composition_table_column_apply_width_all
 import com.melanoxy.noteelus.core.resources.composition_table_column_auto_width
+import com.melanoxy.noteelus.core.resources.composition_table_column_auto_width_all
 import com.melanoxy.noteelus.core.resources.composition_table_column_delete
 import com.melanoxy.noteelus.core.resources.composition_table_column_insert_left
 import com.melanoxy.noteelus.core.resources.composition_table_column_insert_right
@@ -39,7 +41,9 @@ import com.melanoxy.noteelus.core.resources.composition_table_column_move_left
 import com.melanoxy.noteelus.core.resources.composition_table_column_move_right
 import com.melanoxy.noteelus.core.resources.composition_table_column
 import com.melanoxy.noteelus.core.resources.composition_table_row
+import com.melanoxy.noteelus.core.resources.composition_table_row_apply_height_all
 import com.melanoxy.noteelus.core.resources.composition_table_row_auto_height
+import com.melanoxy.noteelus.core.resources.composition_table_row_auto_height_all
 import com.melanoxy.noteelus.core.resources.composition_table_row_delete
 import com.melanoxy.noteelus.core.resources.composition_table_row_duplicate
 import com.melanoxy.noteelus.core.resources.composition_table_row_insert_above
@@ -60,18 +64,22 @@ internal fun tableRowMenuEntries(
     rowColours: List<NoteeColor?>,
     columnColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
-    hasCustomHeight: Boolean = false,
-    hasCustomWidth: Boolean = false,
+    rowHeightDp: Int? = null,
+    customRowHeightCount: Int = if (rowHeightDp != null) 1 else 0,
+    allRowsSameHeight: Boolean = false,
+    columnWidthDp: Int? = null,
+    customColumnWidthCount: Int = if (columnWidthDp != null) 1 else 0,
+    allColumnsSameWidth: Boolean = false,
 ): List<NoteeMenuEntry> = listOf(
     NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_row),
         icon = ActionbarIconPack.RowInsertBottom,
-        entries = tableRowEntries(row, rowCount, rowColours, onAction, hasCustomHeight),
+        entries = tableRowEntries(row, rowCount, rowColours, onAction, rowHeightDp, customRowHeightCount, allRowsSameHeight),
     ),
     NoteeMenuEntry.SubMenu(
         label = stringResource(Res.string.composition_table_column),
         icon = ActionbarIconPack.ColumnInsertRight,
-        entries = tableHeaderMenuEntries(column, columnCount, columnColours, onAction, hasCustomWidth),
+        entries = tableHeaderMenuEntries(column, columnCount, columnColours, onAction, columnWidthDp, customColumnWidthCount, allColumnsSameWidth),
     ),
 )
 
@@ -114,7 +122,9 @@ internal fun tableRowEntries(
     rowCount: Int,
     rowColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
-    hasCustomHeight: Boolean = false,
+    rowHeightDp: Int? = null,
+    customRowHeightCount: Int = if (rowHeightDp != null) 1 else 0,
+    allRowsSameHeight: Boolean = false,
 ): List<NoteeMenuEntry> = buildList {
     add(
         NoteeMenuEntry.Action(
@@ -156,11 +166,27 @@ internal fun tableRowEntries(
     )
     add(NoteeMenuEntry.Divider)
     add(tableColourEntry(rowColours) { colour -> onAction(NoteeTableAction.ColourRow(row, colour)) })
-    if (hasCustomHeight) {
+    if (rowHeightDp != null && rowCount > 1 && !allRowsSameHeight) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_row_apply_height_all),
+                onClick = { onAction(NoteeTableAction.ResizeAllRows(rowHeightDp)) },
+            ),
+        )
+    }
+    if (rowHeightDp != null) {
         add(
             NoteeMenuEntry.Action(
                 label = stringResource(Res.string.composition_table_row_auto_height),
                 onClick = { onAction(NoteeTableAction.ResizeRow(row, null)) },
+            ),
+        )
+    }
+    if (rowCount > 1 && (customRowHeightCount > 1 || (rowHeightDp == null && customRowHeightCount > 0))) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_row_auto_height_all),
+                onClick = { onAction(NoteeTableAction.ResizeAllRows(null)) },
             ),
         )
     }
@@ -183,7 +209,9 @@ internal fun tableHeaderMenuEntries(
     columnCount: Int,
     columnColours: List<NoteeColor?>,
     onAction: (NoteeTableAction) -> Unit,
-    hasCustomWidth: Boolean = false,
+    columnWidthDp: Int? = null,
+    customColumnWidthCount: Int = if (columnWidthDp != null) 1 else 0,
+    allColumnsSameWidth: Boolean = false,
 ): List<NoteeMenuEntry> = buildList {
     add(
         NoteeMenuEntry.Action(
@@ -242,11 +270,27 @@ internal fun tableHeaderMenuEntries(
         ),
     )
     add(tableColourEntry(columnColours) { colour -> onAction(NoteeTableAction.ColourColumn(column, colour)) })
-    if (hasCustomWidth) {
+    if (columnWidthDp != null && columnCount > 1 && !allColumnsSameWidth) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_column_apply_width_all),
+                onClick = { onAction(NoteeTableAction.ResizeAllColumns(columnWidthDp)) },
+            ),
+        )
+    }
+    if (columnWidthDp != null) {
         add(
             NoteeMenuEntry.Action(
                 label = stringResource(Res.string.composition_table_column_auto_width),
                 onClick = { onAction(NoteeTableAction.ResizeColumn(column, null)) },
+            ),
+        )
+    }
+    if (columnCount > 1 && (customColumnWidthCount > 1 || (columnWidthDp == null && customColumnWidthCount > 0))) {
+        add(
+            NoteeMenuEntry.Action(
+                label = stringResource(Res.string.composition_table_column_auto_width_all),
+                onClick = { onAction(NoteeTableAction.ResizeAllColumns(null)) },
             ),
         )
     }

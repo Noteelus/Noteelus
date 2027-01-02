@@ -18,16 +18,34 @@ fun noteeColumnResized(table: String, column: Int, widthDp: Int?): List<NoteeEdi
     return if (ok) edits else null
 }
 
-fun noteeRowResized(table: String, row: Int, heightDp: Int?): List<NoteeEdit>? {
+fun noteeAllColumnsResized(table: String, widthDp: Int?): List<NoteeEdit>? {
     val read = tableOf(table) ?: return null
-    val cells = when (row) {
-        NOTEE_HEADER_ROW -> read.columns.map { it.header }
-        in read.rows.indices -> read.rows[row].cells
-        else -> return null
-    }
-    if (cells.isEmpty()) return null
-    val clamped = heightDp?.coerceIn(NOTEE_TABLE_MIN_ROW_HEIGHT_DP, NOTEE_TABLE_MAX_ROW_HEIGHT_DP)
+    if (read.columns.isEmpty()) return null
+    val clamped = widthDp?.coerceIn(NOTEE_TABLE_MIN_COLUMN_WIDTH_DP, NOTEE_TABLE_MAX_COLUMN_WIDTH_DP)
     val edits = mutableListOf<NoteeEdit>()
+    for (col in read.columns) {
+        val header = col.header
+        if (header.widthDp != clamped) {
+            val existingGroup = header.settings?.let { table.substring(it.start, it.end) }
+            val newGroup = noteeCellGroupWithKey(existingGroup, NOTEE_CELL_WIDTH, clamped?.toString())
+            edits += cellRewritten(table, header, header.text, newGroup)
+        }
+    }
+    if (edits.isEmpty()) return emptyList()
+    val sorted = edits.sortedBy { it.start }
+    if (!sorted.areApartWithin(table.length)) return null
+    val ok = allColumnsResizeReadsBack(table, read, clamped, sorted)
+        ?: fullAllColumnsResizeReadsBack(table, read, clamped, sorted)
+    return if (ok) sorted else null
+}
+
+private fun appendRowResizeEdits(
+    table: String,
+    cells: List<NoteeTableCell>,
+    writtenCount: Int,
+    clamped: Int?,
+    edits: MutableList<NoteeEdit>,
+) {
     if (clamped == null) {
         for (cell in cells) {
             if (cell.heightDp != null) {
@@ -38,7 +56,6 @@ fun noteeRowResized(table: String, row: Int, heightDp: Int?): List<NoteeEdit>? {
         }
     } else {
         val targetIndex = cells.indexOfFirst { it.heightDp != null }.takeIf { it >= 0 } ?: 0
-        val writtenCount = if (row == NOTEE_HEADER_ROW) cells.size else read.rows[row].writtenCells
         val effectiveTarget = if (targetIndex < writtenCount) targetIndex else 0
         val targetCell = cells[effectiveTarget]
         if (targetCell.heightDp != clamped) {
@@ -55,12 +72,43 @@ fun noteeRowResized(table: String, row: Int, heightDp: Int?): List<NoteeEdit>? {
             }
         }
     }
+}
+
+fun noteeRowResized(table: String, row: Int, heightDp: Int?): List<NoteeEdit>? {
+    val read = tableOf(table) ?: return null
+    val cells = when (row) {
+        NOTEE_HEADER_ROW -> read.columns.map { it.header }
+        in read.rows.indices -> read.rows[row].cells
+        else -> return null
+    }
+    if (cells.isEmpty()) return null
+    val writtenCount = if (row == NOTEE_HEADER_ROW) cells.size else read.rows[row].writtenCells
+    val clamped = heightDp?.coerceIn(NOTEE_TABLE_MIN_ROW_HEIGHT_DP, NOTEE_TABLE_MAX_ROW_HEIGHT_DP)
+    val edits = mutableListOf<NoteeEdit>()
+    appendRowResizeEdits(table, cells, writtenCount, clamped, edits)
     if (edits.isEmpty()) return emptyList()
     val sorted = edits.sortedBy { it.start }
     if (!sorted.areApartWithin(table.length)) return null
     val ok = rowResizeReadsBack(table, read, row, clamped, sorted)
         ?: fullRowResizeReadsBack(table, read, row, clamped, sorted)
     return if (ok) sorted else null
+}
+
+fun noteeAllRowsResized(table: String, heightDp: Int?): List<NoteeEdit>? {
+    val read = tableOf(table) ?: return null
+    if (read.rows.isEmpty()) return emptyList()
+    val clamped = heightDp?.coerceIn(NOTEE_TABLE_MIN_ROW_HEIGHT_DP, NOTEE_TABLE_MAX_ROW_HEIGHT_DP)
+    val edits = mutableListOf<NoteeEdit>()
+    for (r in read.rows.indices) {
+        val rowObj = read.rows[r]
+        if (rowObj.cells.isNotEmpty()) {
+            appendRowResizeEdits(table, rowObj.cells, rowObj.writtenCells, clamped, edits)
+        }
+    }
+    if (edits.isEmpty()) return emptyList()
+    val sorted = edits.sortedBy { it.start }
+    if (!sorted.areApartWithin(table.length)) return null
+    return if (fullAllRowsResizeReadsBack(table, read, clamped, sorted)) sorted else null
 }
 
 private fun lineRangeAt(text: String, offset: Int): IntRange {
@@ -217,4 +265,96 @@ private fun fullRowResizeReadsBack(
     return oldRow.cells.indices.all { c ->
         newRow.cells[c].text == oldRow.cells[c].text && newRow.cells[c].background == oldRow.cells[c].background
     }
+}
+
+private fun allColumnsResizeReadsBack(
+    table: String,
+    before: NoteeBlock.Table,
+    expectedWidth: Int?,
+    edits: List<NoteeEdit>,
+): Boolean? {
+    val firstHeader = before.columns.firstOrNull()?.header ?: return null
+    val headerRange = lineRangeAt(table, firstHeader.start)
+    val headerEndExclusive = headerRange.last + 1
+    if (edits.any { it.start < headerRange.first || it.end > headerEndExclusive || '\n' in it.text || '\r' in it.text }) {
+        return null
+    }
+    val headerLine = table.substring(headerRange.first, headerEndExclusive)
+    val shifted = edits.map { NoteeEdit(it.start - headerRange.first, it.end - headerRange.first, it.text) }
+    val editedHeaderLine = headerLine.withNoteeEdits(shifted)
+    val synthetic = "$editedHeaderLine\n${syntheticDelimiter(before.columns.size)}"
+    val written = parseNoteeBlocksUnprobed(synthetic).singleOrNull() as? NoteeBlock.Table ?: return false
+    if (written.columns.size != before.columns.size) return false
+    for (c in before.columns.indices) {
+        val oldH = before.columns[c].header
+        val newH = written.columns[c].header
+        if (newH.text != oldH.text || newH.background != oldH.background || newH.widthDp != expectedWidth || newH.heightDp != oldH.heightDp) {
+            return false
+        }
+    }
+    return true
+}
+
+private fun fullAllColumnsResizeReadsBack(
+    table: String,
+    before: NoteeBlock.Table,
+    expectedWidth: Int?,
+    edits: List<NoteeEdit>,
+): Boolean {
+    val written = tableOf(table.withNoteeEdits(edits)) ?: return false
+    if (written.caption?.text != before.caption?.text || written.columns.size != before.columns.size || written.rows.size != before.rows.size) {
+        return false
+    }
+    for (c in before.columns.indices) {
+        val oldCol = before.columns[c]
+        val newCol = written.columns[c]
+        if (newCol.alignment != oldCol.alignment ||
+            newCol.header.text != oldCol.header.text ||
+            newCol.header.background != oldCol.header.background ||
+            newCol.widthDp != expectedWidth ||
+            newCol.header.heightDp != oldCol.header.heightDp
+        ) {
+            return false
+        }
+    }
+    return true
+}
+
+private fun fullAllRowsResizeReadsBack(
+    table: String,
+    before: NoteeBlock.Table,
+    expectedHeight: Int?,
+    edits: List<NoteeEdit>,
+): Boolean {
+    val written = parseNoteeBlocksUnprobed(table.withNoteeEdits(edits)).singleOrNull() as? NoteeBlock.Table ?: return false
+    if (written.caption?.text != before.caption?.text ||
+        written.columns.size != before.columns.size ||
+        written.rows.size != before.rows.size ||
+        written.headerHeightDp != before.headerHeightDp
+    ) {
+        return false
+    }
+    for (c in before.columns.indices) {
+        val oldCol = before.columns[c]
+        val newCol = written.columns[c]
+        if (newCol.alignment != oldCol.alignment ||
+            newCol.header.text != oldCol.header.text ||
+            newCol.header.background != oldCol.header.background ||
+            newCol.widthDp != oldCol.widthDp ||
+            newCol.header.heightDp != oldCol.header.heightDp
+        ) {
+            return false
+        }
+    }
+    for (r in before.rows.indices) {
+        val oldRow = before.rows[r]
+        val newRow = written.rows[r]
+        if (newRow.heightDp != expectedHeight || newRow.cells.size != oldRow.cells.size) return false
+        for (c in oldRow.cells.indices) {
+            if (newRow.cells[c].text != oldRow.cells[c].text || newRow.cells[c].background != oldRow.cells[c].background) {
+                return false
+            }
+        }
+    }
+    return true
 }
