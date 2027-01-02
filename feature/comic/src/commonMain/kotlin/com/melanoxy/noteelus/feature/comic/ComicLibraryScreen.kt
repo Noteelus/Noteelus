@@ -1300,6 +1300,7 @@ private fun ComicLibraryScreenImpl(
                 },
                 parentFolderPath = detailParentFolderPath,
                 hasSavedReadingOrder = detailHasSavedReadingOrder,
+                matchingReadingOrder = detailMatchingReadingOrder,
                 onNavigateToFolder = { targetPath ->
                     if (searchQuery.isNotBlank()) onSearchQueryChange("")
                     if (viewMode != ComicLibraryViewMode.SERIES) setViewModeAndPersist(ComicLibraryViewMode.SERIES)

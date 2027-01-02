@@ -368,6 +368,41 @@ fun buildReadingOrderFromSeriesGroups(
             )
         }
     }
+    val preservedKeys = HashSet<Pair<String, Int>>(preservedMissing.size * 2)
+    for (missing in preservedMissing) {
+        val tomeInt = missing.tomeNumber.trim().removePrefix("#").trimStart('0').toIntOrNull()
+        if (tomeInt != null && tomeInt > 0) {
+            preservedKeys.add(normalizeComicSearchText(missing.seriesName) to tomeInt)
+        }
+    }
+    val autoMissingEntries = if (includeMissing) {
+        buildList {
+            for (group in groups) {
+                if (group.isStandaloneBucket) continue
+                val cleanSeries = cleanComicDisplayTitle(group.seriesName)
+                val seriesNorm = normalizeComicSearchText(cleanSeries)
+                for (entry in buildSeriesVolumeEntries(group)) {
+                    if (entry !is ComicSeriesVolumeEntry.Missing) continue
+                    if ((seriesNorm to entry.issueNumber) in preservedKeys) continue
+                    add(
+                        ComicReadingOrderEntryDto(
+                            uid = "gap_${seriesNorm}_${entry.issueNumber}",
+                            comicKey = null,
+                            seriesName = cleanSeries,
+                            tomeNumber = entry.issueNumber.toString(),
+                            title = "$cleanSeries #${entry.issueNumber}",
+                            subSeries = "",
+                            releaseDateIso = "",
+                            markedRead = false,
+                            manualOrder = orderCursor++,
+                        ),
+                    )
+                }
+            }
+        }
+    } else {
+        emptyList()
+    }
     val missingEntries = preservedMissing.map { missing ->
         missing.copy(
             uid = missing.uid.ifBlank { "m_${Uuid.random()}" },
@@ -381,7 +416,7 @@ fun buildReadingOrderFromSeriesGroups(
         includeMissing = includeMissing,
         sourceNoteUuid = sourceNoteUuid,
         syncNoteRead = syncNoteRead,
-        entries = ownedEntries + missingEntries,
+        entries = ownedEntries + autoMissingEntries + missingEntries,
     )
 }
 

@@ -2,6 +2,7 @@ package com.melanoxy.noteelus.feature.comic
 
 import com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity
 import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto
 import com.melanoxy.noteelus.data.notes.services.GalleryFile
 import com.melanoxy.noteelus.data.notes.services.GalleryKind
 import com.melanoxy.noteelus.data.notes.services.GalleryNote
@@ -764,5 +765,166 @@ class ComicLibraryModelsTest {
         val batmanEntry = entries.first { it.sortTitle == "Batman" }
         assertTrue(batmanEntry is ComicBrowseEntry.Subfolder, "Expected Subfolder for Batman, got $batmanEntry")
         assertEquals(2, batmanEntry.node.directSubfolderCount)
+    }
+
+    @Test
+    fun buildsSeriesVolumeEntriesWithGapDetectionAndEdgeCases() {
+        fun vol(id: String, fileName: String, series: String = "Test", issue: String? = null, title: String? = null) =
+            ComicLibraryItem(
+                storedName = id,
+                path = "/bd/$fileName",
+                fileName = fileName,
+                displayCaption = null,
+                format = ComicFormat.CBZ,
+                sizeBytes = 1024L,
+                isOnlineOnly = false,
+                isSealed = false,
+                sealedContainerUuid = null,
+                originLabel = "BD",
+                noteTitleForGrouping = series,
+                coverPosterPath = null,
+                progress = ComicCardProgress(
+                    titleOverride = title,
+                    seriesOverride = series,
+                    issueNumberOverride = issue,
+                ),
+            )
+
+        fun keys(entries: List<ComicSeriesVolumeEntry>) = entries.map {
+            when (it) {
+                is ComicSeriesVolumeEntry.Owned -> "owned:${it.item.storedName}"
+                is ComicSeriesVolumeEntry.Missing -> "missing:${it.issueNumber}:${it.titleHint.orEmpty()}"
+            }
+        }
+
+        // 1. Leading gap (#2, #3, #4, HS -> Missing(1) before #2, HS stays at end)
+        val leadingGroup = groupComicsIntoSeries(
+            listOf(
+                vol("v2", "Janice T02.cbz", "Janice", issue = "2"),
+                vol("v3", "Janice T03.cbz", "Janice", issue = "3"),
+                vol("v4", "Janice T04.cbz", "Janice", issue = "4"),
+                vol("hs", "Janice HS.cbz", "Janice", issue = null, title = "HS - Les Carnets secrets"),
+            ),
+            "Standalone",
+        ).single()
+        assertEquals(
+            listOf("missing:1:", "owned:v2", "owned:v3", "owned:v4", "owned:hs"),
+            keys(buildSeriesVolumeEntries(leadingGroup)),
+        )
+
+        // 2. Interior gap (#1, #2, #4, #5 -> Missing(3) between #2 and #4)
+        val interiorGroup = groupComicsIntoSeries(
+            listOf(
+                vol("v1", "S T01.cbz", "S", issue = "1"),
+                vol("v2", "S T02.cbz", "S", issue = "2"),
+                vol("v4", "S T04.cbz", "S", issue = "4"),
+                vol("v5", "S T05.cbz", "S", issue = "5"),
+            ),
+            "Standalone",
+        ).single()
+        assertEquals(
+            listOf("owned:v1", "owned:v2", "missing:3:", "owned:v4", "owned:v5"),
+            keys(buildSeriesVolumeEntries(interiorGroup)),
+        )
+
+        // 3. Complete series (#1, #2, #3 -> no missing entries)
+        val completeGroup = groupComicsIntoSeries(
+            listOf(
+                vol("v1", "C T01.cbz", "C", issue = "1"),
+                vol("v2", "C T02.cbz", "C", issue = "2"),
+                vol("v3", "C T03.cbz", "C", issue = "3"),
+            ),
+            "Standalone",
+        ).single()
+        assertEquals(
+            listOf("owned:v1", "owned:v2", "owned:v3"),
+            keys(buildSeriesVolumeEntries(completeGroup)),
+        )
+
+        // 4. Tome 0 & fractional (#0, #1.5, #3 -> #0, Missing(1), #1.5, Missing(2), #3)
+        val fracGroup = groupComicsIntoSeries(
+            listOf(
+                vol("v0", "F T00.cbz", "F", issue = "0"),
+                vol("v15", "F T01.5.cbz", "F", issue = "1.5"),
+                vol("v3", "F T03.cbz", "F", issue = "3"),
+            ),
+            "Standalone",
+        ).single()
+        assertEquals(
+            listOf("owned:v0", "missing:1:", "owned:v15", "missing:2:", "owned:v3"),
+            keys(buildSeriesVolumeEntries(fracGroup)),
+        )
+
+        // 5. Letter suffixes (#1, #2a, #2b, #3 -> no Missing(2))
+        val suffixGroup = groupComicsIntoSeries(
+            listOf(
+                vol("v1", "L T01.cbz", "L", issue = "1"),
+                vol("v2a", "L T02a.cbz", "L", issue = "2a"),
+                vol("v2b", "L T02b.cbz", "L", issue = "2b"),
+                vol("v3", "L T03.cbz", "L", issue = "3"),
+            ),
+            "Standalone",
+        ).single()
+        assertTrue(buildSeriesVolumeEntries(suffixGroup).none { it is ComicSeriesVolumeEntry.Missing })
+
+        // 6. Omnibus/Integrale range (T01-T03, T04 -> no Missing(2) or Missing(3))
+        val omnibusGroup = groupComicsIntoSeries(
+            listOf(
+                vol("int13", "O Integrale T01-T03.cbz", "O", issue = "1", title = "Integrale T01-T03"),
+                vol("v4", "O T04.cbz", "O", issue = "4"),
+            ),
+            "Standalone",
+        ).single()
+        assertEquals(
+            listOf("owned:int13", "owned:v4"),
+            keys(buildSeriesVolumeEntries(omnibusGroup)),
+        )
+
+        // 7. High-number partial run (#500, #501, #503 -> skips 1..499, emits Missing(502))
+        val highGroup = groupComicsIntoSeries(
+            listOf(
+                vol("v500", "H T500.cbz", "H", issue = "500"),
+                vol("v501", "H T501.cbz", "H", issue = "501"),
+                vol("v503", "H T503.cbz", "H", issue = "503"),
+            ),
+            "Standalone",
+        ).single()
+        assertEquals(
+            listOf("owned:v500", "owned:v501", "missing:502:", "owned:v503"),
+            keys(buildSeriesVolumeEntries(highGroup)),
+        )
+
+        // 8. Bogus 4-digit year (#1, #2, #2021 -> no bogus gaps)
+        val yearGroup = groupComicsIntoSeries(
+            listOf(
+                vol("v1", "Y T01.cbz", "Y", issue = "1"),
+                vol("v2", "Y T02.cbz", "Y", issue = "2"),
+                vol("v2021", "Y 2021.cbz", "Y", issue = "2021"),
+            ),
+            "Standalone",
+        ).single()
+        assertTrue(buildSeriesVolumeEntries(yearGroup).none { it is ComicSeriesVolumeEntry.Missing })
+
+        // 9. Standalone bucket -> no missing entries
+        val standaloneGroup = ComicSeriesGroup(
+            seriesName = "Standalone",
+            isStandaloneBucket = true,
+            items = listOf(
+                vol("s2", "OneShot T02.cbz", "OneShot", issue = "2"),
+                vol("s4", "Other T04.cbz", "Other", issue = "4"),
+            ),
+        )
+        assertTrue(buildSeriesVolumeEntries(standaloneGroup).none { it is ComicSeriesVolumeEntry.Missing })
+
+        // 10. Reading order missing hints merge cleanly and ignore other series
+        val roMissing = listOf(
+            ComicReadingOrderEntryDto("ro1", null, "Janice", "1", "Premiers pas"),
+            ComicReadingOrderEntryDto("ro5", null, "Janice", "5", "Suite a paraitre"),
+            ComicReadingOrderEntryDto("roOther", null, "OtherSeries", "1", "Should be ignored"),
+        )
+        assertEquals(
+            listOf("missing:1:Premiers pas", "owned:v2", "owned:v3", "owned:v4", "missing:5:Suite a paraitre", "owned:hs"),
+            keys(buildSeriesVolumeEntries(leadingGroup, readingOrderMissingEntries = roMissing)),
+        )
     }
 }

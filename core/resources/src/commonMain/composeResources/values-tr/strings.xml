@@ -3061,6 +3061,8 @@
     <string name="comic_library_series_continue">Devam et (%1$s)</string>
     <string name="comic_library_series_start">Okumaya başla</string>
     <string name="comic_library_series_volumes_heading">Ciltler (%1$d)</string>
+    <string name="comic_library_series_missing_one">1 eksik</string>
+    <string name="comic_library_series_missing_many">%1$d eksik</string>
     <string name="comic_library_series_total_pages">%1$s sayfa</string>
     <string name="comic_library_volume_number">Cilt %1$s</string>
     <string name="comic_library_summary_heading">Özet</string>

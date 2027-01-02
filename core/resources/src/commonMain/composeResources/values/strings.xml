@@ -3064,6 +3064,8 @@
     <string name="comic_library_series_continue">Continue (%1$s)</string>
     <string name="comic_library_series_start">Start reading</string>
     <string name="comic_library_series_volumes_heading">Volumes (%1$d)</string>
+    <string name="comic_library_series_missing_one">1 missing</string>
+    <string name="comic_library_series_missing_many">%1$d missing</string>
     <string name="comic_library_series_total_pages">%1$s pages</string>
     <string name="comic_library_volume_number">Volume %1$s</string>
     <string name="comic_library_summary_heading">Summary</string>

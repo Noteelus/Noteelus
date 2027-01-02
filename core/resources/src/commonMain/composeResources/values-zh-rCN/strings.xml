@@ -3030,6 +3030,8 @@
     <string name="comic_library_series_continue">继续阅读 (%1$s)</string>
     <string name="comic_library_series_start">开始阅读</string>
     <string name="comic_library_series_volumes_heading">卷 (%1$d)</string>
+    <string name="comic_library_series_missing_one">缺失 1 卷</string>
+    <string name="comic_library_series_missing_many">缺失 %1$d 卷</string>
     <string name="comic_library_series_total_pages">%1$s 页</string>
     <string name="comic_library_volume_number">第 %1$s 卷</string>
     <string name="comic_library_summary_heading">简介</string>

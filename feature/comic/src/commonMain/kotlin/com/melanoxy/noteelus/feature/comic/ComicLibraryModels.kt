@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.melanoxy.noteelus.core.platform.ComicBookMetadata
 import com.melanoxy.noteelus.core.platform.ComicEntryNaturalComparator
 import com.melanoxy.noteelus.core.platform.ComicFormat
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto
 
 enum class ComicLibraryFilter {
     ALL,
@@ -1274,6 +1275,160 @@ fun resolveIgnoredContinueEntries(
         ComicEntryNaturalComparator.compare(a.title, b.title)
     }
     return resolved
+}
+
+@Immutable
+sealed interface ComicSeriesVolumeEntry {
+    val uniqueKey: String
+
+    @Immutable
+    data class Owned(val item: ComicLibraryItem) : ComicSeriesVolumeEntry {
+        override val uniqueKey: String get() = item.uniqueKey
+    }
+
+    @Immutable
+    data class Missing(
+        val issueNumber: Int,
+        val titleHint: String? = null,
+    ) : ComicSeriesVolumeEntry {
+        override val uniqueKey: String get() = "missing|$issueNumber"
+    }
+}
+
+private const val SERIES_GAP_MAX_ISSUE = 999
+private const val SERIES_GAP_MAX_LEADING_MISSING = 10
+private const val SERIES_GAP_MAX_INTERIOR_JUMP = 15
+private const val SERIES_GAP_MAX_TOTAL = 25
+
+private val ISSUE_RANGE_REGEX = Regex("""^0*(\d{1,3})\s*[-–—àa/]\s*0*(\d{1,3})$""")
+private val ISSUE_LEADING_INT_SUFFIX_REGEX = Regex("""^0*(\d{1,3})[a-zA-Z]+$""")
+private val OMNIBUS_TOME_RANGE_REGEX = Regex(
+    """\b(?:tomes?|t\.?|vol(?:ume)?s?\.?|v\.?|#|n°|no\.?)\s*0*(\d{1,3})\s*(?:[-–—àa/]|to)\s*(?:tomes?|t\.?|vol(?:ume)?s?\.?|v\.?|#|n°|no\.?)?\s*0*(\d{1,3})\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun parsePositiveTomeInt(raw: String): Int? =
+    raw.trim()
+        .removePrefix("#")
+        .trimStart('0')
+        .toIntOrNull()
+        ?.takeIf { it in 1..SERIES_GAP_MAX_ISSUE }
+
+/**
+ * Builds the ordered list of owned volumes and automatically detected missing tome placeholders
+ * for a series. Optionally merges missing entries (with title hints) from a matching reading order.
+ */
+fun buildSeriesVolumeEntries(
+    group: ComicSeriesGroup,
+    readingOrderMissingEntries: List<ComicReadingOrderEntryDto> = emptyList(),
+    maxSynthesizedMissing: Int = SERIES_GAP_MAX_TOTAL,
+): List<ComicSeriesVolumeEntry> {
+    if (group.isStandaloneBucket || group.items.isEmpty()) {
+        return group.items.map(ComicSeriesVolumeEntry::Owned)
+    }
+
+    val coveredIntegers = HashSet<Int>(group.items.size * 2)
+    for (item in group.items) {
+        val rawIssue = item.effectiveIssueNumber?.trim().orEmpty()
+        if (rawIssue.isNotEmpty()) {
+            val exact = rawIssue.toIntOrNull()
+            if (exact != null && exact in 1..SERIES_GAP_MAX_ISSUE) {
+                coveredIntegers.add(exact)
+            } else {
+                ISSUE_RANGE_REGEX.matchEntire(rawIssue)?.let { m ->
+                    val s = m.groupValues[1].toIntOrNull()
+                    val e = m.groupValues[2].toIntOrNull()
+                    if (s != null && e != null && s in 1..SERIES_GAP_MAX_ISSUE && e in (s + 1)..SERIES_GAP_MAX_ISSUE && e - s <= 20) {
+                        for (n in s..e) coveredIntegers.add(n)
+                    }
+                } ?: ISSUE_LEADING_INT_SUFFIX_REGEX.matchEntire(rawIssue)?.let { m ->
+                    val n = m.groupValues[1].toIntOrNull()
+                    if (n != null && n in 1..SERIES_GAP_MAX_ISSUE) {
+                        coveredIntegers.add(n)
+                    }
+                }
+            }
+        }
+        fun addOmnibusRanges(text: String) {
+            for (m in OMNIBUS_TOME_RANGE_REGEX.findAll(text)) {
+                val s = m.groupValues[1].toIntOrNull() ?: continue
+                val e = m.groupValues[2].toIntOrNull() ?: continue
+                if (s in 1..SERIES_GAP_MAX_ISSUE && e in (s + 1)..SERIES_GAP_MAX_ISSUE && e - s <= 20) {
+                    for (n in s..e) coveredIntegers.add(n)
+                }
+            }
+        }
+        addOmnibusRanges(item.effectiveTitle)
+        addOmnibusRanges(item.fileName)
+    }
+
+    val missingMap = LinkedHashMap<Int, String?>()
+    if (coveredIntegers.isNotEmpty() && maxSynthesizedMissing > 0) {
+        val sortedOwned = coveredIntegers.sorted()
+        val firstOwned = sortedOwned.first()
+        if (firstOwned in 2..(SERIES_GAP_MAX_LEADING_MISSING + 1)) {
+            for (n in 1 until firstOwned) {
+                if (missingMap.size >= maxSynthesizedMissing) break
+                missingMap[n] = null
+            }
+        }
+        for (i in 0 until sortedOwned.lastIndex) {
+            if (missingMap.size >= maxSynthesizedMissing) break
+            val a = sortedOwned[i]
+            val b = sortedOwned[i + 1]
+            val gap = b - a - 1
+            if (gap in 1..SERIES_GAP_MAX_INTERIOR_JUMP) {
+                for (n in (a + 1) until b) {
+                    if (missingMap.size >= maxSynthesizedMissing) break
+                    missingMap[n] = null
+                }
+            }
+        }
+    }
+
+    if (readingOrderMissingEntries.isNotEmpty()) {
+        val targetSeriesNorm = normalizeComicSearchText(cleanComicDisplayTitle(group.seriesName))
+        for (entry in readingOrderMissingEntries) {
+            if (entry.comicKey != null) continue
+            if (normalizeComicSearchText(entry.seriesName) != targetSeriesNorm) continue
+            val n = parsePositiveTomeInt(entry.tomeNumber) ?: continue
+            if (n in coveredIntegers) continue
+            val hint = entry.title.trim().takeIf { it.isNotBlank() }
+            if (n in missingMap) {
+                missingMap[n] = missingMap[n] ?: hint
+            } else if (missingMap.size < maxSynthesizedMissing) {
+                missingMap[n] = hint
+            }
+        }
+    }
+
+    if (missingMap.isEmpty()) {
+        return group.items.map(ComicSeriesVolumeEntry::Owned)
+    }
+
+    val sortedMissing = missingMap.entries.sortedBy { it.key }
+    val result = ArrayList<ComicSeriesVolumeEntry>(group.items.size + sortedMissing.size)
+    var mIdx = 0
+    for (item in group.items) {
+        val num = item.effectiveIssueNumber?.toDoubleOrNull()?.takeIf { it.isFinite() }
+        if (num != null) {
+            while (mIdx < sortedMissing.size && sortedMissing[mIdx].key.toDouble() < num) {
+                val m = sortedMissing[mIdx++]
+                result.add(ComicSeriesVolumeEntry.Missing(m.key, m.value))
+            }
+        } else {
+            while (mIdx < sortedMissing.size) {
+                val m = sortedMissing[mIdx++]
+                result.add(ComicSeriesVolumeEntry.Missing(m.key, m.value))
+            }
+        }
+        result.add(ComicSeriesVolumeEntry.Owned(item))
+    }
+    while (mIdx < sortedMissing.size) {
+        val m = sortedMissing[mIdx++]
+        result.add(ComicSeriesVolumeEntry.Missing(m.key, m.value))
+    }
+    return result
 }
 
 private val ComicIssueComparator: Comparator<ComicLibraryItem> = Comparator { a, b ->

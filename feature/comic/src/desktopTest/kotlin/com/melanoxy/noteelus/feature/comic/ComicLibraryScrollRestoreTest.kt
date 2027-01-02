@@ -631,4 +631,51 @@ class ComicLibraryScrollRestoreTest {
             assertTrue(firstUnread.top < 360f, "Expected Series_01 near top after filter change, got top=${firstUnread.top}")
         }
     }
+
+    @Test
+    fun seriesDetailShowsMissingTomePlaceholderWhenIssueNumberHasLeadingGap() {
+        val cover = dummyCover()
+        val items = listOf(
+            extItem("j2", "Janice/Janice T02.cbz", series = "Janice", issue = "2"),
+            extItem("j3", "Janice/Janice T03.cbz", series = "Janice", issue = "3"),
+            extItem("j4", "Janice/Janice T04.cbz", series = "Janice", issue = "4"),
+        )
+        val owner = backOwner()
+
+        TestScene(width = 1100, height = 760, isDrawnByTheTestOnlyAtFirst = true) {
+            NoteeTheme(themeMode = ThemeMode.Light) {
+                var query by remember { mutableStateOf("") }
+                CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner) {
+                    ComicLibraryScreen(
+                        items = items,
+                        isLoading = false,
+                        searchQuery = query,
+                        onSearchQueryChange = { query = it },
+                        loadCover = { _, _ -> cover },
+                        onOpenComic = { _, _ -> },
+                        onEditMetadata = { _, _ -> },
+                        onToggleRead = { _, _ -> },
+                        onRemovePdfFromLibrary = {},
+                    )
+                }
+            }
+        }.use { scene ->
+            settleFrames(scene)
+            val seriesBounds = assertNotNull(buttonBoundsByText(scene, "Janice"))
+            scene.clickAt(seriesBounds.center.x, seriesBounds.center.y)
+            settleFrames(scene)
+
+            val hasHash1 = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "#1" } == true
+            }
+            val hasMissingBadge = scene.boundsOf { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any {
+                    it.text.contains("missing", ignoreCase = true) ||
+                        it.text.contains("manquant", ignoreCase = true)
+                } == true
+            }
+            assertNotNull(hasHash1, "Expected #1 missing tome placeholder in Series Detail")
+            assertNotNull(hasMissingBadge, "Expected missing badge text in Series Detail")
+        }
+    }
 }

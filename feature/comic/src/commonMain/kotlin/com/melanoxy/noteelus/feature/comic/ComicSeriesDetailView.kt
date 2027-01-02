@@ -3,6 +3,7 @@ package com.melanoxy.noteelus.feature.comic
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,8 +54,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -100,6 +104,8 @@ import com.melanoxy.noteelus.core.resources.comic_library_mark_unread
 import com.melanoxy.noteelus.core.resources.comic_library_offline_badge
 import com.melanoxy.noteelus.core.resources.comic_library_series_continue
 import com.melanoxy.noteelus.core.resources.comic_library_series_issues
+import com.melanoxy.noteelus.core.resources.comic_library_series_missing_many
+import com.melanoxy.noteelus.core.resources.comic_library_series_missing_one
 import com.melanoxy.noteelus.core.resources.comic_library_series_progress
 import com.melanoxy.noteelus.core.resources.comic_library_series_start
 import com.melanoxy.noteelus.core.resources.comic_library_series_total_pages
@@ -111,12 +117,14 @@ import com.melanoxy.noteelus.core.resources.comic_library_volume_number
 import com.melanoxy.noteelus.core.resources.comic_page_count_short
 import com.melanoxy.noteelus.core.resources.comic_progress_page
 import com.melanoxy.noteelus.core.resources.comic_read_badge
+import com.melanoxy.noteelus.core.resources.comic_reading_order_missing_badge
 import com.melanoxy.noteelus.core.resources.comic_similar_empty_story
 import com.melanoxy.noteelus.core.resources.comic_similar_empty_visual
 import com.melanoxy.noteelus.core.resources.comic_similar_section_heading
 import com.melanoxy.noteelus.core.resources.comic_similar_tab_authors
 import com.melanoxy.noteelus.core.resources.comic_similar_tab_story
 import com.melanoxy.noteelus.core.resources.comic_similar_tab_visual
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import com.melanoxy.noteelus.data.search.semantic.ComicSemanticMode
 import com.melanoxy.noteelus.data.search.semantic.ComicSimilarSeriesResult
 import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
@@ -158,6 +166,7 @@ internal fun ComicSeriesDetailView(
     onOpenSeries: ((ComicSeriesGroup) -> Unit)? = null,
     onOpenReadingOrder: ((ComicSeriesGroup) -> Unit)? = null,
     hasSavedReadingOrder: Boolean = false,
+    matchingReadingOrder: ComicReadingOrderDto? = null,
     openComicSession: (suspend (ComicLibraryItem, (Float) -> Unit) -> ComicBookSession?)? = null,
     onOpenComicAtPage: ((ComicLibraryItem, Int) -> Unit)? = null,
     parentFolderPath: List<String> = emptyList(),
@@ -199,6 +208,17 @@ internal fun ComicSeriesDetailView(
     val volumeNumberTemplate = stringResource(Res.string.comic_library_volume_number, "%VOL%")
     val volumeFallback: (String) -> String = remember(volumeNumberTemplate) {
         { issueNum -> volumeNumberTemplate.replace("%VOL%", issueNum) }
+    }
+    val volumeEntries = remember(group, matchingReadingOrder) {
+        val roMissing = if (matchingReadingOrder?.includeMissing == true) {
+            matchingReadingOrder.entries.filter { it.comicKey == null }
+        } else {
+            emptyList()
+        }
+        buildSeriesVolumeEntries(group, roMissing)
+    }
+    val missingVolumeCount = remember(volumeEntries) {
+        volumeEntries.count { it is ComicSeriesVolumeEntry.Missing }
     }
 
     var seriesContentMode by remember(activeSemanticKey) { mutableStateOf(SeriesDetailContentMode.GRID) }
@@ -954,15 +974,50 @@ internal fun ComicSeriesDetailView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = stringResource(Res.string.comic_library_series_volumes_heading, group.items.size).uppercase(),
-                            color = colors.textMuted,
-                            style = NoteeStyle().copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.7.sp,
-                            ),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.comic_library_series_volumes_heading, group.items.size).uppercase(),
+                                color = colors.textMuted,
+                                style = NoteeStyle().copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.7.sp,
+                                ),
+                            )
+                            if (missingVolumeCount > 0) {
+                                val missingLabel = if (missingVolumeCount == 1) {
+                                    stringResource(Res.string.comic_library_series_missing_one)
+                                } else {
+                                    stringResource(Res.string.comic_library_series_missing_many, missingVolumeCount)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(colors.textMuted.copy(alpha = if (colors.isDark) 0.16f else 0.11f))
+                                        .border(
+                                            0.75.dp,
+                                            colors.textMuted.copy(alpha = if (colors.isDark) 0.28f else 0.22f),
+                                            RoundedCornerShape(999.dp),
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = missingLabel,
+                                        color = colors.textMuted,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                            }
+                        }
                         val switchShape = RoundedCornerShape(8.dp)
                         val gridLabel = stringResource(Res.string.comic_library_view_grid)
                         val listLabel = stringResource(Res.string.comic_library_view_list)
@@ -1072,57 +1127,75 @@ internal fun ComicSeriesDetailView(
                 } else {
                     // Virtualized ordered volume items (Grid covers by default, or compact List cards)
                     items(
-                        items = group.items,
-                        key = { issue -> issue.uniqueKey },
-                    ) { issue ->
-                        if (seriesContentMode == SeriesDetailContentMode.GRID) {
-                            val caption = remember(
-                                issue.uniqueKey,
-                                issue.effectiveTitle,
-                                issue.effectiveIssueNumber,
-                                issue.effectiveMetadata?.year,
-                                group.seriesName,
-                                volumeFallback,
-                            ) {
-                                buildSeriesVolumeCaption(issue, group.seriesName, volumeFallback)
+                        items = volumeEntries,
+                        key = { entry -> entry.uniqueKey },
+                    ) { entry ->
+                        when (entry) {
+                            is ComicSeriesVolumeEntry.Owned -> {
+                                val issue = entry.item
+                                if (seriesContentMode == SeriesDetailContentMode.GRID) {
+                                    val caption = remember(
+                                        issue.uniqueKey,
+                                        issue.effectiveTitle,
+                                        issue.effectiveIssueNumber,
+                                        issue.effectiveMetadata?.year,
+                                        group.seriesName,
+                                        volumeFallback,
+                                    ) {
+                                        buildSeriesVolumeCaption(issue, group.seriesName, volumeFallback)
+                                    }
+                                    ComicSeriesVolumeTile(
+                                        issue = issue,
+                                        caption = caption,
+                                        isActiveReading = issue.uniqueKey == nextItem.uniqueKey &&
+                                            issue.readStatus == ComicReadStatus.READING,
+                                        isCompact = isCompact,
+                                        readGreen = readGreen,
+                                        favGold = favGold,
+                                        loadCover = loadCover,
+                                        onOpen = { onOpenComic(issue) },
+                                        onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
+                                        onEdit = { onEditComic(issue) },
+                                        onBrowse = if (openComicSession != null && !issue.isOfflineUnavailable) {
+                                            {
+                                                browsedVolumeKey = issue.uniqueKey
+                                                seriesContentMode = SeriesDetailContentMode.BROWSE
+                                            }
+                                        } else null,
+                                    )
+                                } else {
+                                    ComicSeriesVolumeListCard(
+                                        issue = issue,
+                                        innerCardBg = innerCardBg,
+                                        progressTrackBg = progressTrackBg,
+                                        readGreen = readGreen,
+                                        favGold = favGold,
+                                        loadCover = loadCover,
+                                        onOpen = { onOpenComic(issue) },
+                                        onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
+                                        onEdit = { onEditComic(issue) },
+                                        onBrowse = if (openComicSession != null && !issue.isOfflineUnavailable) {
+                                            {
+                                                browsedVolumeKey = issue.uniqueKey
+                                                seriesContentMode = SeriesDetailContentMode.BROWSE
+                                            }
+                                        } else null,
+                                    )
+                                }
                             }
-                            ComicSeriesVolumeTile(
-                                issue = issue,
-                                caption = caption,
-                                isActiveReading = issue.uniqueKey == nextItem.uniqueKey &&
-                                    issue.readStatus == ComicReadStatus.READING,
-                                isCompact = isCompact,
-                                readGreen = readGreen,
-                                favGold = favGold,
-                                loadCover = loadCover,
-                                onOpen = { onOpenComic(issue) },
-                                onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
-                                onEdit = { onEditComic(issue) },
-                                onBrowse = if (openComicSession != null && !issue.isOfflineUnavailable) {
-                                    {
-                                        browsedVolumeKey = issue.uniqueKey
-                                        seriesContentMode = SeriesDetailContentMode.BROWSE
-                                    }
-                                } else null,
-                            )
-                        } else {
-                            ComicSeriesVolumeListCard(
-                                issue = issue,
-                                innerCardBg = innerCardBg,
-                                progressTrackBg = progressTrackBg,
-                                readGreen = readGreen,
-                                favGold = favGold,
-                                loadCover = loadCover,
-                                onOpen = { onOpenComic(issue) },
-                                onToggleFavorite = { onToggleFavorite(issue, !issue.isFavorite) },
-                                onEdit = { onEditComic(issue) },
-                                onBrowse = if (openComicSession != null && !issue.isOfflineUnavailable) {
-                                    {
-                                        browsedVolumeKey = issue.uniqueKey
-                                        seriesContentMode = SeriesDetailContentMode.BROWSE
-                                    }
-                                } else null,
-                            )
+                            is ComicSeriesVolumeEntry.Missing -> {
+                                if (seriesContentMode == SeriesDetailContentMode.GRID) {
+                                    ComicSeriesMissingVolumeTile(
+                                        entry = entry,
+                                        volumeFallback = volumeFallback,
+                                    )
+                                } else {
+                                    ComicSeriesMissingVolumeListCard(
+                                        entry = entry,
+                                        volumeFallback = volumeFallback,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -2141,6 +2214,199 @@ private fun ComicSeriesVolumeListCard(
                 contentDescription = null,
                 tint = colors.textMuted,
                 modifier = Modifier.size(15.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComicSeriesMissingVolumeTile(
+    entry: ComicSeriesVolumeEntry.Missing,
+    volumeFallback: (String) -> String,
+) {
+    val colors = Notee.colors
+    val coverShape = RoundedCornerShape(6.dp)
+    val fillBg = colors.insetBg.copy(alpha = if (colors.isDark) 0.55f else 0.72f)
+    val dashColor = colors.textMuted.copy(alpha = if (colors.isDark) 0.36f else 0.42f)
+    val badgeBg = colors.textMuted.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+    val missingLabel = stringResource(Res.string.comic_reading_order_missing_badge)
+    val primaryTitle = entry.titleHint?.takeIf { it.isNotBlank() } ?: volumeFallback(entry.issueNumber.toString())
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(coverShape)
+                .background(fillBg),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(1.dp)) {
+                val strokePx = 1.5.dp.toPx()
+                val dashPx = 6.dp.toPx()
+                val gapPx = 4.dp.toPx()
+                val rPx = 5.dp.toPx()
+                drawRoundRect(
+                    color = dashColor,
+                    style = Stroke(
+                        width = strokePx,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashPx, gapPx), 0f),
+                    ),
+                    cornerRadius = CornerRadius(rPx, rPx),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(badgeBg)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "#${entry.issueNumber}",
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "#${entry.issueNumber}",
+                    color = colors.textMuted.copy(alpha = 0.62f),
+                    maxLines = 1,
+                    softWrap = false,
+                    style = NoteeStyle().copy(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+                Text(
+                    text = missingLabel,
+                    color = colors.textMuted.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = NoteeStyle().copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = primaryTitle,
+                color = colors.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+            Text(
+                text = missingLabel,
+                color = colors.textMuted.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComicSeriesMissingVolumeListCard(
+    entry: ComicSeriesVolumeEntry.Missing,
+    volumeFallback: (String) -> String,
+) {
+    val colors = Notee.colors
+    val cardShape = RoundedCornerShape(10.dp)
+    val fillBg = colors.insetBg.copy(alpha = if (colors.isDark) 0.55f else 0.72f)
+    val dashColor = colors.textMuted.copy(alpha = if (colors.isDark) 0.36f else 0.42f)
+    val missingLabel = stringResource(Res.string.comic_reading_order_missing_badge)
+    val primaryTitle = entry.titleHint?.takeIf { it.isNotBlank() } ?: volumeFallback(entry.issueNumber.toString())
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(fillBg)
+            .border(1.dp, colors.cardBorder.copy(alpha = 0.7f), cardShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(48.dp)
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(5.dp))
+                .background(colors.insetBg),
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(1.dp)) {
+                val strokePx = 1.dp.toPx()
+                val dashPx = 4.dp.toPx()
+                val gapPx = 3.dp.toPx()
+                val rPx = 4.dp.toPx()
+                drawRoundRect(
+                    color = dashColor,
+                    style = Stroke(
+                        width = strokePx,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashPx, gapPx), 0f),
+                    ),
+                    cornerRadius = CornerRadius(rPx, rPx),
+                )
+            }
+            Text(
+                text = "#${entry.issueNumber}",
+                color = colors.textMuted.copy(alpha = 0.70f),
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "#${entry.issueNumber}  $primaryTitle",
+                color = colors.textMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp),
+            )
+            Text(
+                text = missingLabel,
+                color = colors.textMuted.copy(alpha = 0.78f),
+                maxLines = 1,
+                softWrap = false,
+                style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
             )
         }
     }

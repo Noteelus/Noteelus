@@ -547,4 +547,40 @@ class ComicReadingOrderTest {
         assertEquals(null, findMatchingSavedReadingOrder(listOf(deletedOrder), listOf(carmen1)))
         assertEquals(null, findMatchingSavedReadingOrder(orders, listOf(other)))
     }
+
+    @Test
+    fun buildReadingOrderAutoDetectsMissingGapsWithoutDuplicatingPreservedEntries() {
+        val group = ComicSeriesGroup(
+            seriesName = "Janice",
+            isStandaloneBucket = false,
+            items = listOf(
+                fakeItem("j2", "Janice", "2", "Tome 2"),
+                fakeItem("j3", "Janice", "3", "Tome 3"),
+                fakeItem("j4", "Janice", "4", "Tome 4"),
+            ),
+        )
+
+        val adHoc = buildAdHocSeriesReadingOrder(group)
+        val missingAdHoc = adHoc.entries.filter { it.comicKey == null }
+        assertEquals(listOf("1"), missingAdHoc.map { it.tomeNumber })
+
+        val preserved = ComicReadingOrderEntryDto(
+            uid = "manual_1",
+            comicKey = null,
+            seriesName = "Janice",
+            tomeNumber = "1",
+            title = "Tome 1 (Edition originale)",
+        )
+        val rebuilt = buildReadingOrderFromSeriesGroups(
+            id = "ro_janice",
+            title = "Janice",
+            groups = listOf(group),
+            sortRule = ComicReadingOrderDto.SORT_RULE_SERIES,
+            includeMissing = true,
+            preservedMissing = listOf(preserved),
+        )
+        val missingRebuilt = rebuilt.entries.filter { it.comicKey == null }
+        assertEquals(1, missingRebuilt.size)
+        assertEquals("manual_1", missingRebuilt.single().uid)
+    }
 }
