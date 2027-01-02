@@ -798,15 +798,8 @@ internal fun ComicSeriesDetailView(
                                                 modifier = Modifier
                                                     .size(40.dp)
                                                     .clip(infoShape)
-                                                    .background(
-                                                        if (isSeriesHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                                                        else innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f),
-                                                    )
-                                                    .border(
-                                                        1.dp,
-                                                        if (isSeriesHidden) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
-                                                        infoShape,
-                                                    )
+                                                    .background(innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f))
+                                                    .border(1.dp, colors.cardBorder, infoShape)
                                                     .pointerHoverIcon(PointerIcon.Hand)
                                                     .semantics { contentDescription = hideDesc }
                                                     .clickable(role = Role.Button, onClick = onToggleHideSeries),
@@ -949,15 +942,8 @@ internal fun ComicSeriesDetailView(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(infoShape)
-                                            .background(
-                                                if (isSeriesHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                                                else innerCardBg.copy(alpha = 0.92f),
-                                            )
-                                            .border(
-                                                1.dp,
-                                                if (isSeriesHidden) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
-                                                infoShape,
-                                            )
+                                            .background(innerCardBg.copy(alpha = 0.92f))
+                                            .border(1.dp, colors.cardBorder, infoShape)
                                             .pointerHoverIcon(PointerIcon.Hand)
                                             .semantics { contentDescription = compactHideDesc }
                                             .clickable(role = Role.Button, onClick = onToggleHideSeries),

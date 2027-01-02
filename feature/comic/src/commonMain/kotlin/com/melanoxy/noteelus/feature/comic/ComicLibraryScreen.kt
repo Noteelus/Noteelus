@@ -1818,7 +1818,7 @@ private fun ComicLibraryScreenImpl(
                                 enter = fadeIn(tween(180)) + expandHorizontally(tween(200)),
                                 exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
                             ) {
-                                Row(
+                                Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(if (hiddenTabSelected) segActiveBg else Color.Transparent)
@@ -1834,18 +1834,11 @@ private fun ComicLibraryScreenImpl(
                                             filter = ComicLibraryFilter.HIDDEN
                                         }
                                         .padding(horizontal = 11.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(
-                                        imageVector = ComicEyeOffIcon,
-                                        contentDescription = null,
-                                        tint = if (hiddenTabSelected) colors.accent else colors.textMuted,
-                                        modifier = Modifier.size(12.dp),
-                                    )
                                     Text(
                                         text = stringResource(Res.string.comic_library_filter_hidden),
-                                        color = if (hiddenTabSelected) colors.accent else colors.textMuted,
+                                        color = if (hiddenTabSelected) colors.text else colors.textMuted,
                                         maxLines = 1,
                                         softWrap = false,
                                         style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = if (hiddenTabSelected) FontWeight.SemiBold else FontWeight.Medium),
@@ -2158,15 +2151,8 @@ private fun ComicLibraryScreenImpl(
                                                 modifier = Modifier
                                                     .size(28.dp)
                                                     .clip(actionShape)
-                                                    .background(
-                                                        if (folderDirectlyHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-                                                        else actionBg,
-                                                    )
-                                                    .border(
-                                                        1.dp,
-                                                        if (folderDirectlyHidden) colors.accent.copy(alpha = 0.50f) else colors.cardBorder,
-                                                        actionShape,
-                                                    )
+                                                    .background(actionBg)
+                                                    .border(1.dp, colors.cardBorder, actionShape)
                                                     .pointerHoverIcon(PointerIcon.Hand)
                                                     .semantics { contentDescription = hideFolderDesc }
                                                     .clickable(role = Role.Button) {
@@ -2514,6 +2500,8 @@ private fun ComicLibraryScreenImpl(
                                 allSeriesGroups = derived.allSeriesGroups,
                                 readingActivity = readingActivity,
                                 loadCover = loadCover,
+                                openComicSession = openComicSession,
+                                onOpenComicAtPage = onOpenComicAtPage,
                                 onOpenSeries = { group ->
                                     expandedContinueSeries = null
                                     expandedFolderSeriesKey = null
@@ -2680,7 +2668,6 @@ private fun ComicLibraryScreenImpl(
                                                 onClick = { navigateToFolder(entry.node.path) },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
-                                                isHidden = isHiddenUnlocked && entry.node.isHidden,
                                             )
                                             is ComicBrowseEntry.Series -> ComicEditorialListCard(
                                                 item = entry.group.leadItem,
@@ -2692,7 +2679,6 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
-                                                isHidden = isHiddenUnlocked && entry.group.isHidden,
                                             )
                                             is ComicBrowseEntry.Album -> ComicEditorialListCard(
                                                 item = entry.item,
@@ -2704,7 +2690,6 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
                                                 onEdit = { editingItem = entry.item },
-                                                isHidden = isHiddenUnlocked && entry.item.isHidden,
                                             )
                                         }
                                     }
@@ -2723,7 +2708,6 @@ private fun ComicLibraryScreenImpl(
                                                 onClick = { openAlbumDetail(single, listOf(single)) },
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 onEdit = { editingItem = single },
-                                                isHidden = isHiddenUnlocked && single.isHidden,
                                             )
                                         } else {
                                             ComicEditorialListCard(
@@ -2736,7 +2720,6 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
-                                                isHidden = isHiddenUnlocked && group.isHidden,
                                             )
                                         }
                                     }
@@ -2757,7 +2740,6 @@ private fun ComicLibraryScreenImpl(
                                             },
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             onEdit = { editingItem = comic },
-                                            isHidden = isHiddenUnlocked && comic.isHidden,
                                         )
                                     }
                                 }
@@ -2805,7 +2787,6 @@ private fun ComicLibraryScreenImpl(
                                                 compact = isPhoneGrid,
                                                 loadCover = loadCover,
                                                 onClick = { navigateToFolder(entry.node.path) },
-                                                isHidden = isHiddenUnlocked && entry.node.isHidden,
                                             )
                                             is ComicBrowseEntry.Series -> ComicSeriesStackTile(
                                                 group = entry.group,
@@ -2815,7 +2796,6 @@ private fun ComicLibraryScreenImpl(
                                                     expandedContinueSeries = null
                                                     expandedFolderSeriesKey = entry.uniqueKey
                                                 },
-                                                isHidden = isHiddenUnlocked && entry.group.isHidden,
                                             )
                                             is ComicBrowseEntry.Album -> ComicCoverTile(
                                                 item = entry.item,
@@ -2826,7 +2806,6 @@ private fun ComicLibraryScreenImpl(
                                                     openAlbumDetail(entry.item, siblings)
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
-                                                isHidden = isHiddenUnlocked && entry.item.isHidden,
                                             )
                                         }
                                     }
@@ -2849,7 +2828,6 @@ private fun ComicLibraryScreenImpl(
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 showSubfolderContext = searchQuery.isNotBlank(),
                                                 semanticBadgeLabel = semBadge,
-                                                isHidden = isHiddenUnlocked && single.isHidden,
                                             )
                                         } else {
                                             ComicSeriesStackTile(
@@ -2861,7 +2839,6 @@ private fun ComicLibraryScreenImpl(
                                                     expandedSeriesKey = group.uniqueKey
                                                 },
                                                 semanticBadgeLabel = semBadge,
-                                                isHidden = isHiddenUnlocked && group.isHidden,
                                             )
                                         }
                                     }
@@ -2884,7 +2861,6 @@ private fun ComicLibraryScreenImpl(
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             showSubfolderContext = searchQuery.isNotBlank(),
                                             semanticBadgeLabel = semBadge,
-                                            isHidden = isHiddenUnlocked && comic.isHidden,
                                         )
                                     }
                                 }

@@ -578,7 +578,6 @@ class ComicLibraryUiPerfTest {
                                 compact = false,
                                 loadCover = loadCover,
                                 onClick = {},
-                                isHidden = false,
                             )
                         }
                     }
@@ -611,7 +610,6 @@ class ComicLibraryUiPerfTest {
                                 compact = false,
                                 loadCover = loadCover,
                                 onClick = {},
-                                isHidden = false,
                             )
                         }
                     }
@@ -643,7 +641,6 @@ class ComicLibraryUiPerfTest {
                                 onClick = {},
                                 onToggleFavorite = null,
                                 onEdit = null,
-                                isHidden = false,
                             )
                         }
                     }

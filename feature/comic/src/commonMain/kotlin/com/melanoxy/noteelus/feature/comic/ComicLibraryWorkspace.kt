@@ -1509,7 +1509,7 @@ fun ComicLibraryWorkspace(
         if (semanticSettings.isDesktopEngineSupported && semanticSettings.isTextReady) {
             {
                 if (!SemanticSearchBridge.comicIndexProgressFlow.value.isRunning) {
-                    val itemsSnapshot = latestComicLibraryItems
+                    val itemsSnapshot = latestAllComicLibraryItems
                     val entriesMap = latestExternalEntryByUniqueKey
                     val sourcesMap = latestExternalSourceById
                     val includeInteriors = latestSemanticIncludeInteriorPages
@@ -1594,12 +1594,12 @@ fun ComicLibraryWorkspace(
         comicLibraryItems
     }
     var missingMetadataTargets by remember { mutableStateOf<List<ComicMetadataEnrichTarget>>(emptyList()) }
-    LaunchedEffect(sourcesDialogOpen, metadataBatchProgress != null, dialogItemsKey, standaloneOriginLabel, checkedMetadataSeries) {
+    LaunchedEffect(sourcesDialogOpen, metadataBatchProgress != null, allComicLibraryItems, standaloneOriginLabel, checkedMetadataSeries) {
         if (!sourcesDialogOpen && metadataBatchProgress == null) {
             if (missingMetadataTargets.isNotEmpty()) missingMetadataTargets = emptyList()
             return@LaunchedEffect
         }
-        val itemsSnapshot = latestComicLibraryItems
+        val itemsSnapshot = latestAllComicLibraryItems
         missingMetadataTargets = if (itemsSnapshot.size <= ASYNC_ITEMS_THRESHOLD) {
             selectSeriesNeedingMetadata(itemsSnapshot, standaloneOriginLabel, checkedMetadataSeries)
         } else {
@@ -1641,7 +1641,7 @@ fun ComicLibraryWorkspace(
             !(silentIfUpToDate && SemanticSearchBridge.comicIndexProgressFlow.value.isRunning)
         ) {
             semanticIndexJob?.cancel()
-            val itemsSnapshot = comicLibraryItems
+            val itemsSnapshot = allComicLibraryItems
             val entriesMap = externalEntryByUniqueKey
             val sourcesMap = externalSourceById
             val includeInteriors = semanticIncludeInteriorPages
@@ -1678,7 +1678,7 @@ fun ComicLibraryWorkspace(
         {
             metadataBatchJob?.cancel()
             val initialChecked = checkedMetadataSeries
-            val itemsSnapshot = comicLibraryItems
+            val itemsSnapshot = allComicLibraryItems
             metadataBatchJob = scope.launch(IoDispatcher) {
                 try {
                     val result = runComicMetadataBatchEnrichment(
@@ -1731,7 +1731,7 @@ fun ComicLibraryWorkspace(
         val sig = libraryContentSignature ?: return@LaunchedEffect
         if (!autoSemanticIndex || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
         if (!semanticSettings.isDesktopEngineSupported || !semanticSettings.isTextReady) return@LaunchedEffect
-        if (comicLibraryItems.isEmpty()) return@LaunchedEffect
+        if (allComicLibraryItems.isEmpty()) return@LaunchedEffect
         val autoKey = "$sig|v=${semanticSettings.isVisionReady}|mv=${semanticSettings.installedVersion}"
         if (uiCache?.lastAutoSemanticSignature == autoKey) return@LaunchedEffect
         delay(1200L)
@@ -1743,9 +1743,9 @@ fun ComicLibraryWorkspace(
     LaunchedEffect(autoMetadataEnrich, libraryContentSignature, workspaceIsLoading, indexingProgress == null, externalEntries.size) {
         if (libraryContentSignature == null) return@LaunchedEffect
         if (!autoMetadataEnrich || workspaceIsLoading || indexingProgress != null) return@LaunchedEffect
-        if (comicLibraryItems.isEmpty() || metadataBatchProgress?.isRunning == true) return@LaunchedEffect
+        if (allComicLibraryItems.isEmpty() || metadataBatchProgress?.isRunning == true) return@LaunchedEffect
         val pending = withContext(Dispatchers.Default) {
-            selectSeriesNeedingMetadata(comicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
+            selectSeriesNeedingMetadata(allComicLibraryItems, standaloneOriginLabel, checkedMetadataSeries)
         }
         if (pending.isNotEmpty()) {
             startMetadataEnrich?.invoke()

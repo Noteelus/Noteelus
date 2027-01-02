@@ -87,7 +87,6 @@ import com.melanoxy.noteelus.core.resources.comic_badge_rtl_short
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_requested
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
-import com.melanoxy.noteelus.core.resources.comic_hidden_badge_a11y
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_add
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_remove
@@ -327,7 +326,6 @@ internal fun ComicEditorialListCard(
     onClick: () -> Unit,
     onToggleFavorite: (() -> Unit)?,
     onEdit: (() -> Unit)?,
-    isHidden: Boolean = folderNode?.isHidden ?: seriesGroup?.isHidden ?: item.isHidden,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
@@ -550,22 +548,6 @@ internal fun ComicEditorialListCard(
                         fg = Color(0xFFFEF3C7),
                     )
                 }
-                if (isHidden) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f))
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ComicEyeOffIcon,
-                            contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
-                            tint = colors.accent,
-                            modifier = Modifier.size(11.dp),
-                        )
-                    }
-                }
             }
 
             Row(
@@ -642,7 +624,6 @@ internal fun ComicSubfolderCollectorTile(
     compact: Boolean,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
-    isHidden: Boolean = node.isHidden,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
@@ -1012,25 +993,6 @@ internal fun ComicSubfolderCollectorTile(
                     }
                 }
             }
-
-            if (isHidden) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(6.dp)
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.72f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = ComicEyeOffIcon,
-                        contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
-                        tint = Color.White,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            }
         }
 
         // Preserve identical grid row height alongside Series & Album titles
@@ -1050,7 +1012,6 @@ internal fun ComicSeriesStackTile(
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
     semanticBadgeLabel: String? = null,
-    isHidden: Boolean = group.isHidden,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
@@ -1170,24 +1131,6 @@ internal fun ComicSeriesStackTile(
                             imageVector = ComicStarFilledIcon,
                             contentDescription = null,
                             tint = favGold,
-                            modifier = Modifier.size(11.dp),
-                        )
-                    }
-                }
-                if (isHidden) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = if (group.isFavorite) 30.dp else 6.dp, top = 6.dp)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.72f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ComicEyeOffIcon,
-                            contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
-                            tint = Color.White,
                             modifier = Modifier.size(11.dp),
                         )
                     }
@@ -1875,7 +1818,6 @@ internal fun ComicCoverTile(
     onToggleFavorite: () -> Unit,
     showSubfolderContext: Boolean = false,
     semanticBadgeLabel: String? = null,
-    isHidden: Boolean = item.isHidden,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
@@ -1955,24 +1897,6 @@ internal fun ComicCoverTile(
                         contentDescription = null,
                         tint = favGold,
                         modifier = Modifier.size(12.dp),
-                    )
-                }
-            }
-            if (isHidden) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = if (item.isFavorite) 32.dp else 6.dp, top = 6.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.72f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = ComicEyeOffIcon,
-                        contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
-                        tint = Color.White,
-                        modifier = Modifier.size(11.dp),
                     )
                 }
             }
