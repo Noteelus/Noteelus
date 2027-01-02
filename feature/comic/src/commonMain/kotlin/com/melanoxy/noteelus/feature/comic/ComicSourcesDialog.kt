@@ -173,6 +173,25 @@ import com.melanoxy.noteelus.core.resources.comic_drive_auto_back_toggle
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
 import com.melanoxy.noteelus.core.resources.comic_drive_cancel_request
+import com.melanoxy.noteelus.core.resources.comic_hidden_empty_rules
+import com.melanoxy.noteelus.core.resources.comic_hidden_hide_collection
+import com.melanoxy.noteelus.core.resources.comic_hidden_kind_collection
+import com.melanoxy.noteelus.core.resources.comic_hidden_kind_comic
+import com.melanoxy.noteelus.core.resources.comic_hidden_kind_series
+import com.melanoxy.noteelus.core.resources.comic_hidden_lock_now
+import com.melanoxy.noteelus.core.resources.comic_hidden_password_none_label
+import com.melanoxy.noteelus.core.resources.comic_hidden_password_set_label
+import com.melanoxy.noteelus.core.resources.comic_hidden_reveal_button
+import com.melanoxy.noteelus.core.resources.comic_hidden_section_hint
+import com.melanoxy.noteelus.core.resources.comic_hidden_section_title
+import com.melanoxy.noteelus.core.resources.comic_hidden_unhide
+import com.melanoxy.noteelus.core.resources.comic_hidden_unlocked_status
+import com.melanoxy.noteelus.core.resources.lock_settings_change
+import com.melanoxy.noteelus.core.resources.lock_settings_remove
+import com.melanoxy.noteelus.core.resources.lock_settings_set
+import com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto
+import com.melanoxy.noteelus.feature.shell.lock.switchLabel
 import com.melanoxy.noteelus.core.resources.comic_drive_clear_all
 import com.melanoxy.noteelus.core.resources.comic_drive_covers_heading
 import com.melanoxy.noteelus.core.resources.comic_drive_covers_summary
@@ -281,6 +300,18 @@ internal fun ComicSourcesDialog(
     onCancelDriveRequest: ((String) -> Unit)? = null,
     coverSyncStatus: ComicCoverSyncStatus = ComicCoverSyncStatus(),
     onSyncCoversNow: (() -> Unit)? = null,
+    isHiddenUnlocked: Boolean = false,
+    hiddenRules: List<ComicHiddenRuleDto> = emptyList(),
+    hiddenHasPassword: Boolean = false,
+    hiddenSystemUnlockEnabled: Boolean = true,
+    hiddenSystemKind: SystemUnlockKind? = null,
+    hiddenNeedsPasswordSetup: Boolean = false,
+    onRequestRevealHidden: (() -> Unit)? = null,
+    onLockHidden: (() -> Unit)? = null,
+    onToggleHiddenSystemUnlock: ((Boolean) -> Unit)? = null,
+    onOpenHiddenPasswordDialog: ((ComicHiddenPasswordDialogMode) -> Unit)? = null,
+    onUnhideRule: ((String) -> Unit)? = null,
+    onHideSource: ((ComicExternalSource) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = Notee.colors
@@ -391,6 +422,7 @@ internal fun ComicSourcesDialog(
                                             enabled = !isIndexing,
                                             onRescan = { onRescanSource(source.id) },
                                             onRemove = { onRemoveSource(source.id) },
+                                            onHide = onHideSource?.let { fn -> { fn(source) } },
                                         )
                                     }
                                 }
@@ -1818,6 +1850,231 @@ internal fun ComicSourcesDialog(
                     }
                 }
 
+                // 4b. Hidden titles (« Masqués ») card — shows zero counts/titles when locked
+                if (onRequestRevealHidden != null || onLockHidden != null) {
+                    val hiddenShape = RoundedCornerShape(12.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(hiddenShape)
+                            .background(colors.insetBg)
+                            .border(1.dp, colors.cardBorder, hiddenShape)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = ComicEyeOffIcon,
+                                contentDescription = null,
+                                tint = if (isHiddenUnlocked) colors.accent else colors.textMuted,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.comic_hidden_section_title),
+                                color = colors.text,
+                                style = NoteeStyle().copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (isHiddenUnlocked && onLockHidden != null) {
+                                OutlinedButton(
+                                    onClick = onLockHidden,
+                                    shape = RoundedCornerShape(CornerShapeInSize),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_hidden_lock_now),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = stringResource(
+                                if (isHiddenUnlocked) Res.string.comic_hidden_unlocked_status
+                                else Res.string.comic_hidden_section_hint,
+                            ),
+                            color = colors.textMuted,
+                            style = NoteeStyle().copy(fontSize = 11.5.sp),
+                        )
+                        if (!isHiddenUnlocked) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (hiddenNeedsPasswordSetup && onOpenHiddenPasswordDialog != null) {
+                                    OutlinedButton(
+                                        onClick = { onOpenHiddenPasswordDialog(ComicHiddenPasswordDialogMode.Setup) },
+                                        shape = RoundedCornerShape(CornerShapeInSize),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.lock_settings_set),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                } else if (onRequestRevealHidden != null) {
+                                    OutlinedButton(
+                                        onClick = onRequestRevealHidden,
+                                        shape = RoundedCornerShape(CornerShapeInSize),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text),
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.comic_hidden_reveal_button),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            if (hiddenSystemKind != null && onToggleHiddenSystemUnlock != null) {
+                                val canToggleOff = hiddenHasPassword
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .let { mod ->
+                                            if (hiddenSystemUnlockEnabled && !canToggleOff) mod
+                                            else mod.toggleable(
+                                                value = hiddenSystemUnlockEnabled,
+                                                role = Role.Switch,
+                                                onValueChange = onToggleHiddenSystemUnlock,
+                                            ).pointerHoverIcon(PointerIcon.Hand)
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(hiddenSystemKind.switchLabel),
+                                        color = colors.text,
+                                        style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    SettingsSwitch(checked = hiddenSystemUnlockEnabled)
+                                }
+                            }
+                            if (onOpenHiddenPasswordDialog != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (hiddenHasPassword) Res.string.comic_hidden_password_set_label
+                                            else Res.string.comic_hidden_password_none_label,
+                                        ),
+                                        color = colors.textMuted,
+                                        style = NoteeStyle().copy(fontSize = 12.sp),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (!hiddenHasPassword) {
+                                        TextButton(onClick = { onOpenHiddenPasswordDialog(ComicHiddenPasswordDialogMode.Setup) }) {
+                                            Text(
+                                                text = stringResource(Res.string.lock_settings_set),
+                                                color = colors.accent,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                            )
+                                        }
+                                    } else {
+                                        TextButton(onClick = { onOpenHiddenPasswordDialog(ComicHiddenPasswordDialogMode.Change) }) {
+                                            Text(
+                                                text = stringResource(Res.string.lock_settings_change),
+                                                color = colors.accent,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                            )
+                                        }
+                                        if (hiddenSystemKind != null) {
+                                            TextButton(onClick = { onOpenHiddenPasswordDialog(ComicHiddenPasswordDialogMode.Remove) }) {
+                                                Text(
+                                                    text = stringResource(Res.string.lock_settings_remove),
+                                                    color = colors.error,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = colors.dividerSoft)
+                            if (hiddenRules.isEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.comic_hidden_empty_rules),
+                                    color = colors.textMuted,
+                                    style = NoteeStyle().copy(fontSize = 11.5.sp),
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    for (rule in hiddenRules) {
+                                        val kindLabel = stringResource(
+                                            when (hiddenRuleKindOf(rule.key)) {
+                                                ComicHiddenRuleKind.SOURCE, ComicHiddenRuleKind.FOLDER ->
+                                                    Res.string.comic_hidden_kind_collection
+                                                ComicHiddenRuleKind.SERIES ->
+                                                    Res.string.comic_hidden_kind_series
+                                                ComicHiddenRuleKind.COMIC ->
+                                                    Res.string.comic_hidden_kind_comic
+                                            },
+                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(colors.cardBg)
+                                                .border(1.dp, colors.cardBorder, RoundedCornerShape(8.dp))
+                                                .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = rule.label.ifBlank { rule.key },
+                                                    color = colors.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                                                )
+                                                Text(
+                                                    text = kindLabel,
+                                                    color = colors.textMuted,
+                                                    maxLines = 1,
+                                                    style = NoteeStyle().copy(fontSize = 10.5.sp),
+                                                )
+                                            }
+                                            if (onUnhideRule != null) {
+                                                TextButton(onClick = { onUnhideRule(rule.key) }) {
+                                                    Text(
+                                                        text = stringResource(Res.string.comic_hidden_unhide),
+                                                        color = colors.accent,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 5. JSON backup card
                 if (onExportBackup != null || onImportBackup != null) {
                     val backupShape = RoundedCornerShape(12.dp)
@@ -1947,6 +2204,7 @@ private fun ComicSourceRow(
     enabled: Boolean,
     onRescan: () -> Unit,
     onRemove: () -> Unit,
+    onHide: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val shape = RoundedCornerShape(10.dp)
@@ -2015,6 +2273,16 @@ private fun ComicSourceRow(
                     size = 32.dp,
                     iconSize = 16.dp,
                     tint = if (enabled) colors.icon else colors.textHint,
+                )
+            }
+            if (onHide != null) {
+                NoteeIconButton(
+                    icon = ComicEyeOffIcon,
+                    onClick = onHide,
+                    tooltip = Res.string.comic_hidden_hide_collection,
+                    size = 32.dp,
+                    iconSize = 15.dp,
+                    tint = colors.textMuted,
                 )
             }
             if (!isLan) {

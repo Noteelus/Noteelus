@@ -16,6 +16,7 @@ private class QuickSearchSeriesIndex(
     val entriesSize: Int,
     val statesRef: Map<String, ComicReadingStateEntity>,
     val statesSize: Int,
+    val hiddenKeysRef: Set<String>,
     val seriesLeadByKey: Map<String, Pair<String, ComicExternalIndexEntry>>,
     val seriesNamesByKey: Map<String, String>,
 )
@@ -45,15 +46,30 @@ suspend fun searchComicsForQuickPalette(
     comicStates: Map<String, ComicReadingStateEntity>,
     query: String,
     limit: Int = 8,
+    hiddenMatcher: ComicHiddenMatcher? = null,
 ): List<ComicQuickSearchHit> {
     if (externalStore == null || limit <= 0) return emptyList()
     if (query.trim().isEmpty()) return emptyList()
     if (!externalStore.isLoaded.value) {
         externalStore.loadCached()
     }
-    val entries = externalStore.entries.value
-    if (entries.isEmpty()) return emptyList()
+    val allEntries = externalStore.entries.value
+    if (allEntries.isEmpty()) return emptyList()
     val sourcesById = externalStore.sources.value.associateBy { it.id }
+    val activeHidden = hiddenMatcher?.takeIf { !it.isEmpty }
+    val entries = if (activeHidden == null) {
+        allEntries
+    } else {
+        allEntries.filterNot { entry ->
+            activeHidden.isExternalEntryHidden(
+                entry = entry,
+                sourceDisplayName = sourcesById[entry.sourceId]?.displayName ?: entry.parentFolderName.orEmpty(),
+                savedState = comicStates[entry.key],
+            )
+        }
+    }
+    if (entries.isEmpty()) return emptyList()
+    val hiddenKeys = activeHidden?.activeKeys ?: emptySet()
     val coverPaths = externalStore.coverPaths.value
     val lexicalHits = withContext(Dispatchers.Default) {
         rankExternalComicsForQuickSearch(
@@ -78,7 +94,8 @@ suspend fun searchComicsForQuickPalette(
         cachedIdx.entriesRef === entries &&
         cachedIdx.entriesSize == entries.size &&
         cachedIdx.statesRef === comicStates &&
-        cachedIdx.statesSize == comicStates.size
+        cachedIdx.statesSize == comicStates.size &&
+        cachedIdx.hiddenKeysRef == hiddenKeys
     ) {
         cachedIdx
     } else {
@@ -103,6 +120,7 @@ suspend fun searchComicsForQuickPalette(
                 entriesSize = entries.size,
                 statesRef = comicStates,
                 statesSize = comicStates.size,
+                hiddenKeysRef = hiddenKeys,
                 seriesLeadByKey = leadMap,
                 seriesNamesByKey = nameMap,
             ).also { cachedQuickSearchSeriesIndex = it }

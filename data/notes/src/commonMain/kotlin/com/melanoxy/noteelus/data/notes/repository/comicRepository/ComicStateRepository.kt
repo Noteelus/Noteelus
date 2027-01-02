@@ -56,6 +56,14 @@ data class ComicContinueIgnoreDto(
 )
 
 @Serializable
+data class ComicHiddenRuleDto(
+    val key: String,
+    val label: String = "",
+    val hidden: Boolean = true,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
 data class ComicCloudRequestDto(
     val comicKey: String,
     val requested: Boolean = true,
@@ -69,6 +77,7 @@ data class ComicStatesPayload(
     val continueIgnored: List<ComicContinueIgnoreDto> = emptyList(),
     val readingOrders: List<ComicReadingOrderDto> = emptyList(),
     val cloudRequests: List<ComicCloudRequestDto> = emptyList(),
+    val hiddenRules: List<ComicHiddenRuleDto> = emptyList(),
 )
 
 /**
@@ -108,6 +117,30 @@ fun mergeComicContinueIgnoreDtos(
             (entry.updatedAt == prev.updatedAt && entry.ignored && !prev.ignored)
         ) {
             byKey[entry.key] = entry
+        }
+    }
+    return byKey.values.sortedBy { it.key }
+}
+
+/**
+ * Deterministic per-key Last-Write-Wins merge for hidden collections, series, and comics.
+ * Tie-break favors `hidden = true` so hides win concurrent same-millisecond updates.
+ */
+fun mergeComicHiddenRuleDtos(
+    local: List<ComicHiddenRuleDto>,
+    remote: List<ComicHiddenRuleDto>,
+): List<ComicHiddenRuleDto> {
+    val byKey = LinkedHashMap<String, ComicHiddenRuleDto>()
+    for (entry in local + remote) {
+        if (entry.key.isBlank()) continue
+        val prev = byKey[entry.key]
+        if (prev == null || entry.updatedAt > prev.updatedAt ||
+            (entry.updatedAt == prev.updatedAt && entry.hidden && !prev.hidden)
+        ) {
+            val keptLabel = entry.label.ifBlank { prev?.label.orEmpty() }
+            byKey[entry.key] = entry.copy(label = keptLabel)
+        } else if (prev.label.isBlank() && entry.label.isNotBlank()) {
+            byKey[entry.key] = prev.copy(label = entry.label)
         }
     }
     return byKey.values.sortedBy { it.key }

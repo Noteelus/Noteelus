@@ -137,6 +137,17 @@ interface ComicReadingOrderSyncBridge {
     ): Boolean
 }
 
+/**
+ * Bridge implemented by `ComicHiddenStore` (in `feature:comic`) so `data:drive` can sync hidden
+ * collections, series, and comics inside `comics-state.json`.
+ */
+interface ComicHiddenSyncBridge {
+    suspend fun exportLocalHiddenRules(): List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto>
+    suspend fun applyMergedHiddenRules(
+        merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto>,
+    ): Boolean
+}
+
 @Serializable
 data class ComicCoverPackRefDto(
     val packId: String,

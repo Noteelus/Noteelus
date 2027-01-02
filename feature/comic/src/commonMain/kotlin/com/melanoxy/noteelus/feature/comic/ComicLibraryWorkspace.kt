@@ -34,6 +34,8 @@ import com.melanoxy.noteelus.core.platform.UnsupportedComicBookOpener
 import com.melanoxy.noteelus.core.platform.UnsupportedComicExternalFolderAccess
 import com.melanoxy.noteelus.core.platform.encodeComicBitmapToJpeg
 import com.melanoxy.noteelus.core.resources.Res
+import com.melanoxy.noteelus.core.resources.comic_hidden_system_reason_mac
+import com.melanoxy.noteelus.core.resources.comic_hidden_system_reason_other
 import com.melanoxy.noteelus.core.resources.gallery_standalone_label
 import com.melanoxy.noteelus.core.drive.DriveAccount
 import com.melanoxy.noteelus.core.drive.DriveAuth
@@ -107,6 +109,7 @@ internal class ComicLibrarySessionCache {
     var snapshotDriveBackedKeys: Set<String> = emptySet()
     var snapshotDriveRequestedKeys: Set<String> = emptySet()
     var snapshotDriveTransferStates: Map<String, ComicCloudTransferState> = emptyMap()
+    var snapshotHiddenKeys: Set<String> = emptySet()
     var snapshot: LibraryWorkspaceSnapshot? = null
 
     var derivedItems: List<ComicLibraryItem>? = null
@@ -173,7 +176,9 @@ fun buildLibraryWorkspaceSnapshot(
     driveBackedKeys: Set<String> = emptySet(),
     driveRequestedKeys: Set<String> = emptySet(),
     driveTransferStates: Map<String, ComicCloudTransferState> = emptyMap(),
+    hiddenMatcher: ComicHiddenMatcher? = null,
 ): LibraryWorkspaceSnapshot {
+    val activeHidden = hiddenMatcher?.takeIf { !it.isEmpty }
     val internalItems = libraryFiles.mapNotNull { file ->
         val fmt = ComicFormat.fromExtension(file.extension) ?: return@mapNotNull null
         val saved = comicStates[file.storedName]
@@ -203,7 +208,9 @@ fun buildLibraryWorkspaceSnapshot(
             progress = comicCardProgressOf(saved),
             lastReadAt = saved?.lastReadAt ?: 0L,
             updatedAtMillis = file.addedAtMillis,
-        )
+        ).let { item ->
+            if (activeHidden != null && activeHidden.isItemHidden(item)) item.copy(isHidden = true) else item
+        }
     }
 
     val entryByUniqueKey = HashMap<String, ComicExternalIndexEntry>(externalEntries.size * 2)
@@ -252,7 +259,9 @@ fun buildLibraryWorkspaceSnapshot(
             isOfflineUnavailable = source?.isAccessible == false && entry.key !in lanAvailableKeys && !isDriveBacked,
             driveBackingState = backingState,
             driveUploadProgress = uploadProgress,
-        )
+        ).let { item ->
+            if (activeHidden != null && activeHidden.isItemHidden(item)) item.copy(isHidden = true) else item
+        }
     }
 
     return LibraryWorkspaceSnapshot(
@@ -273,6 +282,7 @@ fun ComicLibraryWorkspace(
     onOpenDrawer: (() -> Unit)?,
     onClose: () -> Unit,
     searchFocusSignal: Int = 0,
+    hiddenToggleSignal: Int = 0,
     pendingOpenComicUniqueKey: String? = null,
     pendingOpenComicSignal: Int = 0,
     onConsumePendingOpenComic: (() -> Unit)? = null,
@@ -324,8 +334,37 @@ fun ComicLibraryWorkspace(
     val driveAuth = remember(koin) { koin.getOrNull<DriveAuth>() }
     val continueIgnoreStore = remember(koin) { koin.getOrNull<ComicContinueIgnoreStore>() }
     val readingOrderStore = remember(koin) { koin.getOrNull<ComicReadingOrderStore>() }
+    val hiddenStore = remember(koin) { koin.getOrNull<ComicHiddenStore>() }
+    val hiddenLock = remember(koin) { koin.getOrNull<com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock>() }
     val noteRepository = remember(koin) { koin.getOrNull<NoteRepository>() }
     val readingOrders by (readingOrderStore?.readingOrders ?: remember { MutableStateFlow(emptyList<ComicReadingOrderDto>()) }).collectAsState()
+    val hiddenMatcher by (hiddenStore?.matcher ?: remember { MutableStateFlow(ComicHiddenMatcher.EMPTY) }).collectAsState()
+    val hiddenRules by (hiddenStore?.activeRules ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
+    val hiddenLockState by (hiddenLock?.state ?: remember { MutableStateFlow(com.melanoxy.noteelus.data.notes.lock.ComicHiddenLockState()) }).collectAsState()
+    val isHiddenUnlocked = hiddenLockState.isUnlocked
+    var showHiddenUnlockDialog by remember { mutableStateOf(false) }
+    var hiddenPasswordDialogMode by remember { mutableStateOf<ComicHiddenPasswordDialogMode?>(null) }
+    var pendingHideAction by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val hiddenSystemKind = remember(hiddenLock) { hiddenLock?.availableSystemKind() }
+    val requestHideRule: (String, String) -> Unit = { key, label ->
+        if (hiddenLock?.needsPasswordSetup == true) {
+            pendingHideAction = key to label
+            hiddenPasswordDialogMode = ComicHiddenPasswordDialogMode.Setup
+        } else {
+            hiddenStore?.hide(key, label)
+        }
+    }
+    LaunchedEffect(hiddenToggleSignal) {
+        if (hiddenToggleSignal > 0 && hiddenLock != null) {
+            if (hiddenLock.state.value.isUnlocked) {
+                hiddenLock.lock()
+            } else if (hiddenLock.needsPasswordSetup) {
+                hiddenPasswordDialogMode = ComicHiddenPasswordDialogMode.Setup
+            } else {
+                showHiddenUnlockDialog = true
+            }
+        }
+    }
     val lanAvailableKeys by (externalStore?.lanAvailableKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
     val driveAvailableFiles by (cloudBackingStore?.availableCloudFiles ?: remember { MutableStateFlow(emptyMap()) }).collectAsState()
     val driveRequestedKeys by (cloudBackingStore?.requestedKeys ?: remember { MutableStateFlow(emptySet()) }).collectAsState()
@@ -506,6 +545,7 @@ fun ComicLibraryWorkspace(
         driveBackedKeys,
         driveRequestedKeys,
         driveTransferStates,
+        hiddenMatcher,
     ) {
         if (externalEntries.size <= ASYNC_ITEMS_THRESHOLD) {
             buildLibraryWorkspaceSnapshot(
@@ -520,6 +560,7 @@ fun ComicLibraryWorkspace(
                 driveBackedKeys = driveBackedKeys,
                 driveRequestedKeys = driveRequestedKeys,
                 driveTransferStates = driveTransferStates,
+                hiddenMatcher = hiddenMatcher,
             )
         } else {
             null
@@ -538,7 +579,8 @@ fun ComicLibraryWorkspace(
             cache.snapshotLanKeys == lanAvailableKeys &&
             cache.snapshotDriveBackedKeys == driveBackedKeys &&
             cache.snapshotDriveRequestedKeys == driveRequestedKeys &&
-            cache.snapshotDriveTransferStates == driveTransferStates
+            cache.snapshotDriveTransferStates == driveTransferStates &&
+            cache.snapshotHiddenKeys == hiddenMatcher.activeKeys
         ) {
             snap
         } else {
@@ -576,6 +618,7 @@ fun ComicLibraryWorkspace(
         driveBackedKeys,
         driveRequestedKeys,
         driveTransferStates,
+        hiddenMatcher,
     ) {
         if (isReaderOpen && hasBuiltAsyncSnapshot) return@LaunchedEffect
         if (!isExternalLoaded || isInitialLoading || !isComicStatesLoaded) return@LaunchedEffect
@@ -593,7 +636,8 @@ fun ComicLibraryWorkspace(
                 cache.snapshotLanKeys == lanAvailableKeys &&
                 cache.snapshotDriveBackedKeys == driveBackedKeys &&
                 cache.snapshotDriveRequestedKeys == driveRequestedKeys &&
-                cache.snapshotDriveTransferStates == driveTransferStates
+                cache.snapshotDriveTransferStates == driveTransferStates &&
+                cache.snapshotHiddenKeys == hiddenMatcher.activeKeys
             if (cachedMatch) {
                 asyncSnapshot = cache.snapshot!!
                 hasBuiltAsyncSnapshot = true
@@ -610,6 +654,7 @@ fun ComicLibraryWorkspace(
                 cache.snapshotDriveBackedKeys == driveBackedKeys &&
                 cache.snapshotDriveRequestedKeys == driveRequestedKeys &&
                 cache.snapshotDriveTransferStates == driveTransferStates &&
+                cache.snapshotHiddenKeys == hiddenMatcher.activeKeys &&
                 cache.snapshotExternalCoverPaths !== externalCoverPaths
             if (onlyCoversChanged) {
                 delay(2_000L)
@@ -634,6 +679,7 @@ fun ComicLibraryWorkspace(
                         driveBackedKeys = driveBackedKeys,
                         driveRequestedKeys = driveRequestedKeys,
                         driveTransferStates = driveTransferStates,
+                        hiddenMatcher = hiddenMatcher,
                     )
                 }
             }
@@ -650,6 +696,7 @@ fun ComicLibraryWorkspace(
                 cache.snapshotDriveBackedKeys = driveBackedKeys
                 cache.snapshotDriveRequestedKeys = driveRequestedKeys
                 cache.snapshotDriveTransferStates = driveTransferStates
+                cache.snapshotHiddenKeys = hiddenMatcher.activeKeys
                 cache.snapshot = nextSnapshot
             }
             hasBuiltAsyncSnapshot = true
@@ -661,10 +708,31 @@ fun ComicLibraryWorkspace(
         !isExternalLoaded ||
         !isComicStatesLoaded ||
         (externalEntries.size > ASYNC_ITEMS_THRESHOLD && !hasBuiltAsyncSnapshot)
-    val comicLibraryItems = if (isExternalLoaded && !isInitialLoading && isComicStatesLoaded) {
+    val allComicLibraryItems = if (isExternalLoaded && !isInitialLoading && isComicStatesLoaded) {
         workspaceSnapshot.items
     } else {
         emptyList()
+    }
+    val comicLibraryItems = remember(allComicLibraryItems, isHiddenUnlocked, hiddenMatcher) {
+        if (isHiddenUnlocked || hiddenMatcher.isEmpty) allComicLibraryItems
+        else allComicLibraryItems.filterNot { it.isHidden }
+    }
+    val visibleReadingOrders = remember(readingOrders, allComicLibraryItems, isHiddenUnlocked, hiddenMatcher) {
+        if (isHiddenUnlocked || hiddenMatcher.isEmpty) readingOrders
+        else hiddenMatcher.filterReadingOrders(readingOrders, allComicLibraryItems)
+    }
+    val visibleExternalSources = remember(externalSources, isHiddenUnlocked, hiddenMatcher) {
+        if (isHiddenUnlocked || hiddenMatcher.isEmpty) externalSources
+        else externalSources.filterNot { hiddenMatcher.isSourceHidden(it.displayName) }
+    }
+    LaunchedEffect(isHiddenUnlocked, hiddenMatcher) {
+        if (!isHiddenUnlocked && !hiddenMatcher.isEmpty) {
+            val active = activeComicPlaylist?.let { (pl, idx) -> pl.getOrNull(idx) }
+            if (active != null && hiddenMatcher.isItemHidden(active)) {
+                activeComicPlaylist = null
+                comicFullScreen = false
+            }
+        }
     }
     val externalEntryByUniqueKey = workspaceSnapshot.externalEntryByUniqueKey
 
@@ -868,7 +936,7 @@ fun ComicLibraryWorkspace(
             activeComicPlaylist = ActiveComicLaunch(safeList, idx, startPageOverride = pageIndex.coerceAtLeast(0))
         },
         openComicSession = { target, onProg -> openSessionForItem(target) { p -> if (p != null) onProg(p) } },
-        readingOrders = readingOrders,
+        readingOrders = visibleReadingOrders,
         onSaveReadingOrder = readingOrderStore?.let { store -> { order -> store.upsertOrder(order) } },
         onDeleteReadingOrder = readingOrderStore?.let { store -> { id -> store.deleteOrder(id) } },
         onToggleOrderEntryRead = readingOrderStore?.let { store -> { orderId, uid, isRead -> store.setEntryMarkedRead(orderId, uid, isRead) } },
@@ -960,6 +1028,34 @@ fun ComicLibraryWorkspace(
         searchFocusSignal = searchFocusSignal,
         onOpenDrawer = onOpenDrawer,
         onClose = onClose,
+        isHiddenUnlocked = isHiddenUnlocked,
+        onLockHidden = hiddenLock?.let { lock -> { lock.lock() } },
+        onToggleHideFolder = hiddenStore?.let { store ->
+            { node ->
+                val resolved = resolveFolderNodeHiddenRule(node, allComicLibraryItems)
+                if (resolved != null) {
+                    val (ruleKey, label) = resolved
+                    if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
+                    else requestHideRule(ruleKey, label)
+                }
+            }
+        },
+        onToggleHideSeries = hiddenStore?.let { store ->
+            { group, folderPath ->
+                val (ruleKey, label) = resolveSeriesHiddenRule(group, folderPath, allComicLibraryItems)
+                if (store.matcher.value.isDirectlyHidden(ruleKey)) store.unhide(ruleKey)
+                else requestHideRule(ruleKey, label)
+            }
+        },
+        onToggleHideComic = hiddenStore?.let { store ->
+            { item, shouldHide ->
+                val ruleKey = hiddenComicKey(item.storedName)
+                if (shouldHide) requestHideRule(ruleKey, cleanComicDisplayTitle(item.effectiveTitle))
+                else store.unhide(ruleKey)
+            }
+        },
+        isComicDirectlyHidden = { item -> hiddenMatcher.isComicDirectlyHidden(item.storedName) },
+        isComicHiddenInherited = { item -> hiddenMatcher.isInheritedHiddenForComic(item) },
         modifier = modifier,
     )
 
@@ -1121,7 +1217,7 @@ fun ComicLibraryWorkspace(
         val comicSemanticStats by SemanticSearchBridge.comicStatsFlow.collectAsState()
         val comicSemanticProgress by SemanticSearchBridge.comicIndexProgressFlow.collectAsState()
         ComicSourcesDialog(
-            sources = externalSources,
+            sources = visibleExternalSources,
             isSupported = externalStore?.isSupported == true,
             indexingProgress = indexingProgress,
             formatDisplayPath = { src -> externalStore?.formatDisplayPath(src) ?: src.path },
@@ -1325,7 +1421,67 @@ fun ComicLibraryWorkspace(
                     }
                 }
             },
+            isHiddenUnlocked = isHiddenUnlocked,
+            hiddenRules = hiddenRules,
+            hiddenHasPassword = hiddenLockState.hasPassword,
+            hiddenSystemUnlockEnabled = hiddenLockState.systemUnlockEnabled,
+            hiddenSystemKind = hiddenSystemKind,
+            hiddenNeedsPasswordSetup = hiddenLock?.needsPasswordSetup == true,
+            onRequestRevealHidden = hiddenLock?.let { { showHiddenUnlockDialog = true } },
+            onLockHidden = hiddenLock?.let { lock -> { lock.lock() } },
+            onToggleHiddenSystemUnlock = hiddenLock?.let { lock ->
+                { enabled ->
+                    scope.launch {
+                        val reason = when (lock.availableSystemKind()) {
+                            com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind.TouchId,
+                            com.melanoxy.noteelus.data.notes.lock.SystemUnlockKind.MacPassword,
+                            -> com.melanoxy.noteelus.core.common.getString(
+                                com.melanoxy.noteelus.core.resources.Res.string.comic_hidden_system_reason_mac,
+                            )
+                            else -> com.melanoxy.noteelus.core.common.getString(
+                                com.melanoxy.noteelus.core.resources.Res.string.comic_hidden_system_reason_other,
+                            )
+                        }
+                        lock.setSystemUnlockEnabled(enabled, reason)
+                    }
+                }
+            },
+            onOpenHiddenPasswordDialog = hiddenLock?.let { { mode -> hiddenPasswordDialogMode = mode } },
+            onUnhideRule = hiddenStore?.let { store -> { key -> store.unhide(key) } },
+            onHideSource = hiddenStore?.let { _ ->
+                { source -> requestHideRule(hiddenSourceKey(source.displayName), source.displayName) }
+            },
             onDismiss = { sourcesDialogOpen = false },
+        )
+    }
+
+    if (showHiddenUnlockDialog && hiddenLock != null) {
+        ComicHiddenUnlockDialog(
+            lock = hiddenLock,
+            onUnlocked = { showHiddenUnlockDialog = false },
+            onDismiss = { showHiddenUnlockDialog = false },
+        )
+    }
+
+    val pwdMode = hiddenPasswordDialogMode
+    if (pwdMode != null && hiddenLock != null) {
+        ComicHiddenPasswordDialog(
+            mode = pwdMode,
+            lock = hiddenLock,
+            onSuccess = {
+                hiddenPasswordDialogMode = null
+                if (pwdMode == ComicHiddenPasswordDialogMode.Setup) {
+                    val pending = pendingHideAction
+                    pendingHideAction = null
+                    if (pending != null) {
+                        hiddenStore?.hide(pending.first, pending.second)
+                    }
+                }
+            },
+            onDismiss = {
+                hiddenPasswordDialogMode = null
+                pendingHideAction = null
+            },
         )
     }
 

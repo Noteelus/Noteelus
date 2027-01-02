@@ -97,6 +97,8 @@ class ComicLanLibraryManager(
     private val scope: CoroutineScope,
     private val deviceNameProvider: () -> String = { "Noteelus" },
     private val deviceIdProvider: () -> String = { "local" },
+    private val hiddenMatcherProvider: () -> ComicHiddenMatcher? = { null },
+    private val comicStateProvider: (String) -> com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity? = { null },
     private val exportSemanticVectors: (suspend () -> ComicLanSemanticPayload)? = null,
     private val importSemanticVectors: (suspend (ComicLanSemanticPayload) -> Unit)? = null,
     private val clock: Clock = Clock.System,
@@ -751,10 +753,18 @@ class ComicLanLibraryManager(
 
     // ---- ComicLanServerProvider ----
 
+    private fun isKeyBlockedByHidden(comicKey: String): Boolean {
+        val matcher = hiddenMatcherProvider()?.takeIf { !it.isEmpty } ?: return false
+        val (entry, source) = store.findAccessibleLocalEntry(comicKey) ?: return false
+        return matcher.isExternalEntryHidden(entry, source.displayName, comicStateProvider(comicKey))
+    }
+
     override fun currentCatalog(): ComicLanCatalogPayload =
         store.exportAccessibleLanCatalog(
             serverName = deviceNameProvider().ifBlank { "Noteelus" },
             serverId = deviceIdProvider().ifBlank { "local" },
+            hiddenMatcher = hiddenMatcherProvider(),
+            comicStateProvider = comicStateProvider,
         )
 
     override suspend fun currentSemanticVectors(): ComicLanSemanticPayload =
@@ -766,6 +776,7 @@ class ComicLanLibraryManager(
         runCatching { semanticQueryEmbedder?.invoke(query) }.getOrNull()
 
     override suspend fun readCoverJpeg(comicKey: String, maxWidthPx: Int): ByteArray? = withContext(IoDispatcher) {
+        if (isKeyBlockedByHidden(comicKey)) return@withContext null
         val (entry, _) = store.findAccessibleLocalEntry(comicKey) ?: return@withContext null
         storage.readComicCoverBytes(comicKey)?.let { return@withContext it }
         val existingPath = store.getOrCacheCoverPath(entry, maxWidthPx) ?: return@withContext null
@@ -773,6 +784,7 @@ class ComicLanLibraryManager(
     }
 
     override suspend fun openComicInfo(comicKey: String): ComicLanOpenResponse? = withContext(IoDispatcher) {
+        if (isKeyBlockedByHidden(comicKey)) return@withContext null
         val cached = getOrOpenServerSession(comicKey) ?: return@withContext null
         cached.opMutex.withLock {
             cached.lastUsedAtMillis = clock.now().toEpochMilliseconds()
@@ -800,6 +812,7 @@ class ComicLanLibraryManager(
         pageIndex: Int,
         maxWidthPx: Int,
     ): Pair<String, ByteArray>? = withContext(IoDispatcher) {
+        if (isKeyBlockedByHidden(comicKey)) return@withContext null
         val cached = getOrOpenServerSession(comicKey) ?: return@withContext null
         cached.opMutex.withLock {
             cached.lastUsedAtMillis = clock.now().toEpochMilliseconds()
@@ -839,6 +852,7 @@ class ComicLanLibraryManager(
         comicKey: String,
         pageIndex: Int,
     ): Pair<Int, Int>? = withContext(IoDispatcher) {
+        if (isKeyBlockedByHidden(comicKey)) return@withContext null
         val cached = getOrOpenServerSession(comicKey) ?: return@withContext null
         cached.opMutex.withLock {
             cached.lastUsedAtMillis = clock.now().toEpochMilliseconds()
@@ -860,21 +874,29 @@ class ComicLanLibraryManager(
         }
     }
 
-    override suspend fun listComicTranslations(comicKey: String): List<String> =
-        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+    override suspend fun listComicTranslations(comicKey: String): List<String> {
+        if (isKeyBlockedByHidden(comicKey)) return emptyList()
+        return com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
             ?.listLanguages(comicKey).orEmpty()
+    }
 
-    override suspend fun readTranslationManifestJson(comicKey: String, lang: String): ByteArray? =
-        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+    override suspend fun readTranslationManifestJson(comicKey: String, lang: String): ByteArray? {
+        if (isKeyBlockedByHidden(comicKey)) return null
+        return com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
             ?.readRawManifestJson(comicKey, lang)
+    }
 
-    override suspend fun readTranslationPageJson(comicKey: String, lang: String, pageIndex: Int): ByteArray? =
-        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+    override suspend fun readTranslationPageJson(comicKey: String, lang: String, pageIndex: Int): ByteArray? {
+        if (isKeyBlockedByHidden(comicKey)) return null
+        return com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
             ?.readRawPageJson(comicKey, lang, pageIndex)
+    }
 
-    override suspend fun readTranslationPatchPng(comicKey: String, lang: String, patchName: String): ByteArray? =
-        com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
+    override suspend fun readTranslationPatchPng(comicKey: String, lang: String, patchName: String): ByteArray? {
+        if (isKeyBlockedByHidden(comicKey)) return null
+        return com.melanoxy.noteelus.data.comictranslation.ComicTranslationBridge.readOnlyStore
             ?.readPatch(comicKey, lang, patchName)
+    }
 
     override fun closeIdleSessions() {
         scope.launch(IoDispatcher) {

@@ -36,7 +36,7 @@ val SystemUnlockKind.switchLabel: StringResource
         SystemUnlockKind.Phone -> Res.string.lock_system_switch_phone
     }
 
-internal val SystemUnlockKind.buttonLabel: StringResource
+val SystemUnlockKind.buttonLabel: StringResource
     get() = when (this) {
         SystemUnlockKind.TouchId, SystemUnlockKind.IosTouchId -> Res.string.lock_system_use_touch_id
         SystemUnlockKind.FaceId -> Res.string.lock_system_use_face_id

@@ -104,11 +104,13 @@ import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
 import com.melanoxy.noteelus.core.resources.a11y_gallery_clear_search
 import com.melanoxy.noteelus.core.resources.action_item_comic_library
+import com.melanoxy.noteelus.core.resources.comic_hidden_lock_now
 import com.melanoxy.noteelus.core.resources.comic_library_close_a11y
 import com.melanoxy.noteelus.core.resources.comic_library_empty_subtitle
 import com.melanoxy.noteelus.core.resources.comic_library_empty_title
 import com.melanoxy.noteelus.core.resources.comic_library_filter_all
 import com.melanoxy.noteelus.core.resources.comic_library_filter_favorites
+import com.melanoxy.noteelus.core.resources.comic_library_filter_hidden
 import com.melanoxy.noteelus.core.resources.comic_library_filter_read
 import com.melanoxy.noteelus.core.resources.comic_library_filter_reading
 import com.melanoxy.noteelus.core.resources.comic_library_filter_unread
@@ -244,6 +246,7 @@ private fun filterMatchesItem(
         else item.readStatus == ComicReadStatus.READING
     ComicLibraryFilter.UNREAD -> item.readStatus == ComicReadStatus.UNREAD
     ComicLibraryFilter.READ -> item.readStatus == ComicReadStatus.READ
+    ComicLibraryFilter.HIDDEN -> item.isHidden
 }
 
 private fun computeDerivedLibraryState(
@@ -522,6 +525,13 @@ internal fun ComicLibraryScreen(
     onOpenDrawer: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     isTouch: Boolean = remember { !platformIsDesktop() },
+    isHiddenUnlocked: Boolean = false,
+    onLockHidden: (() -> Unit)? = null,
+    onToggleHideFolder: ((ComicFolderNode) -> Unit)? = null,
+    onToggleHideSeries: ((ComicSeriesGroup, List<String>?) -> Unit)? = null,
+    onToggleHideComic: ((ComicLibraryItem, Boolean) -> Unit)? = null,
+    isComicDirectlyHidden: (ComicLibraryItem) -> Boolean = { it.isHidden },
+    isComicHiddenInherited: (ComicLibraryItem) -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) = ComicLibraryScreenImpl(
     items = items,
@@ -560,6 +570,13 @@ internal fun ComicLibraryScreen(
     onOpenDrawer = onOpenDrawer,
     onClose = onClose,
     isTouch = isTouch,
+    isHiddenUnlocked = isHiddenUnlocked,
+    onLockHidden = onLockHidden,
+    onToggleHideFolder = onToggleHideFolder,
+    onToggleHideSeries = onToggleHideSeries,
+    onToggleHideComic = onToggleHideComic,
+    isComicDirectlyHidden = isComicDirectlyHidden,
+    isComicHiddenInherited = isComicHiddenInherited,
     modifier = modifier,
 )
 
@@ -601,6 +618,13 @@ private fun ComicLibraryScreenImpl(
     onOpenDrawer: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     isTouch: Boolean = remember { !platformIsDesktop() },
+    isHiddenUnlocked: Boolean = false,
+    onLockHidden: (() -> Unit)? = null,
+    onToggleHideFolder: ((ComicFolderNode) -> Unit)? = null,
+    onToggleHideSeries: ((ComicSeriesGroup, List<String>?) -> Unit)? = null,
+    onToggleHideComic: ((ComicLibraryItem, Boolean) -> Unit)? = null,
+    isComicDirectlyHidden: (ComicLibraryItem) -> Boolean = { it.isHidden },
+    isComicHiddenInherited: (ComicLibraryItem) -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
@@ -624,6 +648,19 @@ private fun ComicLibraryScreenImpl(
     var adHocReadingOrderSeries by remember { mutableStateOf<ComicSeriesGroup?>(null) }
     var currentFolderPath by remember { mutableStateOf<List<String>>(emptyList()) }
     var editingItem by remember { mutableStateOf<ComicLibraryItem?>(null) }
+    LaunchedEffect(isHiddenUnlocked, items) {
+        if (!isHiddenUnlocked) {
+            if (filter == ComicLibraryFilter.HIDDEN) {
+                filter = ComicLibraryFilter.ALL
+            }
+            if (editingItem != null && items.none { it.uniqueKey == editingItem?.uniqueKey }) {
+                editingItem = null
+            }
+            if (currentFolderPath.isNotEmpty() && itemsInsideComicFolder(items, currentFolderPath).isEmpty()) {
+                currentFolderPath = emptyList()
+            }
+        }
+    }
     val islandState = remember { ComicLibraryFloatingIslandState() }
     val searchFocusRequester = remember { FocusRequester() }
     val latestSearchQuery by rememberUpdatedState(searchQuery)
@@ -1306,6 +1343,21 @@ private fun ComicLibraryScreenImpl(
                     if (viewMode != ComicLibraryViewMode.SERIES) setViewModeAndPersist(ComicLibraryViewMode.SERIES)
                     navigateToFolder(targetPath)
                 },
+                isSeriesHidden = activeSeriesGroup.isHidden,
+                onToggleHideSeries = run {
+                    val activeFolderPathForDetail = expandedFolderSeriesKey?.let { key ->
+                        (browseEntries.firstOrNull { it.uniqueKey == key } as? ComicBrowseEntry.Series)?.folderPath
+                    }
+                    when {
+                        expandedAlbumItem != null && onToggleHideComic != null -> {
+                            { onToggleHideComic(expandedAlbumItem, !isComicDirectlyHidden(expandedAlbumItem)) }
+                        }
+                        onToggleHideSeries != null -> {
+                            { onToggleHideSeries(activeSeriesGroup, activeFolderPathForDetail) }
+                        }
+                        else -> null
+                    }
+                },
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -1623,6 +1675,35 @@ private fun ComicLibraryScreenImpl(
                             }
                         }
 
+                        if (isHiddenUnlocked && onLockHidden != null) {
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(ctrlShape)
+                                    .background(colors.accent.copy(alpha = if (colors.isDark) 0.20f else 0.12f))
+                                    .border(1.dp, colors.accent.copy(alpha = 0.45f), ctrlShape)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable(role = Role.Button, onClick = onLockHidden)
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = ComicEyeOffIcon,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.comic_hidden_lock_now),
+                                    color = colors.accent,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                                )
+                            }
+                        }
+
                         if (onManageSources != null) {
                             val sourcesLabel = stringResource(Res.string.comic_sources_button)
                             Box(
@@ -1846,6 +1927,14 @@ private fun ComicLibraryScreenImpl(
                                         active = filter == ComicLibraryFilter.READ,
                                         accent = readGreen,
                                         onClick = { filter = ComicLibraryFilter.READ },
+                                    )
+                                }
+                                if (isHiddenUnlocked && (counts.hidden > 0 || filter == ComicLibraryFilter.HIDDEN)) {
+                                    LibraryFilterChip(
+                                        label = "${stringResource(Res.string.comic_library_filter_hidden)} · ${counts.hidden}",
+                                        active = filter == ComicLibraryFilter.HIDDEN,
+                                        accent = colors.accent,
+                                        onClick = { filter = ComicLibraryFilter.HIDDEN },
                                     )
                                 }
                                 if (searchQuery.trim().length >= 2 && comicSemanticStats.hasAnyVectors) {
@@ -2177,6 +2266,7 @@ private fun ComicLibraryScreenImpl(
                                                 onClick = { navigateToFolder(entry.node.path) },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
+                                                onToggleHide = onToggleHideFolder?.let { fn -> { fn(entry.node) } },
                                             )
                                             is ComicBrowseEntry.Series -> ComicEditorialListCard(
                                                 item = entry.group.leadItem,
@@ -2188,6 +2278,7 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
+                                                onToggleHide = onToggleHideSeries?.let { fn -> { fn(entry.group, entry.folderPath) } },
                                             )
                                             is ComicBrowseEntry.Album -> ComicEditorialListCard(
                                                 item = entry.item,
@@ -2199,6 +2290,7 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = { onToggleFavorite(entry.item, !entry.item.isFavorite) },
                                                 onEdit = { editingItem = entry.item },
+                                                onToggleHide = onToggleHideComic?.let { fn -> { fn(entry.item, !isComicDirectlyHidden(entry.item)) } },
                                             )
                                         }
                                     }
@@ -2213,6 +2305,7 @@ private fun ComicLibraryScreenImpl(
                                                 onClick = { openAlbumDetail(single, listOf(single)) },
                                                 onToggleFavorite = { onToggleFavorite(single, !single.isFavorite) },
                                                 onEdit = { editingItem = single },
+                                                onToggleHide = onToggleHideComic?.let { fn -> { fn(single, !isComicDirectlyHidden(single)) } },
                                             )
                                         } else {
                                             ComicEditorialListCard(
@@ -2225,6 +2318,7 @@ private fun ComicLibraryScreenImpl(
                                                 },
                                                 onToggleFavorite = null,
                                                 onEdit = null,
+                                                onToggleHide = onToggleHideSeries?.let { fn -> { fn(group, null) } },
                                             )
                                         }
                                     }
@@ -2241,6 +2335,7 @@ private fun ComicLibraryScreenImpl(
                                             },
                                             onToggleFavorite = { onToggleFavorite(comic, !comic.isFavorite) },
                                             onEdit = { editingItem = comic },
+                                            onToggleHide = onToggleHideComic?.let { fn -> { fn(comic, !isComicDirectlyHidden(comic)) } },
                                         )
                                     }
                                 }
@@ -2277,6 +2372,7 @@ private fun ComicLibraryScreenImpl(
                                                 compact = isPhoneGrid,
                                                 loadCover = loadCover,
                                                 onClick = { navigateToFolder(entry.node.path) },
+                                                onToggleHide = onToggleHideFolder?.let { fn -> { fn(entry.node) } },
                                             )
                                             is ComicBrowseEntry.Series -> ComicSeriesStackTile(
                                                 group = entry.group,
@@ -2286,6 +2382,7 @@ private fun ComicLibraryScreenImpl(
                                                     expandedContinueSeries = null
                                                     expandedFolderSeriesKey = entry.uniqueKey
                                                 },
+                                                onToggleHide = onToggleHideSeries?.let { fn -> { fn(entry.group, entry.folderPath) } },
                                             )
                                             is ComicBrowseEntry.Album -> ComicCoverTile(
                                                 item = entry.item,
@@ -2325,6 +2422,7 @@ private fun ComicLibraryScreenImpl(
                                                     expandedSeriesKey = group.uniqueKey
                                                 },
                                                 semanticBadgeLabel = semBadge,
+                                                onToggleHide = onToggleHideSeries?.let { fn -> { fn(group, null) } },
                                             )
                                         }
                                     }
@@ -2370,6 +2468,7 @@ private fun ComicLibraryScreenImpl(
                     onOpenDrawer = onOpenDrawer,
                     onImportComics = onImportComics,
                     onManageSources = onManageSources,
+                    onLockHidden = if (isHiddenUnlocked) onLockHidden else null,
                 )
             }
         }
@@ -2408,6 +2507,14 @@ private fun ComicLibraryScreenImpl(
                 { requested ->
                     fn(editing, requested)
                     editingItem = null
+                }
+            },
+            isDirectlyHidden = isComicDirectlyHidden(editing),
+            isHiddenInherited = isComicHiddenInherited(editing),
+            onToggleHidden = onToggleHideComic?.let { fn ->
+                { nextHidden ->
+                    fn(editing, nextHidden)
+                    if (nextHidden && !isHiddenUnlocked) editingItem = null
                 }
             },
         )

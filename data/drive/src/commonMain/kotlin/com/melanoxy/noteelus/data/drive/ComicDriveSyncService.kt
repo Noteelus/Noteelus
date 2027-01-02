@@ -36,11 +36,13 @@ import com.melanoxy.noteelus.core.platform.decodeDeflateWire
 import com.melanoxy.noteelus.core.platform.encodeDeflateWire
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicCloudRequestDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicContinueIgnoreDto
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStatesPayload
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicCloudRequestDtos
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicContinueIgnoreDtos
+import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicHiddenRuleDtos
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicReadingOrderDtos
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.mergeComicStateDtos
 import kotlinx.io.IOException
@@ -97,6 +99,7 @@ class ComicDriveSyncService(
     private val catalogBridge: ComicCatalogSyncBridge? = null,
     private val continueIgnoreBridge: ComicContinueIgnoreSyncBridge? = null,
     private val readingOrderBridge: ComicReadingOrderSyncBridge? = null,
+    private val hiddenBridge: ComicHiddenSyncBridge? = null,
     private val coverBridge: ComicCoverSyncBridge? = null,
     private val cloudBackingBridge: ComicCloudBackingBridge? = null,
     private val scope: CoroutineScope? = null,
@@ -248,6 +251,7 @@ class ComicDriveSyncService(
                 val localIgnored = continueIgnoreBridge?.exportLocalContinueIgnored().orEmpty()
                 val localReadingOrders = readingOrderBridge?.exportLocalReadingOrders().orEmpty()
                 val localCloudRequests = cloudBackingBridge?.exportLocalCloudRequests().orEmpty()
+                val localHidden = hiddenBridge?.exportLocalHiddenRules().orEmpty()
                 val remoteFiles = accountDrive.listComicStateFiles(rootFolderId)
                 val canonicalFile = remoteFiles.firstOrNull()
                 var remoteItems = emptyList<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingStateDto>()
@@ -258,6 +262,8 @@ class ComicDriveSyncService(
                 var canonicalReadingOrders = emptyList<ComicReadingOrderDto>()
                 var remoteCloudRequests = emptyList<ComicCloudRequestDto>()
                 var canonicalCloudRequests = emptyList<ComicCloudRequestDto>()
+                var remoteHidden = emptyList<ComicHiddenRuleDto>()
+                var canonicalHidden = emptyList<ComicHiddenRuleDto>()
 
                 for ((index, file) in remoteFiles.withIndex()) {
                     val raw = accountDrive.download(file.id)
@@ -267,17 +273,20 @@ class ComicDriveSyncService(
                         canonicalIgnored = decoded.continueIgnored.sortedBy { it.key }
                         canonicalReadingOrders = decoded.readingOrders.sortedBy { it.id }
                         canonicalCloudRequests = decoded.cloudRequests.sortedBy { it.comicKey }
+                        canonicalHidden = decoded.hiddenRules.sortedBy { it.key }
                     }
                     remoteItems = mergeComicStateDtos(remoteItems, decoded.items)
                     remoteIgnored = mergeComicContinueIgnoreDtos(remoteIgnored, decoded.continueIgnored)
                     remoteReadingOrders = mergeComicReadingOrderDtos(remoteReadingOrders, decoded.readingOrders)
                     remoteCloudRequests = mergeComicCloudRequestDtos(remoteCloudRequests, decoded.cloudRequests)
+                    remoteHidden = mergeComicHiddenRuleDtos(remoteHidden, decoded.hiddenRules)
                 }
 
                 if (localItems.isNotEmpty() || remoteItems.isNotEmpty() ||
                     localIgnored.isNotEmpty() || remoteIgnored.isNotEmpty() ||
                     localReadingOrders.isNotEmpty() || remoteReadingOrders.isNotEmpty() ||
-                    localCloudRequests.isNotEmpty() || remoteCloudRequests.isNotEmpty()
+                    localCloudRequests.isNotEmpty() || remoteCloudRequests.isNotEmpty() ||
+                    localHidden.isNotEmpty() || remoteHidden.isNotEmpty()
                 ) {
                     val merged = mergeComicStateDtos(localItems, remoteItems)
                     if (merged != localItems) {
@@ -303,12 +312,19 @@ class ComicDriveSyncService(
                             anyLocalChanged = true
                         }
                     }
+                    val mergedHidden = mergeComicHiddenRuleDtos(localHidden, remoteHidden)
+                    if (hiddenBridge != null && mergedHidden != localHidden) {
+                        if (hiddenBridge.applyMergedHiddenRules(mergedHidden)) {
+                            anyLocalChanged = true
+                        }
+                    }
 
                     val needsUpload = canonicalFile == null ||
                         merged != canonicalItems ||
                         mergedIgnored != canonicalIgnored ||
                         mergedReadingOrders != canonicalReadingOrders ||
-                        mergedCloudRequests != canonicalCloudRequests
+                        mergedCloudRequests != canonicalCloudRequests ||
+                        mergedHidden != canonicalHidden
                     if (needsUpload) {
                         val encoded = comicSyncJson.encodeToString(
                             ComicStatesPayload.serializer(),
@@ -317,6 +333,7 @@ class ComicDriveSyncService(
                                 continueIgnored = mergedIgnored,
                                 readingOrders = mergedReadingOrders,
                                 cloudRequests = mergedCloudRequests,
+                                hiddenRules = mergedHidden,
                             ),
                         )
                         val props = mapOf(DRIVE_KIND to DRIVE_KIND_COMICS)

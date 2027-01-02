@@ -12,6 +12,7 @@ enum class ComicLibraryFilter {
     READING,
     UNREAD,
     READ,
+    HIDDEN,
 }
 
 enum class ComicLibraryViewMode {
@@ -69,6 +70,7 @@ data class ComicLibraryItem(
     val isOfflineUnavailable: Boolean = false,
     val driveBackingState: ComicDriveBackingState = ComicDriveBackingState.NONE,
     val driveUploadProgress: Float? = null,
+    val isHidden: Boolean = false,
 ) {
     /**
      * Stable UI identity unique per physical file instance so duplicate files sharing the same
@@ -236,17 +238,20 @@ data class ComicLibraryCounts(
     val reading: Int = 0,
     val unread: Int = 0,
     val read: Int = 0,
+    val hidden: Int = 0,
 )
 
 fun computeComicLibraryCounts(items: List<ComicLibraryItem>): ComicLibraryCounts {
     var fav = 0
     var unread = 0
     var read = 0
+    var hidden = 0
     val seenReadingStoredNames = HashSet<String>()
     class BucketFlags(var total: Int = 0, var readCount: Int = 0, var hasReading: Boolean = false)
     val buckets = HashMap<String, BucketFlags>()
     for (item in items) {
         if (item.isFavorite) fav++
+        if (item.isHidden) hidden++
         val isReading = item.readStatus == ComicReadStatus.READING
         val isRead = item.readStatus == ComicReadStatus.READ
         when (item.readStatus) {
@@ -274,6 +279,7 @@ fun computeComicLibraryCounts(items: List<ComicLibraryItem>): ComicLibraryCounts
         reading = seenReadingStoredNames.size + partialSeriesCount,
         unread = unread,
         read = read,
+        hidden = hidden,
     )
 }
 
@@ -294,6 +300,9 @@ data class ComicSeriesGroup(
     val leadItem: ComicLibraryItem get() = items.first()
     val isFavorite: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
         items.any { it.isFavorite }
+    }
+    val isHidden: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.isNotEmpty() && items.all { it.isHidden }
     }
     val isOfflineUnavailable: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
         items.all { it.isOfflineUnavailable }
@@ -814,6 +823,7 @@ fun searchComicLibrary(
         ComicLibraryFilter.READING -> inProgressComicItems(items)
         ComicLibraryFilter.UNREAD -> items.filter { it.readStatus == ComicReadStatus.UNREAD }
         ComicLibraryFilter.READ -> items.filter { it.readStatus == ComicReadStatus.READ }
+        ComicLibraryFilter.HIDDEN -> items.filter { it.isHidden }
     }
     val normalizedQuery = normalizeComicSearchText(query)
     if (normalizedQuery.isEmpty()) {
@@ -1624,6 +1634,9 @@ data class ComicFolderNode(
     }
     val isFavorite: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
         items.any { it.isFavorite }
+    }
+    val isHidden: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        items.isNotEmpty() && items.all { it.isHidden }
     }
     val isOfflineUnavailable: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
         items.all { it.isOfflineUnavailable }

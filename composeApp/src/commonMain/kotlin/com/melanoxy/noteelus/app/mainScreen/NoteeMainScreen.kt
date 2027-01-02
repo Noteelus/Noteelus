@@ -869,9 +869,12 @@ fun NoteeMainScreen(
     } else null
 
     var comicLibrarySearchFocusSignal by remember { mutableIntStateOf(0) }
+    var comicLibraryHiddenToggleSignal by remember { mutableIntStateOf(0) }
     var pendingOpenComic by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val comicExternalLibraryStore = currentKoinScope().getOrNull<ComicExternalLibraryStore>()
     val comicStateRepository = currentKoinScope().getOrNull<ComicStateRepository>()
+    val comicHiddenStore = currentKoinScope().getOrNull<com.melanoxy.noteelus.feature.comic.ComicHiddenStore>()
+    val comicHiddenLock = currentKoinScope().getOrNull<com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock>()
     val comicLibrarySinglePane: (@Composable () -> Unit)? = if (isComicLibraryOpen) {
         {
             NavigationBackHandler(
@@ -884,6 +887,7 @@ fun NoteeMainScreen(
                 onOpenDrawer = { actionBarUiState.onActionClick(ActionBarAction.OnToggleDrawerButtonClicked) },
                 onClose = sharedComponentViewModel::closeComicLibrary,
                 searchFocusSignal = comicLibrarySearchFocusSignal,
+                hiddenToggleSignal = comicLibraryHiddenToggleSignal,
                 pendingOpenComicUniqueKey = pendingOpenComic?.first,
                 pendingOpenComicSignal = pendingOpenComic?.second ?: 0,
                 onConsumePendingOpenComic = { pendingOpenComic = null },
@@ -926,6 +930,7 @@ fun NoteeMainScreen(
             comicStates = comicStateRepository?.states?.value.orEmpty(),
             query = rawQuery,
             limit = limit,
+            hiddenMatcher = if (comicHiddenLock?.state?.value?.isUnlocked == true) null else comicHiddenStore?.matcher?.value,
         ).map { hit ->
             QuickPaletteComicHit(
                 uniqueKey = hit.uniqueKey,
@@ -1009,6 +1014,10 @@ fun NoteeMainScreen(
                     }
                     if (platformIsDesktop() && isComicLibraryOpen && isCmdMod && !event.isShiftPressed && !event.isAltPressed && event.key == Key.F) {
                         comicLibrarySearchFocusSignal += 1
+                        return@onPreviewKeyEvent true
+                    }
+                    if (platformIsDesktop() && isComicLibraryOpen && isCmdMod && event.isShiftPressed && !event.isAltPressed && event.key == Key.H) {
+                        comicLibraryHiddenToggleSignal += 1
                         return@onPreviewKeyEvent true
                     }
                     if (event.toShortcut() == KeyShortcut.AGENDA) {

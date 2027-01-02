@@ -32,6 +32,7 @@ private const val KEY_LIBRARY_EXTERNAL_REFRESH_MODE = "comic.library.external_re
 private const val KEY_LIBRARY_CONTINUE_DISMISSED = "comic.library.continue_dismissed"
 private const val KEY_LIBRARY_CONTINUE_IGNORED = "comic.library.continue_ignored"
 private const val KEY_LIBRARY_CONTINUE_IGNORED_SYNC = "comic.library.continue_ignored.sync"
+private const val KEY_LIBRARY_HIDDEN_RULES_SYNC = "comic.library.hidden_rules.sync"
 private const val KEY_LIBRARY_CLOUD_AUTO_BACK = "comic.library.cloud.auto_back"
 private const val KEY_LIBRARY_CLOUD_REQUESTS_SYNC = "comic.library.cloud.requests.sync"
 private const val KEY_LIBRARY_CLOUD_FILES_CACHE = "comic.library.cloud.files.cache"
@@ -300,6 +301,12 @@ class ComicReaderPreferences(
 
     fun saveContinueIgnoredSyncJson(json: String) =
         settings.setString(KEY_LIBRARY_CONTINUE_IGNORED_SYNC, json)
+
+    fun loadHiddenRulesSyncJson(): String? =
+        settings.string(KEY_LIBRARY_HIDDEN_RULES_SYNC)?.takeIf { it.isNotBlank() }
+
+    fun saveHiddenRulesSyncJson(json: String) =
+        settings.setString(KEY_LIBRARY_HIDDEN_RULES_SYNC, json)
 
     fun loadAutoBackOngoingReading(): Boolean =
         settings.boolean(KEY_LIBRARY_CLOUD_AUTO_BACK) ?: true

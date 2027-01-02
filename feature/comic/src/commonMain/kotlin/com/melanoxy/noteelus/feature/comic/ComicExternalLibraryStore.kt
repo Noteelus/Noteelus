@@ -299,6 +299,7 @@ class ComicExternalLibraryStore(
         val serverId: String,
         val sourcesRef: List<ComicExternalSource>,
         val entriesRef: List<ComicExternalIndexEntry>,
+        val hiddenKeys: Set<String>,
         val payload: ComicLanCatalogPayload,
     )
     @kotlin.concurrent.Volatile
@@ -657,18 +658,29 @@ class ComicExternalLibraryStore(
         publishCombinedStateLocked(notifyLocalChanged = false)
     }
 
-    fun exportAccessibleLanCatalog(serverName: String, serverId: String): ComicLanCatalogPayload {
+    fun exportAccessibleLanCatalog(
+        serverName: String,
+        serverId: String,
+        hiddenMatcher: ComicHiddenMatcher? = null,
+        comicStateProvider: (String) -> com.melanoxy.noteelus.core.database.entities.comic.ComicReadingStateEntity? = { null },
+    ): ComicLanCatalogPayload {
         val snap = localSnapshot
+        val activeHidden = hiddenMatcher?.takeIf { !it.isEmpty }
+        val hiddenKeys = activeHidden?.activeKeys ?: emptySet()
         val cached = cachedLanCatalog
         if (cached != null &&
             cached.serverName == serverName &&
             cached.serverId == serverId &&
             cached.sourcesRef === snap.sources &&
-            cached.entriesRef === snap.entries
+            cached.entriesRef === snap.entries &&
+            cached.hiddenKeys == hiddenKeys
         ) {
             return cached.payload
         }
-        val accessibleSources = snap.sources.filter { it.isAccessible && !it.isCloudSynced && !it.isLanRemote }
+        val accessibleSources = snap.sources.filter { src ->
+            src.isAccessible && !src.isCloudSynced && !src.isLanRemote &&
+                (activeHidden == null || !activeHidden.isSourceHidden(src.displayName))
+        }
         val payload = if (accessibleSources.isEmpty()) {
             ComicLanCatalogPayload(serverName = serverName, serverId = serverId, etag = "empty")
         } else {
@@ -677,7 +689,14 @@ class ComicExternalLibraryStore(
             val entriesDto = ArrayList<ComicLanEntryDto>(snap.entries.size)
             var maxUpdated = 0L
             for (src in accessibleSources) {
-                val sEntries = entriesBySrc[src.id].orEmpty()
+                val rawEntries = entriesBySrc[src.id].orEmpty()
+                val sEntries = if (activeHidden == null) {
+                    rawEntries
+                } else {
+                    rawEntries.filterNot { e ->
+                        activeHidden.isExternalEntryHidden(e, src.displayName, comicStateProvider(e.key))
+                    }
+                }
                 if (sEntries.isEmpty()) continue
                 val ts = maxOf(src.lastScannedAtMillis, src.addedAtMillis)
                 if (ts > maxUpdated) maxUpdated = ts
@@ -723,6 +742,7 @@ class ComicExternalLibraryStore(
             serverId = serverId,
             sourcesRef = snap.sources,
             entriesRef = snap.entries,
+            hiddenKeys = hiddenKeys,
             payload = payload,
         )
         return payload

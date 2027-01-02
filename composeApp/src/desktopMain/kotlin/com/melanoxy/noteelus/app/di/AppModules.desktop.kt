@@ -66,6 +66,8 @@ import org.koin.dsl.module
 import com.melanoxy.noteelus.core.filekit.drop.AwtClipboardAttachments
 import com.melanoxy.noteelus.core.filekit.drop.ClipboardAttachments
 import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.COMIC_HIDDEN_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.data.notes.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.data.notes.lock.LOCK_STORE_SWITCH
@@ -211,6 +213,11 @@ actual fun platformModule() = module {
         val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
         val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE)
         AppLock(store, get(), get(), system = get())
+    }
+    single {
+        val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()
+        val store = if (inMemory) InMemoryLockStore() else desktopNoteeKeyStore(service = COMIC_HIDDEN_KEYCHAIN_SERVICE)
+        ComicHiddenLock(store = store, scope = get(), appLock = getOrNull(), system = get())
     }
     single {
         val inMemory = System.getProperty(LOCK_STORE_SWITCH) == "memory" || keysStayInMemory()

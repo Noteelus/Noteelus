@@ -76,6 +76,8 @@ import com.melanoxy.noteelus.core.resources.comic_drive_request_action
 import com.melanoxy.noteelus.core.resources.comic_drive_stage_action
 import com.melanoxy.noteelus.core.resources.comic_drive_uploading_label
 import com.melanoxy.noteelus.core.resources.comic_drive_waiting_disk
+import com.melanoxy.noteelus.core.resources.comic_hidden_hide_comic
+import com.melanoxy.noteelus.core.resources.comic_hidden_inherited_hint
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata_hint
 import com.melanoxy.noteelus.core.resources.comic_library_field_favorite
@@ -131,6 +133,9 @@ internal fun ComicMetadataEditDialog(
     onOpenNote: (() -> Unit)?,
     isDriveSignedIn: Boolean = false,
     onRequestDriveBacking: ((Boolean) -> Unit)? = null,
+    isDirectlyHidden: Boolean = false,
+    isHiddenInherited: Boolean = false,
+    onToggleHidden: ((Boolean) -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val meta = item.effectiveMetadata
@@ -612,6 +617,53 @@ internal fun ComicMetadataEditDialog(
                             modifier = Modifier.weight(1f),
                         )
                         SettingsSwitch(checked = mangaChecked)
+                    }
+
+                    if (onToggleHidden != null) {
+                        HorizontalDivider(color = colors.dividerSoft)
+                        val effectivelyHidden = isDirectlyHidden || isHiddenInherited
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .let { base ->
+                                    if (isHiddenInherited) base
+                                    else base.toggleable(
+                                        value = isDirectlyHidden,
+                                        role = Role.Switch,
+                                        onValueChange = { onToggleHidden(it) },
+                                    ).pointerHoverIcon(PointerIcon.Hand)
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = ComicEyeOffIcon,
+                                contentDescription = null,
+                                tint = if (effectivelyHidden) colors.accent else colors.textMuted,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(Res.string.comic_hidden_hide_comic),
+                                    color = colors.text,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                                )
+                                if (isHiddenInherited) {
+                                    Text(
+                                        text = stringResource(Res.string.comic_hidden_inherited_hint),
+                                        color = colors.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = NoteeStyle().copy(fontSize = 11.sp),
+                                    )
+                                }
+                            }
+                            SettingsSwitch(checked = effectivelyHidden)
+                        }
                     }
 
                     if (isDriveSignedIn && onRequestDriveBacking != null && item.isExternal && item.storedName.startsWith(CONTENT_FINGERPRINT_KEY_PREFIX)) {

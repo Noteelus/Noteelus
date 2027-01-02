@@ -335,8 +335,20 @@ val repositoryModule = module {
     }
     single {
         val koinScope = this
+        com.melanoxy.noteelus.feature.comic.ComicHiddenStore(
+            preferences = getOrNull<DeviceSettings>()?.let { com.melanoxy.noteelus.feature.comic.ComicReaderPreferences(it) },
+            onChanged = {
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.drive.ComicDriveSyncService>()?.scheduleSync()
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager>()?.notifyLocalCatalogChanged()
+            },
+        )
+    }
+    single {
+        val koinScope = this
+        val hiddenStore = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.feature.comic.ComicHiddenStore>()
+        val hiddenLock = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock>()
         val lanTransport = koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.lan.LanTransport>()
-        com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager(
+        val manager = com.melanoxy.noteelus.feature.comic.ComicLanLibraryManager(
             store = get(),
             access = get(),
             opener = get(),
@@ -349,11 +361,22 @@ val repositoryModule = module {
             enableClientWatchdog = true,
             deviceNameProvider = { lanTransport?.localDeviceName?.takeIf { it.isNotBlank() } ?: "Noteelus" },
             deviceIdProvider = { lanTransport?.localDeviceId?.takeIf { it.isNotBlank() } ?: "local" },
+            hiddenMatcherProvider = {
+                if (hiddenLock?.state?.value?.isUnlocked == true) null
+                else hiddenStore?.matcher?.value
+            },
+            comicStateProvider = { key ->
+                koinScope.getOrNullIfOpen<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository>()
+                    ?.currentStateOf(key)
+            },
             exportSemanticVectors = {
                 @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+                val activeHidden = if (hiddenLock?.state?.value?.isUnlocked == true) null else hiddenStore?.matcher?.value?.takeIf { !it.isEmpty }
                 val rows = koinScope.get<NoteeDatabase>().semanticVectorDao().getLiveByOwnerKind(
                     com.melanoxy.noteelus.core.database.entities.semantic.SEMANTIC_OWNER_COMIC_SERIES,
-                )
+                ).let { raw ->
+                    if (activeHidden == null) raw else raw.filterNot { activeHidden.isSemanticOwnerHidden(it.ownerUuid) }
+                }
                 val entries = rows.mapNotNull { row ->
                     val vec = row.vectorBytes ?: return@mapNotNull null
                     com.melanoxy.noteelus.data.lan.ComicLanSemanticEntryDto(
@@ -408,6 +431,18 @@ val repositoryModule = module {
                 }
             },
         )
+        if (hiddenLock != null) {
+            koinScope.get<CoroutineScope>().launch {
+                var prevUnlocked = hiddenLock.state.value.isUnlocked
+                hiddenLock.state.collect { st ->
+                    if (st.isUnlocked != prevUnlocked) {
+                        prevUnlocked = st.isUnlocked
+                        manager.notifyLocalCatalogChanged()
+                    }
+                }
+            }
+        }
+        manager
     }
     single {
         com.melanoxy.noteelus.data.drive.ComicDriveSyncService(
@@ -418,6 +453,7 @@ val repositoryModule = module {
             catalogBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
             continueIgnoreBridge = get<com.melanoxy.noteelus.feature.comic.ComicContinueIgnoreStore>(),
             readingOrderBridge = get<com.melanoxy.noteelus.feature.comic.ComicReadingOrderStore>(),
+            hiddenBridge = get<com.melanoxy.noteelus.feature.comic.ComicHiddenStore>(),
             coverBridge = get<com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore>(),
             cloudBackingBridge = get<com.melanoxy.noteelus.feature.comic.ComicCloudBackingStore>(),
             scope = get(),

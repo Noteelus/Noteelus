@@ -52,6 +52,7 @@ import com.melanoxy.noteelus.core.filekit.drop.ClipboardAttachments
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.notes.lock.AppLock
 import com.melanoxy.noteelus.data.notes.lock.AndroidSystemUnlock
+import com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock
 import com.melanoxy.noteelus.data.notes.lock.SystemUnlock
 import com.melanoxy.noteelus.data.notes.vault.VaultBiometricKeyStore
 import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.AndroidDeviceSettings
@@ -136,6 +137,18 @@ actual fun platformModule(
     single {
         AppLock(
             AndroidNoteeKeyStore(androidContext(), preferencesName = "noteelus_lock", alias = "noteelus-lock"), get(), get(),
+            system = get(),
+        )
+    }
+    single {
+        ComicHiddenLock(
+            store = AndroidNoteeKeyStore(
+                androidContext(),
+                preferencesName = "noteelus_comic_hidden_lock",
+                alias = "noteelus-comic-hidden-lock",
+            ),
+            scope = get(),
+            appLock = getOrNull(),
             system = get(),
         )
     }

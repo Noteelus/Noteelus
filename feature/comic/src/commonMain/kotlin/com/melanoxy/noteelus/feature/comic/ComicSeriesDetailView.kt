@@ -93,6 +93,8 @@ import com.melanoxy.noteelus.core.resources.comic_browse_heading
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_requested
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
+import com.melanoxy.noteelus.core.resources.comic_hidden_hide_series
+import com.melanoxy.noteelus.core.resources.comic_hidden_unhide
 import com.melanoxy.noteelus.core.resources.comic_info_title
 import com.melanoxy.noteelus.core.resources.comic_reading_order_title
 import com.melanoxy.noteelus.core.resources.comic_library_back_to_library
@@ -171,6 +173,8 @@ internal fun ComicSeriesDetailView(
     onOpenComicAtPage: ((ComicLibraryItem, Int) -> Unit)? = null,
     parentFolderPath: List<String> = emptyList(),
     onNavigateToFolder: ((List<String>) -> Unit)? = null,
+    isSeriesHidden: Boolean = false,
+    onToggleHideSeries: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
@@ -749,6 +753,37 @@ internal fun ComicSeriesDetailView(
                                                 softWrap = false,
                                                 style = NoteeStyle().copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                                             )
+                                        }
+                                        if (onToggleHideSeries != null) {
+                                            val hideDesc = stringResource(
+                                                if (isSeriesHidden) Res.string.comic_hidden_unhide
+                                                else Res.string.comic_hidden_hide_series,
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(infoShape)
+                                                    .background(
+                                                        if (isSeriesHidden) colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
+                                                        else innerCardBg.copy(alpha = if (colors.isDark) 0.86f else 0.90f),
+                                                    )
+                                                    .border(
+                                                        1.dp,
+                                                        if (isSeriesHidden) colors.accent.copy(alpha = 0.55f) else colors.cardBorder,
+                                                        infoShape,
+                                                    )
+                                                    .pointerHoverIcon(PointerIcon.Hand)
+                                                    .semantics { contentDescription = hideDesc }
+                                                    .clickable(role = Role.Button, onClick = onToggleHideSeries),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = ComicEyeOffIcon,
+                                                    contentDescription = null,
+                                                    tint = if (isSeriesHidden) colors.accent else colors.icon,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
                                         }
                                         if (onOpenReadingOrder != null && (!isSingleAlbum || hasSavedReadingOrder)) {
                                             Row(

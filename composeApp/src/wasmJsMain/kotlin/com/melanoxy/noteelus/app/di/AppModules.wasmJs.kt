@@ -21,6 +21,7 @@ import com.melanoxy.noteelus.data.lan.UnavailableLanDirectDiskWriter
 import com.melanoxy.noteelus.data.lan.UnavailableLanTransport
 import com.melanoxy.noteelus.core.database.provideDatabaseBuilder
 import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock
 import com.melanoxy.noteelus.data.notes.lock.InMemoryLockStore
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.core.common.InMemoryDeviceSettings
@@ -159,6 +160,7 @@ actual fun platformModule() = module {
     single<GoogleTasksApiClient> { GoogleTasksClient(driveHttpClient(Js), get()) }
     single<AgendaReminderNotifier> { WebAgendaReminderNotifier() }
     single { AppLock(InMemoryLockStore(), get(), get()) }
+    single { ComicHiddenLock(store = InMemoryLockStore(), scope = get(), appLock = getOrNull()) }
     single { LanRoomKeyStore(InMemoryLockStore()) }
     single {
         CrashEventReporter(

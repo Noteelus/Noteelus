@@ -40,7 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +78,8 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Cloud
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Dots
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeDropdownMenu
+import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuItem
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicFormat
@@ -86,6 +90,12 @@ import com.melanoxy.noteelus.core.resources.comic_badge_rtl_short
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_available
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_requested
 import com.melanoxy.noteelus.core.resources.comic_drive_badge_uploading
+import com.melanoxy.noteelus.core.resources.comic_hidden_badge_a11y
+import com.melanoxy.noteelus.core.resources.comic_hidden_hide_collection
+import com.melanoxy.noteelus.core.resources.comic_hidden_hide_comic
+import com.melanoxy.noteelus.core.resources.comic_hidden_hide_series
+import com.melanoxy.noteelus.core.resources.comic_hidden_menu_a11y
+import com.melanoxy.noteelus.core.resources.comic_hidden_unhide
 import com.melanoxy.noteelus.core.resources.comic_library_edit_metadata
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_add
 import com.melanoxy.noteelus.core.resources.comic_library_favorite_remove
@@ -254,6 +264,7 @@ private fun collectorTabFrontShape(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComicEditorialListCard(
     item: ComicLibraryItem,
@@ -263,10 +274,13 @@ internal fun ComicEditorialListCard(
     onClick: () -> Unit,
     onToggleFavorite: (() -> Unit)?,
     onEdit: (() -> Unit)?,
+    isHidden: Boolean = folderNode?.isHidden ?: seriesGroup?.isHidden ?: item.isHidden,
+    onToggleHide: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    var menuExpanded by remember { mutableStateOf(false) }
     val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
     val progressTrackBg = if (colors.isDark) Color.White.copy(alpha = 0.14f) else colors.insetBg
     val favGold = Color(0xFFF59E0B)
@@ -302,11 +316,12 @@ internal fun ComicEditorialListCard(
             .background(innerCardBg)
             .border(1.dp, borderColor, shape)
             .pointerHoverIcon(if (isOfflineAlbum) PointerIcon.Default else PointerIcon.Hand)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
+                onLongClick = if (onToggleHide != null) { { menuExpanded = true } } else null,
             )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -476,6 +491,47 @@ internal fun ComicEditorialListCard(
                         fg = Color(0xFFFEF3C7),
                     )
                 }
+                if (isHidden) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ComicEyeOffIcon,
+                            contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
+                            tint = colors.accent,
+                            modifier = Modifier.size(11.dp),
+                        )
+                    }
+                }
+            }
+            if (onToggleHide != null) {
+                Box {
+                    NoteeDropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        val hideLabel = stringResource(
+                            when {
+                                isHidden -> Res.string.comic_hidden_unhide
+                                isFolder -> Res.string.comic_hidden_hide_collection
+                                isSeries -> Res.string.comic_hidden_hide_series
+                                else -> Res.string.comic_hidden_hide_comic
+                            },
+                        )
+                        NoteeMenuItem(
+                            label = hideLabel,
+                            icon = ComicEyeOffIcon,
+                            onClick = {
+                                menuExpanded = false
+                                onToggleHide()
+                            },
+                        )
+                    }
+                }
             }
 
             Row(
@@ -546,17 +602,21 @@ internal fun SmallMetaPill(text: String, bg: Color, fg: Color) {
  * **Pochette épurée** (Option A) displaying organically fanned covers tucked into a clean matte
  * curved front pocket with zero hollow outer frame clutter or side stripe.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComicSubfolderCollectorTile(
     node: ComicFolderNode,
     compact: Boolean,
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
+    isHidden: Boolean = node.isHidden,
+    onToggleHide: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHoveredState = interactionSource.collectIsHoveredAsState()
+    var menuExpanded by remember { mutableStateOf(false) }
     val isOffline = node.isOfflineUnavailable
     val liftAnim = remember { Animatable(0f) }
     val hoverAnim = remember { Animatable(0f) }
@@ -601,11 +661,12 @@ internal fun ComicSubfolderCollectorTile(
             .fillMaxWidth()
             .padding(top = if (compact) 12.dp else 14.dp)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
+                onLongClick = if (onToggleHide != null) { { menuExpanded = true } } else null,
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -926,6 +987,70 @@ internal fun ComicSubfolderCollectorTile(
                     }
                 }
             }
+
+            if (isHidden) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.72f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = ComicEyeOffIcon,
+                        contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+
+            if (onToggleHide != null) {
+                val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                ) {
+                    if (!compact && (isHoveredState.value || menuExpanded)) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.62f))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .semantics { contentDescription = menuDesc }
+                                .clickable(role = Role.Button) { menuExpanded = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = ActionbarIconPack.Dots,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                    NoteeDropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        NoteeMenuItem(
+                            label = stringResource(
+                                if (isHidden) Res.string.comic_hidden_unhide
+                                else Res.string.comic_hidden_hide_collection,
+                            ),
+                            icon = ComicEyeOffIcon,
+                            onClick = {
+                                menuExpanded = false
+                                onToggleHide()
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         // Preserve identical grid row height alongside Series & Album titles
@@ -938,6 +1063,7 @@ internal fun ComicSubfolderCollectorTile(
  * behind Tome 1 with inter-card shadows. Zero empty gray rectangles and zero black circle badge
  * obstructing cover logos.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComicSeriesStackTile(
     group: ComicSeriesGroup,
@@ -945,10 +1071,13 @@ internal fun ComicSeriesStackTile(
     loadCover: suspend (ComicLibraryItem, Int) -> ComicPageImage?,
     onClick: () -> Unit,
     semanticBadgeLabel: String? = null,
+    isHidden: Boolean = group.isHidden,
+    onToggleHide: (() -> Unit)? = null,
 ) {
     val colors = Notee.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    var menuExpanded by remember { mutableStateOf(false) }
     val isOffline = group.isOfflineUnavailable
     val liftYState = animateDpAsState(if (isHovered) (-3).dp else 0.dp, animationSpec = tween(140))
     val midOffsetYState = animateDpAsState(if (isHovered) (-7.5).dp else (-5.5).dp, animationSpec = tween(160))
@@ -975,11 +1104,12 @@ internal fun ComicSeriesStackTile(
             .fillMaxWidth()
             .padding(top = if (compact) 12.dp else 14.dp)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
+                onLongClick = if (onToggleHide != null) { { menuExpanded = true } } else null,
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1073,23 +1203,84 @@ internal fun ComicSeriesStackTile(
                         )
                     }
                 }
-                if (semanticBadgeLabel != null) {
+                if (isHidden) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = if (group.isFavorite) 30.dp else 6.dp, top = 6.dp)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.72f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = ComicEyeOffIcon,
+                            contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp),
+                        )
+                    }
+                }
+                if (onToggleHide != null || semanticBadgeLabel != null) {
+                    val menuDesc = stringResource(Res.string.comic_hidden_menu_a11y)
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(Color.Black.copy(alpha = 0.72f))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(6.dp),
                     ) {
-                        Text(
-                            text = semanticBadgeLabel,
-                            color = Color.White,
-                            maxLines = 1,
-                            softWrap = false,
-                            style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
-                        )
+                        if (onToggleHide != null && !compact && (isHovered || menuExpanded)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.62f))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .semantics { contentDescription = menuDesc }
+                                    .clickable(role = Role.Button) { menuExpanded = true },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = ActionbarIconPack.Dots,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        } else if (semanticBadgeLabel != null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(Color.Black.copy(alpha = 0.72f))
+                                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = semanticBadgeLabel,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = NoteeStyle().copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
+                                )
+                            }
+                        }
+                        if (onToggleHide != null) {
+                            NoteeDropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                NoteeMenuItem(
+                                    label = stringResource(
+                                        if (isHidden) Res.string.comic_hidden_unhide
+                                        else Res.string.comic_hidden_hide_series,
+                                    ),
+                                    icon = ComicEyeOffIcon,
+                                    onClick = {
+                                        menuExpanded = false
+                                        onToggleHide()
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
                 if (group.progressFraction > 0f) {
@@ -1833,6 +2024,24 @@ internal fun ComicCoverTile(
                         contentDescription = null,
                         tint = favGold,
                         modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+            if (item.isHidden) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = if (item.isFavorite) 32.dp else 6.dp, top = 6.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.72f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = ComicEyeOffIcon,
+                        contentDescription = stringResource(Res.string.comic_hidden_badge_a11y),
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp),
                     )
                 }
             }

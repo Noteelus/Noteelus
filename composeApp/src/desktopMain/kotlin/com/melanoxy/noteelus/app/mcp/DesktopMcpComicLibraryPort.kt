@@ -17,6 +17,7 @@ import com.melanoxy.noteelus.data.mcp.McpToolCallResult
 import com.melanoxy.noteelus.data.mcp.bool
 import com.melanoxy.noteelus.data.mcp.int
 import com.melanoxy.noteelus.data.mcp.str
+import com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicReadingOrderEntryDto
 import com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicStateRepository
@@ -27,6 +28,8 @@ import com.melanoxy.noteelus.data.search.semantic.SemanticSearchBridge
 import com.melanoxy.noteelus.feature.comic.ComicBrowseEntry
 import com.melanoxy.noteelus.feature.comic.ComicCloudBackingStore
 import com.melanoxy.noteelus.feature.comic.ComicExternalLibraryStore
+import com.melanoxy.noteelus.feature.comic.ComicHiddenMatcher
+import com.melanoxy.noteelus.feature.comic.ComicHiddenStore
 import com.melanoxy.noteelus.feature.comic.ComicLibraryFilter
 import com.melanoxy.noteelus.feature.comic.ComicLibraryItem
 import com.melanoxy.noteelus.feature.comic.ComicLibrarySort
@@ -76,6 +79,10 @@ class DesktopMcpComicLibraryPort(
         get() = koin.getOrNullIfOpen()
     private val readingOrderStore: ComicReadingOrderStore?
         get() = koin.getOrNullIfOpen()
+    private val hiddenStore: ComicHiddenStore?
+        get() = koin.getOrNullIfOpen()
+    private val hiddenLock: ComicHiddenLock?
+        get() = koin.getOrNullIfOpen()
     private val comicDriveSync: ComicDriveSyncService?
         get() = koin.getOrNullIfOpen()
     private val semanticDriveSync: SemanticDriveSyncService?
@@ -106,7 +113,15 @@ class DesktopMcpComicLibraryPort(
     override val isAvailable: Boolean
         get() = externalStore != null || comicStateRepository != null || readingOrderStore != null
 
-    private suspend fun loadSnapshot(ensureExternalLoaded: Boolean = true): LibraryWorkspaceSnapshot {
+    private fun activeHiddenMatcher(): ComicHiddenMatcher? {
+        if (hiddenLock?.state?.value?.isUnlocked == true) return null
+        return hiddenStore?.matcher?.value?.takeIf { !it.isEmpty }
+    }
+
+    private suspend fun loadSnapshot(
+        ensureExternalLoaded: Boolean = true,
+        includeHidden: Boolean = false,
+    ): LibraryWorkspaceSnapshot {
         val extStore = externalStore
         if (ensureExternalLoaded && extStore != null && !extStore.isLoaded.value) {
             runCatching { extStore.ensureLoadedAndRefresh(autoRefresh = false) }
@@ -136,7 +151,7 @@ class DesktopMcpComicLibraryPort(
                 if (p != null) posterPaths[f.storedName] = p
             }
         }
-        return buildLibraryWorkspaceSnapshot(
+        val snapshot = buildLibraryWorkspaceSnapshot(
             libraryFiles = files,
             externalEntries = extEntries,
             externalSourceById = extSources,
@@ -148,7 +163,19 @@ class DesktopMcpComicLibraryPort(
             driveBackedKeys = driveAvailable,
             driveRequestedKeys = driveRequested,
             driveTransferStates = driveTransfers,
+            hiddenMatcher = activeHiddenMatcher(),
         )
+        val matcher = activeHiddenMatcher()
+        return if (!includeHidden && matcher != null) {
+            val visibleItems = snapshot.items.filterNot { it.isHidden }
+            val visibleKeys = visibleItems.mapTo(HashSet(visibleItems.size)) { it.uniqueKey }
+            LibraryWorkspaceSnapshot(
+                items = visibleItems,
+                externalEntryByUniqueKey = snapshot.externalEntryByUniqueKey.filterKeys { it in visibleKeys },
+            )
+        } else {
+            snapshot
+        }
     }
 
     private fun isDriveSignedIn(): Boolean {
@@ -168,8 +195,18 @@ class DesktopMcpComicLibraryPort(
         val semProgress = SemanticSearchBridge.comicIndexProgressFlow.value
         val scanProgress = extStore?.indexingProgress?.value
         val metaProg = _metadataProgress.value
-        val orders = readingOrderStore?.readingOrders?.value.orEmpty()
-        val sources = extStore?.sources?.value.orEmpty()
+        val matcher = activeHiddenMatcher()
+        val orders = readingOrderStore?.readingOrders?.value.orEmpty().let { raw ->
+            if (matcher != null) {
+                val allSnapshot = loadSnapshot(ensureExternalLoaded = false, includeHidden = true)
+                matcher.filterReadingOrders(raw, allSnapshot.items)
+            } else {
+                raw
+            }
+        }
+        val sources = extStore?.sources?.value.orEmpty().let { raw ->
+            if (matcher != null) raw.filterNot { matcher.isSourceHidden(it.displayName) } else raw
+        }
 
         var readCount = 0
         var readingCount = 0
@@ -260,7 +297,13 @@ class DesktopMcpComicLibraryPort(
             .filter { it.isNotEmpty() }
 
         val entries = buildComicFolderView(snapshot.items, pathSegments, ComicLibrarySort.TITLE_AZ)
-        val orders = readingOrderStore?.readingOrders?.value.orEmpty()
+        val matcher = activeHiddenMatcher()
+        val rawOrders = readingOrderStore?.readingOrders?.value.orEmpty()
+        val orders = if (matcher != null && rawOrders.isNotEmpty()) {
+            matcher.filterReadingOrders(rawOrders, loadSnapshot(ensureExternalLoaded = false, includeHidden = true).items)
+        } else {
+            rawOrders
+        }
         val folderOrders = if (pathSegments.isNotEmpty() && orders.isNotEmpty()) {
             val inside = itemsInsideComicFolder(snapshot.items, pathSegments)
             findFolderReadingOrders(orders, inside, snapshot.items)
@@ -413,7 +456,14 @@ class DesktopMcpComicLibraryPort(
 
     override suspend fun listReadingOrders(orderId: String?, includeEntries: Boolean): McpToolCallResult {
         val snapshot = loadSnapshot(ensureExternalLoaded = true)
-        val orders = readingOrderStore?.readingOrders?.value.orEmpty()
+        val matcher = activeHiddenMatcher()
+        val orders = readingOrderStore?.readingOrders?.value.orEmpty().let { raw ->
+            if (matcher != null) {
+                matcher.filterReadingOrders(raw, loadSnapshot(ensureExternalLoaded = false, includeHidden = true).items)
+            } else {
+                raw
+            }
+        }
         val filtered = if (!orderId.isNullOrBlank()) {
             orders.filter { it.id == orderId }
         } else {

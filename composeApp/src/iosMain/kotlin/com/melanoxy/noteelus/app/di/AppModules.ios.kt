@@ -50,6 +50,8 @@ import com.melanoxy.noteelus.core.drive.driveHttpClient
 import com.melanoxy.noteelus.data.drive.IosDriveAuth
 import org.koin.dsl.module
 import com.melanoxy.noteelus.data.notes.lock.AppLock
+import com.melanoxy.noteelus.data.notes.lock.COMIC_HIDDEN_KEYCHAIN_SERVICE
+import com.melanoxy.noteelus.data.notes.lock.ComicHiddenLock
 import com.melanoxy.noteelus.data.notes.lock.LOCK_KEYCHAIN_SERVICE
 import com.melanoxy.noteelus.core.common.DeviceSettings
 import com.melanoxy.noteelus.data.notes.repository.userPreferencesRepository.IosDeviceSettings
@@ -114,6 +116,14 @@ actual fun platformModule() = module {
     single<SystemUnlock> { IosSystemUnlock() }
     single { VaultBiometricKeyStore(KeychainNoteeKeyStore(service = VAULT_BIOMETRIC_KEYCHAIN_SERVICE)) }
     single { AppLock(KeychainNoteeKeyStore(service = LOCK_KEYCHAIN_SERVICE), get(), get(), system = get()) }
+    single {
+        ComicHiddenLock(
+            store = KeychainNoteeKeyStore(service = COMIC_HIDDEN_KEYCHAIN_SERVICE),
+            scope = get(),
+            appLock = getOrNull(),
+            system = get(),
+        )
+    }
     single { LanRoomKeyStore(KeychainNoteeKeyStore(service = LAN_ROOM_KEYCHAIN_SERVICE)) }
     single {
         AppUpdater(

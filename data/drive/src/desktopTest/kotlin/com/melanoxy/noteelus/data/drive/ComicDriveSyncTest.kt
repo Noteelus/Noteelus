@@ -874,4 +874,69 @@ class ComicDriveSyncTest {
         assertEquals(2, fullCallbacks)
         assertEquals(1, progressCallbacks)
     }
+
+    @Test
+    fun syncsHiddenRulesViaComicsStateJsonWithLwwMerge() = runBlocking {
+        val fakeDrive = FakeDrive()
+        val auth = FakeDriveAuth(token = "token-1", startAccount = DriveAccount.SignedIn("reader@example.com"))
+        val client = DriveClient(driveHttpClient(fakeDrive.engine()), auth)
+        val rootFolderId = client.createFolder(name = "Noteelus", parentId = null, appProperties = emptyMap()).id
+
+        val scopeA = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
+        val dbA = inMemoryNoteeDatabase().also { dbs += it }
+        dbA.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        val repoA = ComicStateRepository(dbA.comicReadingStateDao(), scopeA, clock = SteppingClock(1_000L))
+        var rulesA = listOf(
+            com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto(
+                key = "folder|bd/prive",
+                label = "Prive",
+                hidden = true,
+                updatedAt = 2_000L,
+            ),
+        )
+        val bridgeA = object : ComicHiddenSyncBridge {
+            override suspend fun exportLocalHiddenRules() = rulesA
+            override suspend fun applyMergedHiddenRules(merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto>): Boolean {
+                if (merged == rulesA) return false
+                rulesA = merged
+                return true
+            }
+        }
+        val syncA = ComicDriveSyncService(auth = auth, drive = client, database = dbA, repository = repoA, hiddenBridge = bridgeA)
+
+        val scopeB = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
+        val dbB = inMemoryNoteeDatabase().also { dbs += it }
+        dbB.driveDao().setAccountRoot(DriveAccountRootEntity(accountKey = "reader@example.com", rootFolderId = rootFolderId))
+        val repoB = ComicStateRepository(dbB.comicReadingStateDao(), scopeB, clock = SteppingClock(1_000L))
+        var rulesB = listOf(
+            com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto(
+                key = "series|secret",
+                label = "Secret",
+                hidden = true,
+                updatedAt = 3_000L,
+            ),
+        )
+        val bridgeB = object : ComicHiddenSyncBridge {
+            override suspend fun exportLocalHiddenRules() = rulesB
+            override suspend fun applyMergedHiddenRules(merged: List<com.melanoxy.noteelus.data.notes.repository.comicRepository.ComicHiddenRuleDto>): Boolean {
+                if (merged == rulesB) return false
+                rulesB = merged
+                return true
+            }
+        }
+        val syncB = ComicDriveSyncService(auth = auth, drive = client, database = dbB, repository = repoB, hiddenBridge = bridgeB)
+
+        syncA.syncAllAccounts()
+        syncB.syncAllAccounts()
+        assertEquals(setOf("folder|bd/prive", "series|secret"), rulesB.filter { it.hidden }.map { it.key }.toSet())
+
+        // Device B unhides folder|bd/prive with newer timestamp; Device A receives it on next sync
+        rulesB = rulesB.map {
+            if (it.key == "folder|bd/prive") it.copy(hidden = false, updatedAt = 5_000L) else it
+        }
+        syncB.syncAllAccounts()
+        syncA.syncAllAccounts()
+        assertEquals(setOf("series|secret"), rulesA.filter { it.hidden }.map { it.key }.toSet())
+        assertEquals(false, rulesA.first { it.key == "folder|bd/prive" }.hidden)
+    }
 }
