@@ -253,6 +253,12 @@ class MediaEditorModelsTest {
 
         // Unchanged embed returns null
         assertNull(noteeEmbedReplacedEdit("![A](a.mp4){w=50%}", 0, "a.mp4", "A", stripPoster = true))
+
+        // stripGeometry removes stale rot & crop while keeping width & align
+        val line4 = "![photo](old.jpg){w=60% rot=90 crop=0.1,0.1,0.8,0.8 align=center}"
+        val edit4 = noteeEmbedReplacedEdit(line4, 0, "new_edited.png", "photo", stripPoster = true, stripGeometry = true)
+        assertNotNull(edit4)
+        assertEquals("![photo](new_edited.png){w=60% align=center}", line4.replaceRange(edit4.start, edit4.end, edit4.text))
     }
 
     @Test

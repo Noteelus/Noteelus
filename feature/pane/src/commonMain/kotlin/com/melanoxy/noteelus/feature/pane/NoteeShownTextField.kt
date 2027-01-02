@@ -345,8 +345,18 @@ internal fun NoteeShownTextField(
         val tb = editor.editing.toolbar ?: return
         val block = editor.expectedBlock ?: return
         val len = editor.value.text.length
-        val startSrc = tb.sourceOffsetOf(block, selection.start.coerceIn(0, len)) ?: return
-        val endSrc = tb.sourceOffsetOf(block, selection.end.coerceIn(0, len)) ?: startSrc
+        val startShown = selection.start.coerceIn(0, len)
+        val endShown = selection.end.coerceIn(0, len)
+        if (startShown != endShown) {
+            val mapped = tb.sourceRangeOf?.invoke(block, TextRange(minOf(startShown, endShown), maxOf(startShown, endShown)))
+            if (mapped != null) {
+                if (startShown <= endShown) tb.onCursorChange(mapped.min, mapped.max)
+                else tb.onCursorChange(mapped.max, mapped.min)
+                return
+            }
+        }
+        val startSrc = tb.sourceOffsetOf(block, startShown) ?: return
+        val endSrc = tb.sourceOffsetOf(block, endShown) ?: startSrc
         tb.onCursorChange(startSrc, endSrc)
     }
     val resolveRemoteCursors: () -> List<DrawnRemoteCursor> = remember(editor, paneRemoteCursors) {

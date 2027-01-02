@@ -208,6 +208,7 @@ import com.melanoxy.noteelus.core.notee.noteeSourceEditOf
 import com.melanoxy.noteelus.core.notee.noteePlainTextSource
 import com.melanoxy.noteelus.core.notee.noteeParagraphsUnderLineEdit
 import com.melanoxy.noteelus.core.notee.noteeSourceOffsetOf
+import com.melanoxy.noteelus.core.notee.noteeSourceRangeOf
 import com.melanoxy.noteelus.core.notee.isNoteeItemEmpty
 import com.melanoxy.noteelus.core.notee.noteeCalloutTypeEdit
 import com.melanoxy.noteelus.core.notee.noteeEmbedAltEdit
@@ -234,6 +235,7 @@ import com.melanoxy.noteelus.core.notee.noteeParagraphInPlaceOf
 import com.melanoxy.noteelus.core.notee.noteeTitleLevelEdit
 import com.melanoxy.noteelus.core.designsystem.components.NoteeOutlinedTextField
 import com.melanoxy.noteelus.feature.pane.items.noteeAttachment.NoteeAttachedFile
+import com.melanoxy.noteelus.data.localai.LocalAiBridge
 import com.melanoxy.noteelus.feature.editor.items.mediaEditor.MediaEditorDialog
 import com.melanoxy.noteelus.feature.editor.items.ImageTextDialog
 import com.melanoxy.noteelus.feature.editor.items.ImageTextState
@@ -949,7 +951,7 @@ class CompositionViewModel(
                 }?.let {
                     calls.of1(item.key, "email attachment") { file -> emailAttachment(file, openNoteId) }
                 },
-                onExtractText = if (item.uiState.kind == NoteeAttachmentKind.Gallery && imageTextReader != null) {
+                onExtractText = if (item.uiState.kind == NoteeAttachmentKind.Gallery && (imageTextReader != null || LocalAiBridge.statusFlow.value.isOcrReady)) {
                     calls.of1(item.key, "extract text") { file -> openImageTextDialog(bufferId, paragraph, file, item.uiState.files, openNoteId) }
                 } else {
                     null
@@ -1003,6 +1005,15 @@ class CompositionViewModel(
                     item.uiState.files.all { editorEngine.supportsVideoExportFor(it.name) }
                 ) {
                     calls.of1(item.key, "edit video") { file -> openVideoEditorDialog(bufferId, paragraph, file) }
+                } else {
+                    null
+                },
+                onEditImage = if (paragraph != null &&
+                    item.uiState.kind == NoteeAttachmentKind.Gallery &&
+                    editorEngine != null &&
+                    !isOpenNoteReadOnlyStateFlow.value
+                ) {
+                    calls.of1(item.key, "edit image") { file -> openImageEditorDialog(bufferId, paragraph, file, openNoteId) }
                 } else {
                     null
                 },
@@ -2808,7 +2819,8 @@ class CompositionViewModel(
                                         startOffset = calls.of0(key, "start") { block.start },
                                         cellStartOffset = calls.of2(key, "cell start") { row, column ->
                                             when (row) {
-                                                NOTEE_CAPTION_ROW -> block.start
+                                                NOTEE_CAPTION_ROW ->
+                                                    noteeCaptionRange(raw, block)?.first?.let { block.start + it } ?: block.start
                                                 NOTEE_HEADER_ROW -> block.columns.getOrNull(column)?.header?.start ?: block.start
                                                 else -> block.rows.getOrNull(row)?.cells?.getOrNull(column)?.start ?: block.start
                                             }
@@ -4786,6 +4798,7 @@ class CompositionViewModel(
                 onFocus = toolbar.onFocus,
                 fieldNames = toolbar.fieldNames,
                 sourceOffsetOf = toolbar.sourceOffsetOf,
+                sourceRangeOf = toolbar.sourceRangeOf,
                 textKey = toolbar.textKey,
                 shownRangeOf = toolbar.shownRangeOf,
                 copyHtml = toolbar.copyHtml,
@@ -4950,6 +4963,9 @@ class CompositionViewModel(
         fieldNames = calls.of0(owner, "${prefix}field names") { shown.fieldNames() },
         sourceOffsetOf = calls.of2(owner, "${prefix}source offset") { expected: NoteePaneBlock, shownOffset: Int ->
             noteeSourceOffsetOf(expected.start, expected.text, kind, shownOffset, shown::of)
+        },
+        sourceRangeOf = calls.of2(owner, "${prefix}source range") { expected: NoteePaneBlock, shownRange: TextRange ->
+            noteeSourceRangeOf(expected.start, expected.text, kind, shownRange, shown::of)
         },
         textKey = textKey,
         shownRangeOf = calls.of3(owner, "${prefix}shown range") { expected: NoteePaneBlock, minSource: Int, maxSource: Int ->
@@ -6104,33 +6120,56 @@ class CompositionViewModel(
         gallery: List<NoteeAttachedFile>,
         noteId: Long?,
     ) {
-        val reader = imageTextReader ?: return
-        val state = MutableStateFlow<ImageTextState>(if (reader.isAvailable) ImageTextState.Reading else ImageTextState.NoReader)
+        val reader = imageTextReader
+        val hasLocalOcr = LocalAiBridge.statusFlow.value.isOcrReady
+        val canRead = (reader?.isAvailable == true) || hasLocalOcr
+        val state = MutableStateFlow<ImageTextState>(if (canRead) ImageTextState.Reading else ImageTextState.NoReader)
         val preview = MutableStateFlow<ImageBitmap?>(null)
-        val reading = if (!reader.isAvailable) null else viewModelScope.launch {
-            state.value = try {
-                val picture = withContext(IoDispatcher) { readAttachmentBytesForCopy(file, noteId) }?.let { pictureAsShown(it, file) }
-                if (picture == null) {
+        var cachedPictureBytes: ByteArray? = null
+        var readingJob: kotlinx.coroutines.Job? = null
+        val isSealed = file.sealedContainerUuid != null || (vault?.isSealedPath(file.path) == true)
+
+        fun startExtract(langHint: String) {
+            readingJob?.cancel()
+            if (!canRead) return
+            state.value = ImageTextState.Reading
+            readingJob = viewModelScope.launch {
+                state.value = try {
+                    val picture = cachedPictureBytes ?: withContext(IoDispatcher) { readAttachmentBytesForCopy(file, noteId) }
+                        ?.let { pictureAsShown(it, file) }
+                        ?.also { cachedPictureBytes = it }
+                    if (picture == null) {
+                        ImageTextState.Failed
+                    } else {
+                        if (preview.value == null) {
+                            preview.value = getKoin().getOrNull<MediaEditorEngine>()?.decodeImagePreview(picture, IMAGE_TEXT_PREVIEW_SIDE)?.bitmap
+                        }
+                        val useLocalAi = langHint != "auto" || reader == null || !reader.isAvailable
+                        val text = if (useLocalAi && LocalAiBridge.statusFlow.value.isOcrReady) {
+                            LocalAiBridge.service.extractTextFromImage(picture, langHint).getOrNull().orEmpty().trim()
+                        } else if (reader != null && reader.isAvailable) {
+                            reader.read(picture).trim()
+                        } else {
+                            ""
+                        }
+                        vault?.rememberTextOfPicture(file.path, text)
+                        ImageTextState.Read(text)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    AppDiagnostics.recordError(
+                        tag = "attach",
+                        event = "extract_text_failed",
+                        details = "ext=${AppDiagnostics.safeExtensionOf(file.name)}",
+                        throwable = e,
+                    )
                     ImageTextState.Failed
-                } else {
-                    preview.value = getKoin().getOrNull<MediaEditorEngine>()?.decodeImagePreview(picture, IMAGE_TEXT_PREVIEW_SIDE)?.bitmap
-                    val text = reader.read(picture).trim()
-                    vault?.rememberTextOfPicture(file.path, text)
-                    ImageTextState.Read(text)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                // Never the text or the name of the picture
-                AppDiagnostics.recordError(
-                    tag = "attach",
-                    event = "extract_text_failed",
-                    details = "ext=${AppDiagnostics.safeExtensionOf(file.name)}",
-                    throwable = e,
-                )
-                ImageTextState.Failed
             }
         }
+        startExtract("auto")
+
         // Under the last line of its gallery, whose pictures stay side by side
         val lineEnd = (gallery + file).mapNotNull { it.place?.lineEnd }.maxOrNull()
         val canWrite = paragraph != null && lineEnd != null && !isOpenNoteReadOnlyStateFlow.value
@@ -6147,12 +6186,88 @@ class CompositionViewModel(
                             noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.snackbar_note_copied))
                         },
                         onClose = {
-                            reading?.cancel()
+                            readingJob?.cancel()
                             steps.show(null)
                         },
+                        isSealedContext = isSealed,
+                        onReExtractWithLanguage = if (hasLocalOcr) ({ lang -> startExtract(lang) }) else null,
                     )
                 },
             )
+        )
+    }
+
+    private fun openImageEditorDialog(
+        bufferId: Long,
+        paragraph: NoteePaneBlock,
+        file: NoteeAttachedFile,
+        noteId: Long?,
+    ) {
+        val engine = getKoin().getOrNull<MediaEditorEngine>() ?: return
+        val ext = file.name.substringAfterLast('.', "png").lowercase().ifBlank { "png" }
+        val cleanAlt = file.alt.replace('/', '_').replace('\\', '_').trim()
+        val displayName = if (cleanAlt.isNotEmpty()) "$cleanAlt.$ext" else file.name
+        val legend = MutableStateFlow(file.alt)
+        val source = MediaEditorSource.ExistingImage(
+            path = file.path,
+            displayName = displayName,
+            loadBytes = {
+                withContext(IoDispatcher) { readAttachmentBytesForCopy(file, noteId) }
+                    ?.let { pictureAsShown(it, file) }
+            },
+        )
+        noteeManager.triggerNoteeDialogBox(
+            NoteeDialogBoxStateItem(
+                wholeContent = { steps ->
+                    MediaEditorDialog(
+                        source = source,
+                        engine = engine,
+                        videoPlayer = null,
+                        storage = fileStorageManager,
+                        legend = legend,
+                        vaultState = vault?.state,
+                        onBack = null,
+                        onClose = { steps.show(null) },
+                        onConfirmImage = { edited ->
+                            val isLocked = getKoin().getOrNull<AppLock>()?.state?.value?.isLocked == true
+                            val open = noteEditorSession.editorStateFlow.value
+                            if (isLocked || open.bufferId != bufferId) {
+                                steps.show(null)
+                                return@MediaEditorDialog
+                            }
+                            val editedExt = edited.extension.lowercase().ifBlank { "png" }
+                            val noteFiles = getKoin().getOrNull<NoteFiles>()
+                            val newStoredName = if (noteFiles != null) {
+                                noteFiles.batch(open.noteId, open.place, open.textFieldValue.text, legend.value)
+                                    .store(edited.fileName, editedExt, edited.bytes)
+                                    .storedName
+                            } else {
+                                val sealedName = vault?.sealNewFile(open.noteId, edited.fileName, edited.bytes, draftPlace = open.place)
+                                if (sealedName != null) {
+                                    sealedName
+                                } else {
+                                    val filePath = fileStorageManager.saveFile(fileName = edited.fileName, data = edited.bytes)
+                                    getKoin().getOrNull<DocumentFileRepository>()?.createDocumentFileEntry(
+                                        DocumentFileEntity(
+                                            filePath = filePath,
+                                            fileName = edited.fileName,
+                                            fileExtension = editedExt,
+                                            fileSize = edited.bytes.size.toLong(),
+                                            fileDescription = legend.value,
+                                        ),
+                                    )
+                                    filePath.substringAfterLast('/').substringAfterLast('\\')
+                                }
+                            }
+                            writeEmbedReplaced(bufferId, paragraph, file, newStoredName, legend.value, stripGeometry = true)
+                            steps.show(null)
+                        },
+                        onConfirmVideo = { _, _ -> },
+                        confirmLabelRes = Res.string.media_editor_save,
+                        requireChangesToConfirm = true,
+                    )
+                },
+            ),
         )
     }
 
@@ -6247,7 +6362,7 @@ class CompositionViewModel(
                                             filePath.substringAfterLast('/').substringAfterLast('\\')
                                         }
                                     }
-                                    writeEmbedReplaced(bufferId, paragraph, file, newStoredName, legend.value)
+                                    writeEmbedReplaced(bufferId, paragraph, file, newStoredName, legend.value, stripGeometry = true)
                                     steps.show(null)
                                 } finally {
                                     runCatching { fileStorageManager.deleteFile(exportedTempPath) }
@@ -6320,13 +6435,14 @@ class CompositionViewModel(
         file: NoteeAttachedFile,
         newDest: String,
         newAlt: String,
+        stripGeometry: Boolean = false,
     ) {
         val place = file.place ?: return
         noteEditorSession.writeIntoBlock(bufferId, paragraph) { current ->
             if (place.lineEnd > current.length) return@writeIntoBlock null
             val line = current.substring(place.lineStart, place.lineEnd)
             if (noteeEmbedSpansOf(line)?.getOrNull(place.index)?.embed?.dest != file.name) return@writeIntoBlock null
-            noteeEmbedReplacedEdit(line, place.index, newDest, newAlt, stripPoster = true)
+            noteeEmbedReplacedEdit(line, place.index, newDest, newAlt, stripPoster = true, stripGeometry = stripGeometry)
                 ?.let { listOf(NoteeEdit(place.lineStart + it.start, place.lineStart + it.end, it.text)) }
         }
     }

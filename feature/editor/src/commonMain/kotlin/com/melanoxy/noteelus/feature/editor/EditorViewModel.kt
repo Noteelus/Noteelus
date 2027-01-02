@@ -138,7 +138,38 @@ import com.melanoxy.noteelus.data.notes.services.WhiteboardStorageService
 import com.melanoxy.noteelus.core.notee.whiteboard.WhiteboardDocument
 import com.melanoxy.noteelus.feature.whiteboard.whiteboardPickableNotesOf
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.LocalAiSparklesIcon
+import com.melanoxy.noteelus.core.designsystem.icons.LocalTranslateIcon
 import com.melanoxy.noteelus.core.designsystem.icons.WhiteboardIcons
+import com.melanoxy.noteelus.data.agenda.AgendaRepository
+import com.melanoxy.noteelus.data.localai.WritingAssistAction
+import com.melanoxy.noteelus.feature.editor.items.localai.EditorAutoOrganizeDialog
+import com.melanoxy.noteelus.feature.editor.items.localai.EditorExtractTasksDialog
+import com.melanoxy.noteelus.feature.editor.items.localai.EditorTranslateNoteDialog
+import com.melanoxy.noteelus.feature.editor.items.localai.EditorTranslateSelectionDialog
+import com.melanoxy.noteelus.feature.editor.items.localai.EditorWritingAssistDialog
+import com.melanoxy.noteelus.feature.editor.items.localai.applyBilingualInsertion
+import com.melanoxy.noteelus.feature.editor.items.localai.applyInsertBelow
+import com.melanoxy.noteelus.feature.editor.items.localai.applySnippetReplacement
+import com.melanoxy.noteelus.feature.editor.items.localai.currentRangeOrParagraph
+import com.melanoxy.noteelus.feature.editor.items.localai.resolveActiveSelectionRange
+import com.melanoxy.noteelus.feature.shell.localai.LocalTranslatorDialog
+import com.melanoxy.noteelus.core.resources.local_ai_assistant_menu
+import com.melanoxy.noteelus.core.resources.local_ai_auto_organize
+import com.melanoxy.noteelus.core.resources.local_ai_clean_ocr
+import com.melanoxy.noteelus.core.resources.local_ai_extract_tasks
+import com.melanoxy.noteelus.core.resources.local_ai_extract_tasks_added
+import com.melanoxy.noteelus.core.resources.local_ai_fix_spelling
+import com.melanoxy.noteelus.core.resources.local_ai_no_text_selected
+import com.melanoxy.noteelus.core.resources.local_ai_rewrite_clear
+import com.melanoxy.noteelus.core.resources.local_ai_rewrite_concise
+import com.melanoxy.noteelus.core.resources.local_ai_rewrite_formal
+import com.melanoxy.noteelus.core.resources.local_ai_saved_as_note
+import com.melanoxy.noteelus.core.resources.local_ai_structure_meeting
+import com.melanoxy.noteelus.core.resources.local_ai_summarize_note
+import com.melanoxy.noteelus.core.resources.local_ai_translate_note
+import com.melanoxy.noteelus.core.resources.local_ai_translate_selection
+import com.melanoxy.noteelus.core.resources.local_ai_translator_title
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.FileSymlink
 import com.melanoxy.noteelus.core.common.randomUUID
 import com.melanoxy.noteelus.core.resources.whiteboard_insert_inline
@@ -739,6 +770,75 @@ class EditorViewModel : ViewModel(), KoinComponent {
             icon = ToolbarIconPack.Paperclip,
             labelResourceId = Res.string.toolbar_join_file,
             action = { onToolbarItemAction(ToolbarItemAction.OnJoinFileButtonClicked) }
+        ),
+        ToolbarItem(
+            isSpacer = true
+        ),
+        ToolbarItem(
+            icon = LocalAiSparklesIcon,
+            labelResourceId = Res.string.local_ai_assistant_menu,
+            dropdownItems = listOf(
+                DropDownItem(
+                    icon = LocalTranslateIcon,
+                    labelResourceId = Res.string.local_ai_translator_title,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnOpenLocalTranslatorClicked) },
+                ),
+                DropDownItem(
+                    icon = LocalTranslateIcon,
+                    labelResourceId = Res.string.local_ai_translate_selection,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnTranslateSelectionClicked) },
+                ),
+                DropDownItem(
+                    icon = LocalTranslateIcon,
+                    labelResourceId = Res.string.local_ai_translate_note,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnTranslateEntireNoteClicked) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_fix_spelling,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.FIX_SPELLING_GRAMMAR)) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_rewrite_concise,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.REWRITE_CONCISE)) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_rewrite_clear,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.REWRITE_CLEAR)) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_rewrite_formal,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.REWRITE_FORMAL)) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_clean_ocr,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.CLEAN_OCR)) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_summarize_note,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.SUMMARIZE_KEY_POINTS)) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_structure_meeting,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnWritingAssistClicked(WritingAssistAction.STRUCTURE_MEETING_NOTES)) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_extract_tasks,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnExtractTasksToAgendaClicked) },
+                ),
+                DropDownItem(
+                    icon = LocalAiSparklesIcon,
+                    labelResourceId = Res.string.local_ai_auto_organize,
+                    action = { onToolbarItemAction(ToolbarItemAction.OnAutoOrganizeNoteClicked) },
+                ),
+            ),
         ),
     )
 
@@ -1908,8 +2008,298 @@ class EditorViewModel : ViewModel(), KoinComponent {
                 filesLegendMutableStateFlow.value = ""
                 emitEditorEvent(EditorEvent.OpenPickerFiles)
             }
+
+            ToolbarItemAction.OnOpenLocalTranslatorClicked -> openEditorLocalTranslator()
+            ToolbarItemAction.OnTranslateSelectionClicked -> openEditorTranslateSelection()
+            ToolbarItemAction.OnTranslateEntireNoteClicked -> openEditorTranslateNote()
+            is ToolbarItemAction.OnWritingAssistClicked -> openEditorWritingAssist(toolbarItemAction.action)
+            ToolbarItemAction.OnExtractTasksToAgendaClicked -> openEditorExtractTasks()
+            ToolbarItemAction.OnAutoOrganizeNoteClicked -> openEditorAutoOrganize()
         }
 
+    }
+
+    // ---- LOCAL AI ASSISTANT & TRANSLATION HANDLERS ----
+
+    private fun resolveActiveTextAndSelection(): Pair<NoteEditorState, TextRange> {
+        val paneSelection = paneFocus()?.flushAndSelectionRange()
+        val open = editorStateFlow.value
+        val selection = resolveActiveSelectionRange(
+            paneSelection = paneSelection,
+            localCursor = noteEditorSession.localCursorFlow.value,
+            lastPaneEdit = noteEditorSession.lastPaneEdit,
+            bufferId = open.bufferId,
+            editorSelection = open.textFieldValue.selection,
+            textLength = open.textFieldValue.text.length,
+        )
+        return open to selection
+    }
+
+    private suspend fun isCurrentNoteSealed(open: NoteEditorState): Boolean {
+        val id = open.noteId ?: return false
+        return getKoin().getOrNull<ContainerVault>()?.containerOfNote(id) != null
+    }
+
+    private fun currentNoteTitle(): String =
+        tabListStateFlow.value.firstOrNull { it.selected }?.title.orEmpty()
+
+    private fun saveAiTextAsNewNote(title: String, body: String) {
+        viewModelScope.launch {
+            val place = editorStateFlow.value.place
+                ?: noteRepository.defaultNotePlaceInActiveSpace(createFolderIfEmpty = true)
+            if (place != null) {
+                noteRepository.importNotes(place, listOf(title to body))
+                noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.local_ai_saved_as_note))
+            }
+        }
+    }
+
+    private fun openEditorLocalTranslator() {
+        val (open, selection) = resolveActiveTextAndSelection()
+        val text = open.textFieldValue.text
+        val minSel = selection.min.coerceIn(0, text.length)
+        val maxSel = selection.max.coerceIn(0, text.length)
+        val initial = if (maxSel > minSel) text.substring(minSel, maxSel).trim() else ""
+        viewModelScope.launch {
+            val sealed = isCurrentNoteSealed(open)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    wholeContent = { steps ->
+                        LocalTranslatorDialog(
+                            initialSourceText = initial,
+                            autoTranslateOnOpen = initial.isNotEmpty(),
+                            isSealedContext = sealed,
+                            onSaveAsNote = ::saveAiTextAsNewNote,
+                            onDismiss = { steps.show(null) },
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun openEditorTranslateSelection() {
+        val (open, selection) = resolveActiveTextAndSelection()
+        val text = open.textFieldValue.text
+        val range = currentRangeOrParagraph(text, selection)
+        if (range == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.local_ai_no_text_selected))
+            return
+        }
+        val snippet = text.substring(range.first, range.last + 1)
+        val bufferId = open.bufferId
+        val readOnly = isOpenNoteReadOnlyStateFlow.value
+        viewModelScope.launch {
+            val sealed = isCurrentNoteSealed(open)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    wholeContent = { steps ->
+                        EditorTranslateSelectionDialog(
+                            sourceText = snippet,
+                            isReadOnly = readOnly,
+                            isSealedContext = sealed,
+                            onReplace = { replacement ->
+                                format(bufferId) { cur ->
+                                    applySnippetReplacement(cur, range, snippet, replacement)
+                                }
+                            },
+                            onInsertBilingual = { translated ->
+                                format(bufferId) { cur ->
+                                    applyBilingualInsertion(cur, range, snippet, translated)
+                                }
+                            },
+                            onDismiss = { steps.show(null) },
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun openEditorTranslateNote() {
+        paneFocus()?.flushAndOffset()
+        val open = editorStateFlow.value
+        val text = open.textFieldValue.text
+        if (text.isBlank()) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.local_ai_no_text_selected))
+            return
+        }
+        val bufferId = open.bufferId
+        val title = currentNoteTitle()
+        val readOnly = isOpenNoteReadOnlyStateFlow.value
+        viewModelScope.launch {
+            val sealed = isCurrentNoteSealed(open)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    wholeContent = { steps ->
+                        EditorTranslateNoteDialog(
+                            noteTitle = title,
+                            noteSource = text,
+                            isReadOnly = readOnly,
+                            isSealedContext = sealed,
+                            onReplaceNote = { updated ->
+                                format(bufferId) { TextAndSelection(updated, TextRange(0)) }
+                            },
+                            onCreateCopyNote = ::saveAiTextAsNewNote,
+                            onDismiss = { steps.show(null) },
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun openEditorWritingAssist(action: WritingAssistAction) {
+        val (open, selection) = resolveActiveTextAndSelection()
+        val text = open.textFieldValue.text
+        val wholeNotePreferred = action == WritingAssistAction.SUMMARIZE_KEY_POINTS ||
+            action == WritingAssistAction.STRUCTURE_MEETING_NOTES
+        val minSel = selection.min.coerceIn(0, text.length)
+        val maxSel = selection.max.coerceIn(0, text.length)
+        val range: IntRange? = when {
+            maxSel > minSel && text.substring(minSel, maxSel).isNotBlank() -> minSel until maxSel
+            wholeNotePreferred && text.isNotBlank() -> 0 until text.length
+            else -> currentRangeOrParagraph(text, selection)
+        }
+        if (range == null) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.local_ai_no_text_selected))
+            return
+        }
+        val snippet = text.substring(range.first, range.last + 1)
+        val bufferId = open.bufferId
+        val readOnly = isOpenNoteReadOnlyStateFlow.value
+        viewModelScope.launch {
+            val sealed = isCurrentNoteSealed(open)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    wholeContent = { steps ->
+                        EditorWritingAssistDialog(
+                            initialAction = action,
+                            sourceText = snippet,
+                            isReadOnly = readOnly,
+                            isSealedContext = sealed,
+                            onReplace = { replacement ->
+                                format(bufferId) { cur ->
+                                    applySnippetReplacement(cur, range, snippet, replacement)
+                                }
+                            },
+                            onInsertTop = { summary ->
+                                format(bufferId) { cur ->
+                                    val prefix = "$summary\n\n---\n\n"
+                                    TextAndSelection(prefix + cur.text, TextRange(0, summary.length))
+                                }
+                            },
+                            onInsertBelow = { generated ->
+                                format(bufferId) { cur ->
+                                    applyInsertBelow(cur, range, snippet, generated)
+                                }
+                            },
+                            onDismiss = { steps.show(null) },
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun openEditorExtractTasks() {
+        paneFocus()?.flushAndOffset()
+        val open = editorStateFlow.value
+        val text = open.textFieldValue.text
+        if (text.isBlank()) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.local_ai_no_text_selected))
+            return
+        }
+        val noteId = open.noteId
+        val title = currentNoteTitle()
+        viewModelScope.launch {
+            val sealed = isCurrentNoteSealed(open)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    wholeContent = { steps ->
+                        EditorExtractTasksDialog(
+                            noteTitle = title,
+                            noteText = text,
+                            isSealedContext = sealed,
+                            onAddTasksToAgenda = { chosen ->
+                                viewModelScope.launch {
+                                    val agenda = getKoin().getOrNull<AgendaRepository>() ?: return@launch
+                                    val spacesTree = noteRepository.getSpacesTreeFlow().first()
+                                    val spaceId = spacesTree.activeSpaceId
+                                        ?: spacesTree.spaces.firstOrNull()?.space?.id
+                                        ?: return@launch
+                                    val noteUuid = noteId?.let { id ->
+                                        runCatching { noteRepository.getNoteById(id).first()?.uuid }.getOrNull()
+                                    }
+                                    var added = 0
+                                    for (t in chosen) {
+                                        val created = agenda.addBoardTask(
+                                            spaceId = spaceId,
+                                            title = t.title,
+                                            priority = t.priority,
+                                            dueDateIso = t.dueDateIso,
+                                            linkedNoteUuid = noteUuid,
+                                        )
+                                        if (created.isNotEmpty()) added++
+                                    }
+                                    if (added > 0) {
+                                        val msg = getString(Res.string.local_ai_extract_tasks_added)
+                                            .replace("%1\$d", added.toString())
+                                        noteeManager.triggerNoteeSnackBar(NativeText.StringText(msg))
+                                    }
+                                }
+                            },
+                            onDismiss = { steps.show(null) },
+                        )
+                    },
+                ),
+            )
+        }
+    }
+
+    private fun openEditorAutoOrganize() {
+        paneFocus()?.flushAndOffset()
+        val open = editorStateFlow.value
+        val text = open.textFieldValue.text
+        if (text.isBlank()) {
+            noteeManager.triggerNoteeSnackBar(NativeText.ResourceText(Res.string.local_ai_no_text_selected))
+            return
+        }
+        val bufferId = open.bufferId
+        val noteId = open.noteId
+        val title = currentNoteTitle()
+        val readOnly = isOpenNoteReadOnlyStateFlow.value
+        viewModelScope.launch {
+            val sealed = isCurrentNoteSealed(open)
+            noteeManager.triggerNoteeDialogBox(
+                NoteeDialogBoxStateItem(
+                    wholeContent = { steps ->
+                        EditorAutoOrganizeDialog(
+                            currentTitle = title,
+                            noteText = text,
+                            isReadOnly = readOnly,
+                            isSealedContext = sealed,
+                            onApply = { newTitle, summary, tags ->
+                                if (!newTitle.isNullOrBlank() && noteId != null) {
+                                    viewModelScope.launch { noteRepository.renameNote(noteId, newTitle) }
+                                }
+                                if (!summary.isNullOrBlank() || tags.isNotEmpty()) {
+                                    val header = buildString {
+                                        if (!summary.isNullOrBlank()) appendLine("> $summary")
+                                        if (tags.isNotEmpty()) appendLine(tags.joinToString(" ") { "#$it" })
+                                        appendLine()
+                                    }
+                                    format(bufferId) { cur ->
+                                        TextAndSelection(header + cur.text, TextRange(0, header.length))
+                                    }
+                                }
+                            },
+                            onDismiss = { steps.show(null) },
+                        )
+                    },
+                ),
+            )
+        }
     }
 
     // A button of the toolbar, or its keys: the formatting function takes the text of the open note

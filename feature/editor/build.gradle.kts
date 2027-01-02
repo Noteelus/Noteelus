@@ -16,6 +16,8 @@ kotlin {
             implementation(projects.data.drive)
             implementation(projects.data.lan)
             implementation(projects.data.search)
+            implementation(projects.data.localai)
+            implementation(projects.data.agenda)
             implementation(projects.feature.shell)
             implementation(projects.feature.whiteboard)
             implementation(projects.feature.comic)

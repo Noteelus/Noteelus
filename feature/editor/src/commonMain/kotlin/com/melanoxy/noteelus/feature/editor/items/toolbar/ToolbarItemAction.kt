@@ -1,6 +1,7 @@
 package com.melanoxy.noteelus.feature.editor.items.toolbar
 
 import com.melanoxy.noteelus.core.notee.format.TextColor
+import com.melanoxy.noteelus.data.localai.WritingAssistAction
 
 sealed class ToolbarItemAction {
     data class OnHeadingButtonClicked(val level: Int) : ToolbarItemAction() // 0 (normal),1,2,3
@@ -27,4 +28,11 @@ sealed class ToolbarItemAction {
     object OnNoteLinkButtonClicked : ToolbarItemAction() // « Lier une note »: the picker of the notes
     object OnRemoveSyntaxClicked : ToolbarItemAction()
     object OnJoinFileButtonClicked : ToolbarItemAction()
+    // Local AI assistant & translation tools
+    object OnOpenLocalTranslatorClicked : ToolbarItemAction()
+    object OnTranslateSelectionClicked : ToolbarItemAction()
+    object OnTranslateEntireNoteClicked : ToolbarItemAction()
+    data class OnWritingAssistClicked(val action: WritingAssistAction) : ToolbarItemAction()
+    object OnExtractTasksToAgendaClicked : ToolbarItemAction()
+    object OnAutoOrganizeNoteClicked : ToolbarItemAction()
 }

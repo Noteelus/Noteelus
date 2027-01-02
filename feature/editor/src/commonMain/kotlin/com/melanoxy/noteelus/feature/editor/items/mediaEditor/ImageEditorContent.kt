@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +34,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,6 +59,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -81,8 +92,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import com.melanoxy.noteelus.core.designsystem.icons.FlipHorizontalIcon
 import com.melanoxy.noteelus.core.designsystem.icons.FlipVerticalIcon
+import com.melanoxy.noteelus.core.designsystem.icons.MagicEraserIcon
 import com.melanoxy.noteelus.core.designsystem.icons.RotateLeftIcon
 import com.melanoxy.noteelus.core.designsystem.icons.RotateRightIcon
+import com.melanoxy.noteelus.core.resources.local_ai_magic_eraser
+import com.melanoxy.noteelus.core.resources.local_ai_magic_eraser_apply
+import com.melanoxy.noteelus.core.resources.local_ai_magic_eraser_brush
+import com.melanoxy.noteelus.core.resources.local_ai_magic_eraser_clear
+import com.melanoxy.noteelus.core.resources.local_ai_magic_eraser_hint
+import com.melanoxy.noteelus.core.resources.local_ai_magic_eraser_running
+import com.melanoxy.noteelus.core.resources.local_ai_magic_eraser_undo
+import com.melanoxy.noteelus.data.localai.InpaintBrushStroke
+import com.melanoxy.noteelus.data.localai.InpaintStrokePoint
+import com.melanoxy.noteelus.data.localai.LocalAiBridge
+import com.melanoxy.noteelus.feature.shell.localai.LocalAiSetupBanner
 import com.melanoxy.noteelus.core.platform.CropAspectPreset
 import com.melanoxy.noteelus.core.platform.ImageEditSpec
 import com.melanoxy.noteelus.core.platform.ImagePreviewData
@@ -150,8 +173,21 @@ internal fun ImageEditorContent(
     isNarrow: Boolean,
     onSpecChange: (ImageEditSpec) -> Unit,
     onPresetChange: (CropAspectPreset) -> Unit,
+    isMagicEraserActive: Boolean = false,
+    onToggleMagicEraser: (() -> Unit)? = null,
+    eraserStrokes: List<InpaintBrushStroke> = emptyList(),
+    eraserBrushRadiusNorm: Float = 0.035f,
+    onBrushRadiusChange: (Float) -> Unit = {},
+    onAddEraserStroke: (InpaintBrushStroke) -> Unit = {},
+    onClearEraserStrokes: () -> Unit = {},
+    onApplyMagicEraser: () -> Unit = {},
+    onUndoMagicEraser: () -> Unit = {},
+    canUndoMagicEraser: Boolean = false,
+    isMagicEraserRunning: Boolean = false,
+    magicEraserError: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val localAiStatus by LocalAiBridge.statusFlow.collectAsState()
     val (dispPixW, dispPixH) = spec.displayDimensions(preview.sourceWidth, preview.sourceHeight)
     val displayRatio = (dispPixW.toFloat() / dispPixH.toFloat()).coerceAtLeast(0.05f)
     val targetAspect = selectedPreset.aspectRatio(displayRatio)
@@ -237,23 +273,53 @@ internal fun ImageEditorContent(
                     )
                 }
 
-                ImageCropFrame(
-                    crop = spec.crop,
-                    isTouch = isTouch,
-                    minSidePx = minSidePx,
-                    onCropDrag = { hold, startCrop, delta, box ->
-                        val updated = dragEditorCrop(
-                            start = startCrop,
-                            hold = hold,
-                            delta = delta,
-                            box = box,
-                            minSidePx = minSidePx,
-                            targetAspect = latestTargetAspect,
-                            displayRatio = latestDisplayRatio,
-                        )
-                        onSpecChange(latestSpec.copy(crop = updated))
-                    },
-                )
+                if (isMagicEraserActive) {
+                    MagicEraserOverlay(
+                        strokes = eraserStrokes,
+                        brushRadiusNorm = eraserBrushRadiusNorm,
+                        spec = spec,
+                        enabled = !isMagicEraserRunning && localAiStatus.isLamaReady,
+                        onAddStroke = onAddEraserStroke,
+                    )
+                } else {
+                    ImageCropFrame(
+                        crop = spec.crop,
+                        isTouch = isTouch,
+                        minSidePx = minSidePx,
+                        onCropDrag = { hold, startCrop, delta, box ->
+                            val updated = dragEditorCrop(
+                                start = startCrop,
+                                hold = hold,
+                                delta = delta,
+                                box = box,
+                                minSidePx = minSidePx,
+                                targetAspect = latestTargetAspect,
+                                displayRatio = latestDisplayRatio,
+                            )
+                            onSpecChange(latestSpec.copy(crop = updated))
+                        },
+                    )
+                }
+            }
+        }
+
+        if (isMagicEraserActive) {
+            Spacer(Modifier.height(10.dp))
+            MagicEraserControlsBar(
+                isLamaReady = localAiStatus.isLamaReady,
+                hasStrokes = eraserStrokes.isNotEmpty(),
+                brushRadiusNorm = eraserBrushRadiusNorm,
+                onBrushRadiusChange = onBrushRadiusChange,
+                onClear = onClearEraserStrokes,
+                onApply = onApplyMagicEraser,
+                onUndo = onUndoMagicEraser,
+                canUndo = canUndoMagicEraser,
+                isRunning = isMagicEraserRunning,
+                error = magicEraserError,
+            )
+            if (!localAiStatus.isLamaReady) {
+                Spacer(Modifier.height(6.dp))
+                LocalAiSetupBanner(status = localAiStatus, requireLama = true)
             }
         }
 
@@ -307,6 +373,15 @@ internal fun ImageEditorContent(
                     isActive = spec.flipVertical,
                     onClick = { onSpecChange(spec.flippedVertically()) },
                 )
+                if (onToggleMagicEraser != null && localAiStatus.isDesktopSupported) {
+                    Spacer(Modifier.width(4.dp))
+                    TransformButton(
+                        icon = MagicEraserIcon,
+                        label = stringResource(Res.string.local_ai_magic_eraser),
+                        isActive = isMagicEraserActive,
+                        onClick = onToggleMagicEraser,
+                    )
+                }
             }
         }
         if (isNarrow) {
@@ -713,6 +788,199 @@ private fun TransformButton(
                 tint = if (isActive) colors.accent else colors.icon,
                 modifier = Modifier.size(18.dp),
             )
+        }
+    }
+}
+
+/**
+ * Converts a normalized display point `(dx, dy)` into the underlying unrotated, unflipped source
+ * image coordinates so LaMa inpaints the exact region the user painted.
+ */
+internal fun displayToSourceNorm(dx: Float, dy: Float, spec: ImageEditSpec): InpaintStrokePoint {
+    var x = if (spec.flipHorizontal) 1f - dx else dx
+    var y = if (spec.flipVertical) 1f - dy else dy
+    val (sx, sy) = when (spec.normalizedRotation) {
+        90 -> y to (1f - x)
+        180 -> (1f - x) to (1f - y)
+        270 -> (1f - y) to x
+        else -> x to y
+    }
+    return InpaintStrokePoint(sx.coerceIn(0f, 1f), sy.coerceIn(0f, 1f))
+}
+
+internal fun sourceToDisplayNorm(pt: InpaintStrokePoint, spec: ImageEditSpec): Offset {
+    val (rx, ry) = when (spec.normalizedRotation) {
+        90 -> (1f - pt.yNorm) to pt.xNorm
+        180 -> (1f - pt.xNorm) to (1f - pt.yNorm)
+        270 -> pt.yNorm to (1f - pt.xNorm)
+        else -> pt.xNorm to pt.yNorm
+    }
+    val x = if (spec.flipHorizontal) 1f - rx else rx
+    val y = if (spec.flipVertical) 1f - ry else ry
+    return Offset(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MagicEraserOverlay(
+    strokes: List<InpaintBrushStroke>,
+    brushRadiusNorm: Float,
+    spec: ImageEditSpec,
+    enabled: Boolean,
+    onAddStroke: (InpaintBrushStroke) -> Unit,
+) {
+    val livePoints = remember { mutableStateListOf<InpaintStrokePoint>() }
+    val currentRadius by rememberUpdatedState(brushRadiusNorm)
+    val currentSpec by rememberUpdatedState(spec)
+    val currentOnAdd by rememberUpdatedState(onAddStroke)
+    val maskColor = Color(0xFFE11D48).copy(alpha = 0.45f)
+
+    Canvas(
+        modifier = Modifier
+            .matchParentSize()
+            .then(
+                if (enabled) {
+                    Modifier
+                        .pointerHoverIcon(PointerIcon.Crosshair)
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                val h = size.height.toFloat().coerceAtLeast(1f)
+                                livePoints.clear()
+                                livePoints += displayToSourceNorm(down.position.x / w, down.position.y / h, currentSpec)
+                                down.consume()
+                                try {
+                                    drag(down.id) { change ->
+                                        change.consume()
+                                        livePoints += displayToSourceNorm(change.position.x / w, change.position.y / h, currentSpec)
+                                    }
+                                } finally {
+                                    if (livePoints.isNotEmpty()) {
+                                        currentOnAdd(InpaintBrushStroke(livePoints.toList(), currentRadius))
+                                        livePoints.clear()
+                                    }
+                                }
+                            }
+                        }
+                } else Modifier,
+            ),
+    ) {
+        val baseDim = maxOf(size.width, size.height)
+        fun drawBrushStroke(pts: List<InpaintStrokePoint>, radiusNorm: Float) {
+            if (pts.isEmpty()) return
+            val strokePx = (radiusNorm * baseDim * 2f).coerceAtLeast(6f)
+            val mapped = pts.map { pt ->
+                val d = sourceToDisplayNorm(pt, spec)
+                Offset(d.x * size.width, d.y * size.height)
+            }
+            if (mapped.size == 1) {
+                drawCircle(color = maskColor, radius = strokePx / 2f, center = mapped[0])
+            } else {
+                val path = Path().apply {
+                    moveTo(mapped[0].x, mapped[0].y)
+                    for (i in 1 until mapped.size) lineTo(mapped[i].x, mapped[i].y)
+                }
+                drawPath(
+                    path = path,
+                    color = maskColor,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
+        }
+        for (s in strokes) drawBrushStroke(s.points, s.radiusNorm)
+        if (livePoints.isNotEmpty()) drawBrushStroke(livePoints, brushRadiusNorm)
+    }
+}
+
+@Composable
+private fun MagicEraserControlsBar(
+    isLamaReady: Boolean,
+    hasStrokes: Boolean,
+    brushRadiusNorm: Float,
+    onBrushRadiusChange: (Float) -> Unit,
+    onClear: () -> Unit,
+    onApply: () -> Unit,
+    onUndo: () -> Unit,
+    canUndo: Boolean,
+    isRunning: Boolean,
+    error: String?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CornerShapeInSize))
+            .background(Notee.colors.insetBg)
+            .border(1.dp, Notee.colors.dividerSoft, RoundedCornerShape(CornerShapeInSize))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = if (isRunning) stringResource(Res.string.local_ai_magic_eraser_running)
+                else stringResource(Res.string.local_ai_magic_eraser_hint),
+                style = quiet(12.sp),
+                modifier = Modifier.weight(1f),
+            )
+            if (isRunning) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Notee.colors.accent)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.local_ai_magic_eraser_brush),
+                style = words(12.sp, FontWeight.Medium, Notee.colors.textDefault),
+            )
+            Slider(
+                value = brushRadiusNorm,
+                onValueChange = onBrushRadiusChange,
+                valueRange = 0.012f..0.085f,
+                enabled = isLamaReady && !isRunning,
+                modifier = Modifier.width(120.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            if (canUndo) {
+                OutlinedButton(
+                    onClick = onUndo,
+                    enabled = !isRunning,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(stringResource(Res.string.local_ai_magic_eraser_undo), style = words(12.sp, FontWeight.Medium, Notee.colors.textDefault))
+                }
+            }
+            if (hasStrokes) {
+                OutlinedButton(
+                    onClick = onClear,
+                    enabled = !isRunning,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(stringResource(Res.string.local_ai_magic_eraser_clear), style = words(12.sp, FontWeight.Medium, Notee.colors.textDefault))
+                }
+            }
+            Button(
+                onClick = onApply,
+                enabled = isLamaReady && hasStrokes && !isRunning,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 5.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Notee.colors.accent,
+                    contentColor = Notee.colors.onAccent,
+                ),
+            ) {
+                Text(
+                    text = stringResource(Res.string.local_ai_magic_eraser_apply),
+                    style = words(12.sp, FontWeight.SemiBold, Notee.colors.onAccent),
+                )
+            }
+        }
+        if (!error.isNullOrBlank()) {
+            Text(text = error, style = words(11.5.sp, FontWeight.Normal, Notee.colors.error))
         }
     }
 }

@@ -25,6 +25,8 @@ import com.melanoxy.noteelus.feature.shell.drive.attachmentShareMenuEntry
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenu
 import com.melanoxy.noteelus.core.designsystem.menu.NoteeMenuEntry
 import com.melanoxy.noteelus.core.designsystem.icons.ActionbarIconPack
+import com.melanoxy.noteelus.core.designsystem.icons.MagicEraserIcon
+import com.melanoxy.noteelus.core.resources.local_ai_edit_image
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveDown
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.ArrowMoveUp
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Download
@@ -387,20 +389,23 @@ private fun ownMenuEntries(item: CompositionItem): List<NoteeMenuEntry> {
 @Composable
 private fun attachmentMenuEntries(uiState: NoteeAttachmentUiState): List<NoteeMenuEntry> {
     val onEditCaption = uiState.onEditCaption
+    val onEditImage = uiState.onEditImage
     val onExtractText = uiState.onExtractText
     val onSaveCopy = uiState.onSaveCopy
     val onEmailAttachment = uiState.onEmailAttachment
     val onSendToLanPeer = uiState.onSendToLanPeer?.takeIf { uiState.lanPeers.isNotEmpty() }
     val onDelete = uiState.onDelete
-    if (onEditCaption == null && onExtractText == null && onSaveCopy == null && onEmailAttachment == null && onSendToLanPeer == null &&
+    if (onEditCaption == null && onEditImage == null && onExtractText == null && onSaveCopy == null && onEmailAttachment == null && onSendToLanPeer == null &&
         uiState.onShareByLink == null && onDelete == null
     ) return emptyList()
     val editCaption = stringResource(Res.string.composition_menu_edit_caption)
+    val editImageLabel = stringResource(Res.string.local_ai_edit_image)
     val extractTextLabel = stringResource(Res.string.image_text_action)
     val downloadLabel = stringResource(Res.string.composition_menu_download)
     val entriesOf: @Composable (NoteeAttachedFile) -> List<NoteeMenuEntry> = { file ->
         listOfNotNull(
             onEditCaption?.let { edit -> NoteeMenuEntry.Action(label = editCaption, icon = ActionbarIconPack.Pencil, onClick = { edit(file) }) },
+            onEditImage?.let { editImg -> NoteeMenuEntry.Action(label = editImageLabel, icon = MagicEraserIcon, onClick = { editImg(file) }) },
             onExtractText?.let { extract -> NoteeMenuEntry.Action(label = extractTextLabel, icon = ActionbarIconPack.TextScan, onClick = { extract(file) }) },
             onSaveCopy?.let { save -> NoteeMenuEntry.Action(label = downloadLabel, icon = ActionbarIconPack.Download, onClick = { save(file) }) },
             attachmentShareMenuEntry(

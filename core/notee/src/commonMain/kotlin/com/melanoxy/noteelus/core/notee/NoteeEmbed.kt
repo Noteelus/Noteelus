@@ -81,22 +81,29 @@ fun noteeEmbedReplacedEdit(
     newDest: String,
     newAlt: String? = null,
     stripPoster: Boolean = true,
+    stripGeometry: Boolean = false,
 ): NoteeEdit? {
     val spans = noteeEmbedSpansOf(line) ?: return null
     val span = spans.getOrNull(index) ?: return null
     val targetAlt = newAlt ?: span.embed.alt
     val rawEmbed = line.substring(span.start, span.end)
-    val keptAttrs = if (stripPoster && span.embed.attributes != null) {
-        val posterEdit = noteePictureKeyRemoval(rawEmbed, 0, NOTEE_VIDEO_POSTER)
-        if (posterEdit != null) {
-            val withoutPoster = rawEmbed.replaceRange(posterEdit.start, posterEdit.end, posterEdit.text)
-            readNoteeEmbeds(withoutPoster)?.singleOrNull()?.attributes
-        } else {
-            span.embed.attributes
+    var working = rawEmbed
+    if (span.embed.attributes != null) {
+        val keysToStrip = buildList {
+            if (stripPoster) add(NOTEE_VIDEO_POSTER)
+            if (stripGeometry) {
+                add(NOTEE_PICTURE_ROTATION)
+                add(NOTEE_PICTURE_CROP)
+            }
         }
-    } else {
-        span.embed.attributes
+        for (key in keysToStrip) {
+            val edit = noteePictureKeyRemoval(working, 0, key)
+            if (edit != null) {
+                working = working.replaceRange(edit.start, edit.end, edit.text)
+            }
+        }
     }
+    val keptAttrs = readNoteeEmbeds(working)?.singleOrNull()?.attributes
     val replacement = "![${noteeEscapedAlt(targetAlt)}]($newDest)${keptAttrs.orEmpty()}"
     if (replacement == rawEmbed) return null
     val after = readNoteeEmbeds(line.replaceRange(span.start, span.end, replacement)) ?: return null

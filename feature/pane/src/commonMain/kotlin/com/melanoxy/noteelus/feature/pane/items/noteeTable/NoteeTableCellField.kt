@@ -60,7 +60,9 @@ import com.melanoxy.noteelus.core.database.model.toShortcut
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.NoteePaneFocus
 import com.melanoxy.noteelus.data.notes.repository.noteRepository.PaneInsertionTarget
 import com.melanoxy.noteelus.core.notee.format.TextAndSelection
+import com.melanoxy.noteelus.core.notee.isNoteeSpace
 import com.melanoxy.noteelus.core.notee.noteeFormattedCellOf
+import com.melanoxy.noteelus.core.notee.trimNoteeSpaces
 import com.melanoxy.noteelus.core.designsystem.utils.LocalIsSoftKeyboardOpen
 import com.melanoxy.noteelus.core.designsystem.utils.LocalSuppressDrawerSwipe
 import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
@@ -152,6 +154,8 @@ internal fun NoteeTableCellField(
         }
     }
     val latestToolbar by rememberUpdatedState(toolbar)
+    val latestCellRow by rememberUpdatedState(cellRow)
+    val latestCellColumn by rememberUpdatedState(cellColumn)
     val paneSelection = LocalPaneSelection.current
     val systemClipboard = currentKoinScope().getOrNull<SystemClipboard>()
     val pasteCellPayload: (NoteeClipboardPayload, TextRange?) -> Boolean = { payload, overrideRange ->
@@ -177,7 +181,25 @@ internal fun NoteeTableCellField(
             override fun format(function: (TextAndSelection) -> TextAndSelection) = formatCell(function)
             override fun insertAfter(function: (TextAndSelection) -> TextAndSelection) { latestToolbar?.insertAfter?.invoke(function) }
             override fun searchStartOffset(): Int? =
-                latestToolbar?.cellStartOffset?.invoke(cellRow, cellColumn) ?: latestToolbar?.startOffset?.invoke()
+                latestToolbar?.cellStartOffset?.invoke(latestCellRow, latestCellColumn) ?: latestToolbar?.startOffset?.invoke()
+            override fun flushAndOffset(): Int? = flushAndSelectionRange()?.min
+            override fun flushAndSelectionRange(): TextRange? {
+                val current = typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))
+                if (current.composition != null) {
+                    val flushed = current.copy(composition = null)
+                    typed = if (flushed.text != (base ?: latestSource)) write(flushed.text, flushed) else flushed
+                }
+                val cellStart = latestToolbar?.cellStartOffset?.invoke(latestCellRow, latestCellColumn)
+                    ?: return latestToolbar?.startOffset?.invoke()?.let { TextRange(it) }
+                val active = typed ?: TextFieldValue(latestSource, TextRange(latestSource.length))
+                return mapTableCellSelectionToSource(
+                    cellStart = cellStart,
+                    shownText = active.text,
+                    selection = active.selection,
+                    isRefused = isRefused,
+                    committedText = base ?: latestSource,
+                )
+            }
             override fun captureInsertionTarget(): PaneInsertionTarget? =
                 latestToolbar?.captureInsertionTarget?.invoke()
         }
@@ -395,4 +417,32 @@ internal fun caretIn(written: String, typed: String, caret: Int): Int {
         }
     }
     return inWritten
+}
+
+/**
+ * Maps a table cell's in-field [selection] into note source offsets relative to [cellStart].
+ * Because `noteeCellWrite` trims surrounding Notee spaces when writing into the note, leading
+ * spaces in [shownText] are subtracted and the range is clamped to the trimmed written length.
+ * When [isRefused] is true, [shownText] was not written to the note so the range falls back to
+ * [committedText]'s trimmed bounds to avoid slicing past the cell's `|` delimiter.
+ */
+internal fun mapTableCellSelectionToSource(
+    cellStart: Int,
+    shownText: String,
+    selection: TextRange,
+    isRefused: Boolean,
+    committedText: String,
+): TextRange {
+    val safeStart = cellStart.coerceAtLeast(0)
+    if (isRefused) {
+        val writtenLen = committedText.trimNoteeSpaces().length
+        val caret = selection.min.coerceIn(0, writtenLen)
+        return TextRange(safeStart + caret)
+    }
+    var leadSpaces = 0
+    while (leadSpaces < shownText.length && shownText[leadSpaces].isNoteeSpace()) leadSpaces++
+    val writtenLen = shownText.trimNoteeSpaces().length
+    val min = (selection.min - leadSpaces).coerceIn(0, writtenLen)
+    val max = (selection.max - leadSpaces).coerceIn(min, writtenLen)
+    return TextRange(safeStart + min, safeStart + max)
 }

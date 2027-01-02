@@ -103,7 +103,9 @@ import com.melanoxy.noteelus.feature.pane.LocalPaneBlocks
 import com.melanoxy.noteelus.feature.pane.PaneBlockDragger
 import com.melanoxy.noteelus.feature.pane.PaneGalleryTarget
 import com.melanoxy.noteelus.feature.pane.items.noteePictureCollage.NoteeMosaicArrangement
+import com.melanoxy.noteelus.core.designsystem.icons.MagicEraserIcon
 import com.melanoxy.noteelus.core.designsystem.icons.ScissorsIcon
+import com.melanoxy.noteelus.core.resources.local_ai_edit_image
 import com.melanoxy.noteelus.feature.pane.LocalPaneItemInsert
 import com.melanoxy.noteelus.feature.pane.LocalPaneItemMenuEntries
 import com.melanoxy.noteelus.feature.pane.LocalPaneMenuScope
@@ -1160,7 +1162,14 @@ internal fun noteePictureMenuEntries(controls: NoteePictureControls, file: Notee
         )
         else -> null
     }
-    val looks = if (isVideo) listOfNotNull(choosePoster, editVideo, reset) else listOfNotNull(rotate, crop, frame, ratio, reset)
+    val editImage = if (!isVideo && uiState.onEditImage != null && index >= 0) {
+        NoteeMenuEntry.Action(
+            label = stringResource(Res.string.local_ai_edit_image),
+            icon = MagicEraserIcon,
+            onClick = { uiState.onEditImage.invoke(file) },
+        )
+    } else null
+    val looks = if (isVideo) listOfNotNull(choosePoster, editVideo, reset) else listOfNotNull(editImage, rotate, crop, frame, ratio, reset)
     val gallery = listOfNotNull(addBeside, takeOut)
     val caption = uiState.onEditCaption?.let { onEditCaption ->
         listOf(NoteeMenuEntry.Action(label = stringResource(Res.string.composition_menu_edit_caption), icon = ActionbarIconPack.Pencil, onClick = { onEditCaption(file) }))

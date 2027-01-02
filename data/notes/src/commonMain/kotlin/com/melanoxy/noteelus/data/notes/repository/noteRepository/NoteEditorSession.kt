@@ -101,6 +101,10 @@ interface NoteePaneFocus {
     // Commits any in-progress IME composition and returns the caret's source offset in the note.
     fun flushAndOffset(): Int? = searchStartOffset()
 
+    // Commits any in-progress IME composition and returns the active selection (or collapsed caret)
+    // mapped to source offsets in the note.
+    fun flushAndSelectionRange(): TextRange? = flushAndOffset()?.let { TextRange(it) }
+
     // Commits any in-progress IME composition and captures an immutable snapshot of where a newly
     // inserted block or attachment should land once focus leaves the pane (e.g. for a system picker).
     fun captureInsertionTarget(): PaneInsertionTarget? = null
@@ -136,7 +140,7 @@ sealed interface PaneInsertionTarget {
     ) : PaneInsertionTarget
 }
 
-data class PaneEditLocation(val bufferId: Long, val offset: Int)
+data class PaneEditLocation(val bufferId: Long, val offset: Int, val selectionStart: Int = offset)
 
 data class PaneCursorPlacement(val bufferId: Long, val offset: Int, val sequence: Long)
 
@@ -336,13 +340,13 @@ class NoteEditorSession(
 
     fun updatePaneCursor(bufferId: Long, selectionStart: Int, selectionEnd: Int) {
         val state = editorStateMutableStateFlow.value
-        val noteId = state.noteId ?: return
         if (state.bufferId != bufferId) return
         val len = state.textFieldValue.text.length
         val start = selectionStart.coerceIn(0, len)
         val end = selectionEnd.coerceIn(0, len)
-        lastPaneEdit = PaneEditLocation(bufferId, end)
+        lastPaneEdit = PaneEditLocation(bufferId, end, start)
         reportPaneCursorPlacement(bufferId, end)
+        val noteId = state.noteId ?: return
         localCursorMutableStateFlow.value = LocalCursorLocation(
             noteId = noteId,
             bufferId = bufferId,

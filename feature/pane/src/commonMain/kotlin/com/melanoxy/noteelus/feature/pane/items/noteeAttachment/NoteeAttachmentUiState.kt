@@ -125,6 +125,8 @@ data class NoteeAttachmentUiState(
     val onClosePosterSession: () -> Unit = {},
     // Opens the post-import video editor for an attached video file; null when read-only or unavailable
     val onEditVideo: ((NoteeAttachedFile) -> Unit)? = null,
+    // Opens the post-import image editor (crop, rotate, Magic Eraser) for an attached picture
+    val onEditImage: ((NoteeAttachedFile) -> Unit)? = null,
     // PDF document metadata, rendered page previews, and whether the device supports built-in PDF rendering
     val pdfInfoOf: suspend (NoteeAttachedFile) -> PdfDocumentInfo? = { null },
     val pdfPageOf: suspend (NoteeAttachedFile, Int, Int) -> PdfPageImage? = { _, _, _ -> null },

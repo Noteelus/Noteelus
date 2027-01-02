@@ -96,6 +96,8 @@ import com.melanoxy.noteelus.core.platform.VideoPlayer
 import com.melanoxy.noteelus.core.platform.VideoPoster
 import com.melanoxy.noteelus.core.platform.VideoSegment
 import com.melanoxy.noteelus.core.platform.editedFileNameFor
+import com.melanoxy.noteelus.data.localai.InpaintBrushStroke
+import com.melanoxy.noteelus.data.localai.LocalAiBridge
 import com.melanoxy.noteelus.core.platform.mapPreviewPositionToSourceMs
 import com.melanoxy.noteelus.core.platform.mapSourcePositionToPreviewMs
 import com.melanoxy.noteelus.data.notes.vault.VaultState
@@ -161,6 +163,20 @@ sealed interface MediaEditorSource {
     data class Picked(val file: PlatformFile) : MediaEditorSource {
         override val displayName: String get() = file.name
         override val extension: String get() = file.extension
+    }
+
+    class ExistingImage(
+        val path: String,
+        override val displayName: String,
+        val loadBytes: suspend () -> ByteArray?,
+    ) : MediaEditorSource {
+        override val extension: String
+            get() = displayName.substringAfterLast('.', path.substringAfterLast('.', "png"))
+
+        override fun equals(other: Any?): Boolean =
+            other is ExistingImage && other.path == path && other.displayName == displayName
+
+        override fun hashCode(): Int = 31 * path.hashCode() + displayName.hashCode()
     }
 
     class ExistingVideo(
@@ -255,10 +271,17 @@ fun MediaEditorDialog(
         else min(min(configuration.screenHeightInDp * 0.9f, roomLeft - 24.dp), 800.dp)
 
     // Image state
+    var originalImageBytes by remember(source) { mutableStateOf<ByteArray?>(null) }
     var rawImageBytes by remember(source) { mutableStateOf<ByteArray?>(null) }
+    var inpaintHistory by remember(source) { mutableStateOf<List<ByteArray>>(emptyList()) }
     var imagePreview by remember(source) { mutableStateOf(initialPreviewImage) }
     var imageSpec by remember(source) { mutableStateOf(ImageEditSpec()) }
     var selectedPreset by remember(source) { mutableStateOf(CropAspectPreset.Free) }
+    var isMagicEraserActive by remember(source) { mutableStateOf(false) }
+    var eraserStrokes by remember(source) { mutableStateOf<List<InpaintBrushStroke>>(emptyList()) }
+    var eraserBrushRadiusNorm by remember(source) { mutableStateOf(0.035f) }
+    var isMagicEraserRunning by remember(source) { mutableStateOf(false) }
+    var magicEraserError by remember(source) { mutableStateOf<String?>(null) }
 
     // Video state
     var stagedInputTempName by remember(source) { mutableStateOf<String?>(null) }
@@ -367,13 +390,18 @@ fun MediaEditorDialog(
     LaunchedEffect(source) {
         isLoading = true
         errorRes = null
-        if (!isVideo && source is MediaEditorSource.Picked) {
-            val bytes = runCatching { source.file.readBytes() }.getOrNull()
+        if (!isVideo && (source is MediaEditorSource.Picked || source is MediaEditorSource.ExistingImage)) {
+            val bytes = when (source) {
+                is MediaEditorSource.Picked -> runCatching { source.file.readBytes() }.getOrNull()
+                is MediaEditorSource.ExistingImage -> runCatching { source.loadBytes() }.getOrNull()
+                else -> null
+            }
             if (bytes == null) {
                 errorRes = Res.string.media_editor_image_export_failed
                 isLoading = false
                 return@LaunchedEffect
             }
+            originalImageBytes = bytes
             rawImageBytes = bytes
             val decoded = imagePreview ?: engine.decodeImagePreview(bytes, maxDimensionPx = 1600)
             imagePreview = decoded
@@ -386,6 +414,7 @@ fun MediaEditorDialog(
                 is MediaEditorSource.ExistingVideo -> runCatching { source.resolveLocalPath() }.getOrNull()?.takeIf { path ->
                     runCatching { platformFileSystem.exists(path.toPath()) }.getOrDefault(false)
                 }
+                is MediaEditorSource.ExistingImage -> null
                 is MediaEditorSource.Picked -> {
                     val file = source.file
                     val directPath = file.path?.takeIf { path ->
@@ -552,7 +581,7 @@ fun MediaEditorDialog(
     }
 
     val audioChanged = selectedAudioTrackIndex != null && selectedAudioTrackIndex != defaultAudioTrackIndex
-    val isModified = if (!isVideo) !imageSpec.isIdentity else (!videoTimeline.isUnmodified() || !videoEffects.isEmpty || audioChanged)
+    val isModified = if (!isVideo) (!imageSpec.isIdentity || inpaintHistory.isNotEmpty()) else (!videoTimeline.isUnmodified() || !videoEffects.isEmpty || audioChanged)
     val hasAnyEdit = isModified || currentLegend != initialLegend
     val canPlayPreview = loadedVideo != null ||
         (videoPlayer != null && videoPlayer.playsItself("preview.mp4") && supportsExportForFile && videoDurationMs > 0L)
@@ -730,7 +759,7 @@ fun MediaEditorDialog(
         }
     }
 
-    val canConfirm = !isLoading && !isExporting && (!requireChangesToConfirm || hasAnyEdit) && (if (!isVideo) {
+    val canConfirm = !isLoading && !isExporting && !isMagicEraserRunning && (!requireChangesToConfirm || hasAnyEdit) && (if (!isVideo) {
         rawImageBytes != null && imagePreview != null
     } else {
         localVideoPath != null && ((videoTimeline.isUnmodified() && videoEffects.isEmpty && !audioChanged) || supportsExportForFile)
@@ -831,6 +860,16 @@ fun MediaEditorDialog(
                             if (!isVideo) {
                                 imageSpec = ImageEditSpec()
                                 selectedPreset = CropAspectPreset.Free
+                                eraserStrokes = emptyList()
+                                magicEraserError = null
+                                val orig = originalImageBytes
+                                if (inpaintHistory.isNotEmpty() && orig != null) {
+                                    inpaintHistory = emptyList()
+                                    rawImageBytes = orig
+                                    scope.launch {
+                                        engine.decodeImagePreview(orig, maxDimensionPx = 1600)?.let { imagePreview = it }
+                                    }
+                                }
                             } else {
                                 releasePreviewVideo()
                                 videoTimeline = VideoCutTimeline.full(videoDurationMs)
@@ -865,6 +904,53 @@ fun MediaEditorDialog(
                                 isNarrow = isNarrow,
                                 onSpecChange = { imageSpec = it },
                                 onPresetChange = { selectedPreset = it },
+                                isMagicEraserActive = isMagicEraserActive,
+                                onToggleMagicEraser = {
+                                    isMagicEraserActive = !isMagicEraserActive
+                                    magicEraserError = null
+                                },
+                                eraserStrokes = eraserStrokes,
+                                eraserBrushRadiusNorm = eraserBrushRadiusNorm,
+                                onBrushRadiusChange = { eraserBrushRadiusNorm = it },
+                                onAddEraserStroke = { stroke ->
+                                    eraserStrokes = eraserStrokes + stroke
+                                    magicEraserError = null
+                                },
+                                onClearEraserStrokes = { eraserStrokes = emptyList() },
+                                onApplyMagicEraser = {
+                                    val bytes = rawImageBytes ?: return@ImageEditorContent
+                                    val strokes = eraserStrokes
+                                    if (strokes.isEmpty() || isMagicEraserRunning) return@ImageEditorContent
+                                    isMagicEraserRunning = true
+                                    magicEraserError = null
+                                    scope.launch {
+                                        val res = LocalAiBridge.service.inpaintImage(bytes, strokes)
+                                        res.onSuccess { inpainted ->
+                                            val decoded = engine.decodeImagePreview(inpainted, maxDimensionPx = 1600)
+                                            if (decoded != null) {
+                                                inpaintHistory = inpaintHistory + bytes
+                                                rawImageBytes = inpainted
+                                                imagePreview = decoded
+                                                eraserStrokes = emptyList()
+                                            }
+                                        }.onFailure { err ->
+                                            magicEraserError = err.message ?: "Magic Eraser failed"
+                                        }
+                                        isMagicEraserRunning = false
+                                    }
+                                },
+                                onUndoMagicEraser = {
+                                    val prev = inpaintHistory.lastOrNull() ?: return@ImageEditorContent
+                                    inpaintHistory = inpaintHistory.dropLast(1)
+                                    rawImageBytes = prev
+                                    eraserStrokes = emptyList()
+                                    scope.launch {
+                                        engine.decodeImagePreview(prev, maxDimensionPx = 1600)?.let { imagePreview = it }
+                                    }
+                                },
+                                canUndoMagicEraser = inpaintHistory.isNotEmpty(),
+                                isMagicEraserRunning = isMagicEraserRunning,
+                                magicEraserError = magicEraserError,
                                 modifier = Modifier.fillMaxSize(),
                             )
                             isVideo && localVideoPath != null -> VideoEditorContent(
@@ -956,7 +1042,14 @@ fun MediaEditorDialog(
                                 try {
                                     if (!isVideo) {
                                         val bytes = rawImageBytes ?: return@launch
-                                        val edited = engine.applyImageEdit(bytes, source.displayName, imageSpec)
+                                        // Magic Eraser outputs PNG bytes; when no crop/rotate is applied on top,
+                                        // ensure the filename/extension reflects PNG so PNG bytes are never saved as .jpg.
+                                        val confirmName = if (inpaintHistory.isNotEmpty() && imageSpec.isIdentity) {
+                                            editedFileNameFor(source.displayName, "png").first
+                                        } else {
+                                            source.displayName
+                                        }
+                                        val edited = engine.applyImageEdit(bytes, confirmName, imageSpec)
                                         onConfirmImage(edited)
                                     } else if (videoTimeline.isUnmodified() && videoEffects.isEmpty && !audioChanged) {
                                         releasePreviewVideo()

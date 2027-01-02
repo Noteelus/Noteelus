@@ -95,6 +95,8 @@ data class NoteeShownToolbar(
     val fieldNames: () -> List<String> = { emptyList() },
     // Where an offset of the shown text starts in the note
     val sourceOffsetOf: (expected: NoteePaneBlock, shownOffset: Int) -> Int? = { block, _ -> block.start },
+    // Where a selection (or collapsed caret) of the shown text maps in the note's source
+    val sourceRangeOf: ((expected: NoteePaneBlock, shownRange: TextRange) -> TextRange?)? = null,
     // Unique identifier of this pane text field, and mapping from a note source range to its shown range
     val textKey: String = "",
     val shownRangeOf: (expected: NoteePaneBlock, minSource: Int, maxSource: Int) -> TextRange? = { _, _, _ -> null },
@@ -336,6 +338,20 @@ class NoteeShownTextEditor(
         override fun flushAndOffset(): Int? {
             onFocusLost()
             return searchStartOffset()
+        }
+        override fun flushAndSelectionRange(): TextRange? {
+            onFocusLost()
+            catchUp()
+            val block = expected ?: return null
+            val tb = editing.toolbar ?: return TextRange(block.start)
+            val sel = committed.selection
+            val len = committed.text.length
+            val clamped = TextRange(sel.min.coerceIn(0, len), sel.max.coerceIn(0, len))
+            tb.sourceRangeOf?.invoke(block, clamped)?.let { return it }
+            val startSrc = tb.sourceOffsetOf(block, clamped.min) ?: block.start
+            if (clamped.collapsed) return TextRange(startSrc)
+            val endSrc = tb.sourceOffsetOf(block, clamped.max) ?: startSrc
+            return TextRange(minOf(startSrc, endSrc), maxOf(startSrc, endSrc))
         }
         override fun captureInsertionTarget(): PaneInsertionTarget? {
             onFocusLost()

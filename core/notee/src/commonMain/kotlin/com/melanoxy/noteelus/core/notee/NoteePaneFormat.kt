@@ -159,3 +159,57 @@ fun noteeSourceOffsetOf(
     }
     return start + lines.blockOffsetOf(block, textOffset)
 }
+
+// Where a selection (or collapsed caret) of what a block of this kind shows maps in the note's source.
+// Non-collapsed selections stay inside surrounding inline marks when strictly contained (so replacing
+// "bold" inside "**bold**" preserves the marks), and expand across any mark whose opening or closing
+// delimiter sits on one side of the selection boundary so partial-delimiter slices are avoided.
+fun noteeSourceRangeOf(
+    start: Int,
+    block: String,
+    kind: NoteePaneText?,
+    shown: TextRange,
+    valueOf: ((String) -> NoteeShownValue)? = null,
+): TextRange? {
+    val lines = if (kind == null) NoteeTextLines(listOf(NoteeTextRange(0, block.length)), newLinePrefix = "") else kind.linesOf(block) ?: return null
+    val text = lines.textOf(block)
+    if (kind?.isPlain == true) {
+        val from = shown.min.coerceIn(0, text.length)
+        val to = shown.max.coerceIn(from, text.length)
+        return TextRange(
+            start + lines.blockOffsetOf(block, from),
+            start + lines.blockOffsetOf(block, to),
+        )
+    }
+    val (_, map) = parseNoteeInlineWithMap(text, valueOf)
+    val from = shown.min.coerceIn(0, map.size)
+    val to = shown.max.coerceIn(from, map.size)
+    if (from == to) {
+        val textOffset = if (from < map.size) map.sourceStart(from) else text.length
+        return TextRange(start + lines.blockOffsetOf(block, textOffset))
+    }
+    var srcFrom = map.sourceStart(from)
+    var srcTo = map.sourceEnd(to - 1)
+    var changed = true
+    while (changed) {
+        changed = false
+        for (style in map.styles) {
+            val openFrom = style[0]
+            val openTo = style[1]
+            val closeFrom = style[2]
+            val closeTo = style[3]
+            if (srcFrom <= openFrom && srcTo >= closeFrom && srcTo < closeTo) {
+                srcTo = closeTo
+                changed = true
+            }
+            if (srcTo >= closeTo && srcFrom > openFrom && srcFrom <= openTo) {
+                srcFrom = openFrom
+                changed = true
+            }
+        }
+    }
+    return TextRange(
+        start + lines.blockOffsetOf(block, srcFrom),
+        start + lines.blockOffsetOf(block, srcTo),
+    )
+}
