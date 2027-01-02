@@ -892,7 +892,7 @@ private fun HeroEditorialPanel(
 
             if (item.driveBackingState != ComicDriveBackingState.NONE) {
                 val badgeTint = when (item.driveBackingState) {
-                    ComicDriveBackingState.AVAILABLE -> readGreen
+                    ComicDriveBackingState.AVAILABLE -> colors.textMuted
                     ComicDriveBackingState.REQUESTED, ComicDriveBackingState.UPLOADING -> colors.accent
                     ComicDriveBackingState.NONE -> colors.textMuted
                 }
@@ -918,7 +918,11 @@ private fun HeroEditorialPanel(
                         color = badgeTint,
                         maxLines = 1,
                         softWrap = false,
-                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        style = NoteeStyle().copy(
+                            fontSize = 11.sp,
+                            fontWeight = if (item.driveBackingState == ComicDriveBackingState.AVAILABLE) FontWeight.Medium else FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
             } else if (!isCompact && item.progress.pageCount > 0 && !isReading) {
