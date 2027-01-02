@@ -80,6 +80,7 @@ import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Folder
 import com.melanoxy.noteelus.core.designsystem.icons.actionbariconpack.Pencil
 import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
+import com.melanoxy.noteelus.core.designsystem.theme.SteelBlueColor
 import com.melanoxy.noteelus.core.platform.ComicBookSession
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
@@ -167,7 +168,7 @@ internal fun ComicSeriesDetailView(
     val readGreen = if (colors.isDark) Color(0xFF4CC38A) else Color(0xFF1E7E4B)
     val favGold = Color(0xFFF59E0B)
     val innerCardBg = if (colors.isDark) colors.menuBg else colors.cardBg
-    val readingOrderBlue = if (colors.isDark) Color(0xFF2E78F0) else Color(0xFF2563EB)
+    val readingOrderBlue = SteelBlueColor
     val readingOrderBg = if (hasSavedReadingOrder) {
         readingOrderBlue
     } else {
