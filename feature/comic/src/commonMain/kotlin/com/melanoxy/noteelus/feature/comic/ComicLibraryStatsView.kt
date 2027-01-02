@@ -70,14 +70,6 @@ import com.melanoxy.noteelus.core.designsystem.theme.Notee
 import com.melanoxy.noteelus.core.designsystem.theme.NoteeStyle
 import com.melanoxy.noteelus.core.platform.ComicPageImage
 import com.melanoxy.noteelus.core.resources.Res
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_30d
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_7d
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_day_detail
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_empty
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_less
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_more
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_title
-import com.melanoxy.noteelus.core.resources.comic_stats_activity_vols_30d
 import com.melanoxy.noteelus.core.resources.comic_stats_ai_action_index
 import com.melanoxy.noteelus.core.resources.comic_stats_ai_action_settings
 import com.melanoxy.noteelus.core.resources.comic_stats_ai_missing_clusters
@@ -398,12 +390,9 @@ private fun ComicStatsOverviewContent(
         ),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        // 1. Overview KPIs + 16-week Activity Heatmap
+        // 1. Overview KPIs
         item(key = "stats_overview_activity") {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ComicStatsKpiGrid(overview = report.overview, activity = report.activity, isCompact = isCompact)
-                ComicStatsActivityHeatmapCard(activity = report.activity)
-            }
+            ComicStatsKpiGrid(overview = report.overview, activity = report.activity, isCompact = isCompact)
         }
 
         // 2. "Selon tes goûts" (In your style / Change of pace + Surprise me)
@@ -877,161 +866,6 @@ private fun ComicStatsKpiCard(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ComicStatsActivityHeatmapCard(
-    activity: ComicReadingActivitySummary,
-) {
-    val colors = Notee.colors
-    val shape = RoundedCornerShape(12.dp)
-    var selectedCell by remember(activity) { mutableStateOf<ComicActivityDayCell?>(null) }
-    val weeks = remember(activity.days) { activity.days.chunked(7) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.cardBg)
-            .border(1.dp, colors.cardBorder, shape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.comic_stats_activity_title),
-                color = colors.text,
-                style = NoteeStyle().copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.weight(1f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActivityBadge(stringResource(Res.string.comic_stats_activity_7d, activity.pagesLast7Days))
-                ActivityBadge(stringResource(Res.string.comic_stats_activity_30d, activity.pagesLast30Days))
-                if (activity.volumesLast30Days > 0) {
-                    ActivityBadge(stringResource(Res.string.comic_stats_activity_vols_30d, activity.volumesLast30Days))
-                }
-            }
-        }
-
-        if (!activity.hasAnyRecordedActivity) {
-            Text(
-                text = stringResource(Res.string.comic_stats_activity_empty),
-                color = colors.textMuted,
-                style = NoteeStyle().copy(fontSize = 12.5.sp),
-            )
-        }
-
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            for (week in weeks) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (cell in week) {
-                        val isSelected = selectedCell?.dateIso == cell.dateIso
-                        val bg = when (cell.intensityLevel) {
-                            0 -> colors.insetBg
-                            1 -> colors.accent.copy(alpha = if (colors.isDark) 0.25f else 0.20f)
-                            2 -> colors.accent.copy(alpha = if (colors.isDark) 0.48f else 0.42f)
-                            3 -> colors.accent.copy(alpha = if (colors.isDark) 0.72f else 0.68f)
-                            else -> colors.accent
-                        }
-                        val cellDesc = stringResource(
-                            Res.string.comic_stats_activity_day_detail,
-                            cell.dateIso,
-                            cell.pagesRead,
-                            cell.volumesFinished,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(13.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(bg)
-                                .then(
-                                    if (isSelected) Modifier.border(1.5.dp, colors.text, RoundedCornerShape(3.dp))
-                                    else Modifier,
-                                )
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .semantics { contentDescription = cellDesc }
-                                .clickable(role = Role.Button) {
-                                    selectedCell = if (isSelected) null else cell
-                                },
-                        )
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            val sel = selectedCell
-            if (sel != null) {
-                Text(
-                    text = stringResource(
-                        Res.string.comic_stats_activity_day_detail,
-                        sel.dateIso,
-                        sel.pagesRead,
-                        sel.volumesFinished,
-                    ),
-                    color = colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = NoteeStyle().copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                )
-            } else {
-                Spacer(Modifier.width(1.dp))
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.comic_stats_activity_less),
-                    color = colors.textMuted,
-                    style = NoteeStyle().copy(fontSize = 10.5.sp),
-                )
-                listOf(0f, 0.25f, 0.48f, 0.72f, 1f).forEach { alpha ->
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (alpha == 0f) colors.insetBg else colors.accent.copy(alpha = alpha)),
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.comic_stats_activity_more),
-                    color = colors.textMuted,
-                    style = NoteeStyle().copy(fontSize = 10.5.sp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActivityBadge(text: String) {
-    val colors = Notee.colors
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(colors.insetBg)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    ) {
-        Text(
-            text = text,
-            color = colors.textMuted,
-            maxLines = 1,
-            softWrap = false,
-            style = NoteeStyle().copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-        )
     }
 }
 
