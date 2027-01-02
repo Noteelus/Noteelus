@@ -2869,6 +2869,8 @@
     <string name="comic_reading_order_overview_heading">Overview</string>
     <string name="comic_reading_order_mode_covers">Covers</string>
     <string name="comic_reading_order_mode_overview">100% View</string>
+    <string name="comic_reading_order_mode_publication">Publication</string>
+    <string name="comic_reading_order_mode_chronological">Chronological</string>
     <string name="comic_reading_order_you_are_here">You are here · #%1$d</string>
     <string name="comic_reading_order_jump_frontier">Back to #%1$d</string>
     <string name="comic_reading_order_mark_read">Mark read</string>

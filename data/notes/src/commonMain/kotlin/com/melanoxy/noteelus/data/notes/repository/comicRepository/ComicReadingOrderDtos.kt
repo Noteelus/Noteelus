@@ -18,6 +18,8 @@ data class ComicReadingOrderEntryDto(
     val releaseDateIso: String = "",
     val markedRead: Boolean = false,
     val manualOrder: Int = 0,
+    val timelineOrder: Int? = null,
+    val eraLabel: String = "",
 )
 
 /**
@@ -40,6 +42,7 @@ data class ComicReadingOrderDto(
         const val SORT_RULE_DATE = "DATE"
         const val SORT_RULE_SERIES = "SERIES"
         const val SORT_RULE_MANUAL = "MANUAL"
+        const val SORT_RULE_CHRONOLOGICAL = "CHRONOLOGICAL"
     }
 }
 

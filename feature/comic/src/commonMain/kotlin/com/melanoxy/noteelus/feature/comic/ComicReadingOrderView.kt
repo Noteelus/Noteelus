@@ -117,8 +117,8 @@ import com.melanoxy.noteelus.core.resources.comic_reading_order_jump_frontier
 import com.melanoxy.noteelus.core.resources.comic_reading_order_mark_read
 import com.melanoxy.noteelus.core.resources.comic_reading_order_mark_unread
 import com.melanoxy.noteelus.core.resources.comic_reading_order_missing_badge
-import com.melanoxy.noteelus.core.resources.comic_reading_order_mode_covers
-import com.melanoxy.noteelus.core.resources.comic_reading_order_mode_overview
+import com.melanoxy.noteelus.core.resources.comic_reading_order_mode_chronological
+import com.melanoxy.noteelus.core.resources.comic_reading_order_mode_publication
 import com.melanoxy.noteelus.core.resources.comic_reading_order_new_short
 import com.melanoxy.noteelus.core.resources.comic_reading_order_overview_heading
 import com.melanoxy.noteelus.core.resources.comic_reading_order_play
@@ -131,11 +131,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private const val OVERVIEW_TRACK_OVERSCAN_DP = 220f
-
-private enum class OverviewDisplayMode {
-    COVERS,
-    CONDENSED,
-}
 
 @Composable
 internal fun ComicReadingOrderView(
@@ -165,8 +160,20 @@ internal fun ComicReadingOrderView(
         }
     }
     val isSavedOrder = activeOrder != null && savedOrders.any { it.id == activeOrder.id }
-    val resolvedItems = remember(activeOrder, allLibraryItems) {
-        activeOrder?.let { resolveReadingOrderEntries(it, allLibraryItems) }.orEmpty()
+    var orderMode by remember(activeOrder?.id) {
+        mutableStateOf(
+            if (activeOrder?.sortRule == ComicReadingOrderDto.SORT_RULE_CHRONOLOGICAL) {
+                ComicReadingOrderMode.CHRONOLOGICAL
+            } else {
+                ComicReadingOrderMode.PUBLICATION
+            },
+        )
+    }
+    val hasDistinctChronology = remember(activeOrder) {
+        activeOrder != null && hasDistinctChronologicalOrder(activeOrder)
+    }
+    val resolvedItems = remember(activeOrder, allLibraryItems, orderMode) {
+        activeOrder?.let { resolveReadingOrderEntries(it, allLibraryItems, orderMode = orderMode) }.orEmpty()
     }
 
     var studioState by remember { mutableStateOf<Pair<ComicReadingOrderDto?, ReadingOrderStudioTab>?>(null) }
@@ -447,9 +454,11 @@ internal fun ComicReadingOrderView(
             val playlist = remember(resolvedItems) { resolvedItems.mapNotNull { it.libraryItem } }
 
             var focusedIdx by remember(activeOrder.id) { mutableIntStateOf(frontierIdx) }
+            var focusedUid by remember(activeOrder.id) {
+                mutableStateOf(resolvedItems.getOrNull(frontierIdx)?.entry?.uid)
+            }
             val clampedFocus = focusedIdx.coerceIn(0, (resolvedItems.lastIndex).coerceAtLeast(0))
             val hoveredIdxState = remember(activeOrder.id) { mutableStateOf<Int?>(null) }
-            var overviewMode by remember { mutableStateOf(OverviewDisplayMode.COVERS) }
             var detailModalIdx by remember { mutableStateOf<Int?>(null) }
 
             val stripListState = rememberLazyListState(initialFirstVisibleItemIndex = frontierIdx.coerceAtLeast(0))
@@ -461,6 +470,7 @@ internal fun ComicReadingOrderView(
                 { target ->
                     val safe = target.coerceIn(0, (resolvedItems.lastIndex).coerceAtLeast(0))
                     focusedIdx = safe
+                    focusedUid = resolvedItems.getOrNull(safe)?.entry?.uid
                     scope.launch {
                         stripListState.animateScrollToItem((safe - 1).coerceAtLeast(0))
                     }
@@ -485,9 +495,6 @@ internal fun ComicReadingOrderView(
                     }
                 }
             }
-            val onMatrixHoverChange: (Int?) -> Unit = remember(hoveredIdxState) {
-                { idx -> hoveredIdxState.value = idx }
-            }
 
             val toggleReadForResolved: (ResolvedReadingOrderItem) -> Unit = { target ->
                 val nextRead = !target.isRead
@@ -499,12 +506,19 @@ internal fun ComicReadingOrderView(
                 }
             }
 
-            // Center initial scroll on frontier for Tier 2 & Tier 3
-            LaunchedEffect(activeOrder.id, trackLayout.totalWidthDp) {
-                val p = trackLayout.placements.getOrNull(frontierIdx) ?: return@LaunchedEffect
+            // Re-anchor focus by uid (or frontier) and scroll track cleanly on load or mode switch
+            LaunchedEffect(activeOrder.id, orderMode, trackLayout.totalWidthDp) {
+                val targetIdx = focusedUid?.let { uid ->
+                    resolvedItems.indexOfFirst { it.entry.uid == uid }.takeIf { it >= 0 }
+                } ?: frontierIdx
+                val safeTarget = targetIdx.coerceIn(0, resolvedItems.lastIndex.coerceAtLeast(0))
+                focusedIdx = safeTarget
+                focusedUid = resolvedItems.getOrNull(safeTarget)?.entry?.uid
+                hoveredIdxState.value = null
+                val p = trackLayout.placements.getOrNull(safeTarget) ?: return@LaunchedEffect
                 val targetPx = with(density) { (p.xDp - 240f).coerceAtLeast(0f).dp.roundToPx() }
                 trackScrollState.scrollTo(targetPx)
-                stripListState.scrollToItem((frontierIdx - 1).coerceAtLeast(0))
+                stripListState.scrollToItem((safeTarget - 1).coerceAtLeast(0))
             }
 
             Column(
@@ -516,8 +530,8 @@ internal fun ComicReadingOrderView(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 if (resolvedItems.isNotEmpty()) {
-                    // TIER 2 & 3: Plan d'ensemble card
-                    if (tier != ComicReadingOrderTier.SHORT_SINGLE) {
+                    // TIER 2 & 3 (or orders with distinct universe timeline): Plan d'ensemble card
+                    if (tier != ComicReadingOrderTier.SHORT_SINGLE || hasDistinctChronology) {
                         val isMulti = tier == ComicReadingOrderTier.MULTI_SERIES
                         val cardShape = RoundedCornerShape(14.dp)
 
@@ -552,13 +566,14 @@ internal fun ComicReadingOrderView(
                                         resolvedItems = resolvedItems,
                                         hoveredIdxState = hoveredIdxState,
                                         focusedIdx = clampedFocus,
+                                        orderMode = orderMode,
                                         modifier = Modifier.weight(1f),
                                     )
                                 } else {
                                     Spacer(Modifier.weight(1f))
                                 }
 
-                                // Jaquettes | Vue 100 % switcher
+                                // Parution | Chronologie switcher
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
@@ -567,14 +582,14 @@ internal fun ComicReadingOrderView(
                                         .padding(2.dp),
                                 ) {
                                     OverviewModePill(
-                                        label = stringResource(Res.string.comic_reading_order_mode_covers),
-                                        active = overviewMode == OverviewDisplayMode.COVERS,
-                                        onClick = { overviewMode = OverviewDisplayMode.COVERS },
+                                        label = stringResource(Res.string.comic_reading_order_mode_publication),
+                                        active = orderMode == ComicReadingOrderMode.PUBLICATION,
+                                        onClick = { orderMode = ComicReadingOrderMode.PUBLICATION },
                                     )
                                     OverviewModePill(
-                                        label = stringResource(Res.string.comic_reading_order_mode_overview),
-                                        active = overviewMode == OverviewDisplayMode.CONDENSED,
-                                        onClick = { overviewMode = OverviewDisplayMode.CONDENSED },
+                                        label = stringResource(Res.string.comic_reading_order_mode_chronological),
+                                        active = orderMode == ComicReadingOrderMode.CHRONOLOGICAL,
+                                        onClick = { orderMode = ComicReadingOrderMode.CHRONOLOGICAL },
                                     )
                                 }
                             }
@@ -590,9 +605,8 @@ internal fun ComicReadingOrderView(
                             val rowH = (trackLayout.coverHeightDp + 16f).dp
                             val headerBandH = 26.dp
 
-                            if (overviewMode == OverviewDisplayMode.COVERS) {
-                                // Jaquettes mode: sticky left cover-bleed banners + scrollable greedy track
-                                Row(modifier = Modifier.fillMaxWidth()) {
+                            // Jaquettes mode: sticky left cover-bleed banners + scrollable greedy track
+                            Row(modifier = Modifier.fillMaxWidth()) {
                                     if (isMulti) {
                                         Column(
                                             modifier = Modifier
@@ -722,22 +736,6 @@ internal fun ComicReadingOrderView(
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 6.dp),
                                 )
-                            } else {
-                                // Vue 100 %: zero-scroll condensed monochrome overview
-                                CondensedOverviewMatrix(
-                                    trackLayout = trackLayout,
-                                    resolvedItems = resolvedItems,
-                                    frontierIdx = frontierIdx,
-                                    focusedIdx = clampedFocus,
-                                    showSeriesLabels = isMulti,
-                                    labelWidth = if (isCompact) 110.dp else 172.dp,
-                                    onHoverChange = onMatrixHoverChange,
-                                    onSelectIndex = jumpToIndex,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                )
-                            }
                         }
                     }
 
@@ -788,6 +786,9 @@ internal fun ComicReadingOrderView(
                                     val issueLabel = formatReadingOrderIssueLabel(focusedItem.displayIssue)
                                     if (issueLabel.isNotBlank()) add(issueLabel)
                                     if (focusedItem.entry.subSeries.isNotBlank()) add(focusedItem.entry.subSeries)
+                                    if (orderMode == ComicReadingOrderMode.CHRONOLOGICAL && focusedItem.entry.eraLabel.isNotBlank()) {
+                                        add(focusedItem.entry.eraLabel)
+                                    }
                                     if (focusedItem.entry.releaseDateIso.isNotBlank()) {
                                         add(formatReadingOrderDateShort(focusedItem.entry.releaseDateIso))
                                     }
@@ -1095,6 +1096,7 @@ private fun OverviewReadoutLabel(
     resolvedItems: List<ResolvedReadingOrderItem>,
     hoveredIdxState: State<Int?>,
     focusedIdx: Int,
+    orderMode: ComicReadingOrderMode,
     modifier: Modifier = Modifier,
 ) {
     val colors = Notee.colors
@@ -1110,6 +1112,9 @@ private fun OverviewReadoutLabel(
             }
             add(st)
             add(readoutItem.displayTitle)
+            if (orderMode == ComicReadingOrderMode.CHRONOLOGICAL && readoutItem.entry.eraLabel.isNotBlank()) {
+                add(readoutItem.entry.eraLabel)
+            }
             if (readoutItem.entry.releaseDateIso.isNotBlank()) {
                 add(formatReadingOrderDateShort(readoutItem.entry.releaseDateIso))
             }
@@ -1550,202 +1555,6 @@ private fun ReadingOrderScrubberBar(
                 }
             },
     )
-}
-
-private fun hitTestMatrixRowPlacement(
-    xPx: Float,
-    widthPx: Float,
-    rowPlacements: List<ReadingOrderTrackPlacement>,
-    coverWidthDp: Float,
-    safeTotalDp: Float,
-    minCellWidthPx: Float,
-): Int? {
-    if (widthPx <= 0f || rowPlacements.isEmpty()) return null
-    for (i in rowPlacements.lastIndex downTo 0) {
-        val p = rowPlacements[i]
-        val bx = widthPx * (p.xDp / safeTotalDp)
-        val bw = (widthPx * (coverWidthDp / safeTotalDp)).coerceAtLeast(minCellWidthPx)
-        if (xPx >= bx && xPx <= bx + bw) {
-            return p.itemIndex
-        }
-    }
-    return null
-}
-
-@Composable
-private fun CondensedOverviewMatrix(
-    trackLayout: ReadingOrderTrackLayout,
-    resolvedItems: List<ResolvedReadingOrderItem>,
-    frontierIdx: Int,
-    focusedIdx: Int,
-    showSeriesLabels: Boolean,
-    labelWidth: Dp,
-    onHoverChange: (Int?) -> Unit,
-    onSelectIndex: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = Notee.colors
-    val safeTotal = trackLayout.totalWidthDp.coerceAtLeast(1f)
-    val rowBuckets = remember(trackLayout) {
-        val byRow = Array(trackLayout.seriesRows.size) { ArrayList<ReadingOrderTrackPlacement>() }
-        for (p in trackLayout.placements) {
-            if (p.seriesRowIndex in byRow.indices) {
-                byRow[p.seriesRowIndex].add(p)
-            }
-        }
-        byRow
-    }
-    val frontierPlacement = trackLayout.placements.getOrNull(frontierIdx)
-    val rowShape = RoundedCornerShape(4.dp)
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for ((rowIdx, row) in trackLayout.seriesRows.withIndex()) {
-            val rowPlacements = rowBuckets.getOrNull(rowIdx).orEmpty()
-            Row(
-                modifier = Modifier.fillMaxWidth().height(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (showSeriesLabels) {
-                    Text(
-                        text = row.displayName,
-                        color = colors.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = NoteeStyle().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.width(labelWidth),
-                    )
-                }
-                Spacer(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(rowShape)
-                        .background(colors.insetBg)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .pointerInput(rowPlacements, safeTotal, trackLayout.coverWidthDp) {
-                            val minCellPx = 4.dp.toPx()
-                            var activeHover: Int? = null
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    when (event.type) {
-                                        PointerEventType.Move, PointerEventType.Enter -> {
-                                            val x = event.changes.firstOrNull()?.position?.x
-                                            val hit = if (x != null) {
-                                                hitTestMatrixRowPlacement(
-                                                    xPx = x,
-                                                    widthPx = size.width.toFloat(),
-                                                    rowPlacements = rowPlacements,
-                                                    coverWidthDp = trackLayout.coverWidthDp,
-                                                    safeTotalDp = safeTotal,
-                                                    minCellWidthPx = minCellPx,
-                                                )
-                                            } else null
-                                            if (hit != activeHover) {
-                                                activeHover = hit
-                                                onHoverChange(hit)
-                                            }
-                                        }
-                                        PointerEventType.Exit -> {
-                                            if (activeHover != null) {
-                                                activeHover = null
-                                                onHoverChange(null)
-                                            }
-                                        }
-                                        else -> Unit
-                                    }
-                                }
-                            }
-                        }
-                        .pointerInput(rowPlacements, safeTotal, trackLayout.coverWidthDp) {
-                            val minCellPx = 4.dp.toPx()
-                            detectTapGestures { offset ->
-                                val hit = hitTestMatrixRowPlacement(
-                                    xPx = offset.x,
-                                    widthPx = size.width.toFloat(),
-                                    rowPlacements = rowPlacements,
-                                    coverWidthDp = trackLayout.coverWidthDp,
-                                    safeTotalDp = safeTotal,
-                                    minCellWidthPx = minCellPx,
-                                )
-                                if (hit != null) {
-                                    onSelectIndex(hit)
-                                }
-                            }
-                        }
-                        .drawWithCache {
-                            val trackW = size.width
-                            val trackH = size.height
-                            val borderStroke = Stroke(width = 1.dp.toPx())
-                            val cellCorner = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                            val minCellW = 4.dp.toPx()
-                            val yActive = 2.dp.toPx()
-                            val hActive = 16.dp.toPx()
-                            val yNormal = 4.dp.toPx()
-                            val hNormal = 12.dp.toPx()
-                            val frontierW = 2.dp.toPx()
-                            val frontierHalfW = 1.dp.toPx()
-                            val frontierX = frontierPlacement?.let {
-                                trackW * ((it.xDp + trackLayout.coverWidthDp / 2f) / safeTotal)
-                            }
-                            val readFill = colors.text.copy(alpha = 0.42f)
-                            val ownedFill = colors.text.copy(alpha = 0.14f)
-                            val missingBorder = colors.textMuted.copy(alpha = 0.5f)
-                            onDrawBehind {
-                                if (frontierX != null) {
-                                    drawRect(
-                                        color = colors.accent,
-                                        topLeft = Offset(frontierX - frontierHalfW, 0f),
-                                        size = Size(frontierW, trackH),
-                                    )
-                                }
-                                for (p in rowPlacements) {
-                                    val item = resolvedItems[p.itemIndex]
-                                    val isFrontier = p.itemIndex == frontierIdx
-                                    val isFocused = p.itemIndex == focusedIdx
-                                    val bx = trackW * (p.xDp / safeTotal)
-                                    val bw = (trackW * (trackLayout.coverWidthDp / safeTotal)).coerceAtLeast(minCellW)
-                                    val by = if (isFrontier || isFocused) yActive else yNormal
-                                    val bh = if (isFrontier || isFocused) hActive else hNormal
-                                    val fill = when {
-                                        isFrontier -> colors.accent
-                                        item.isRead -> readFill
-                                        item.isOwned -> ownedFill
-                                        else -> Color.Transparent
-                                    }
-                                    if (fill != Color.Transparent) {
-                                        drawRoundRect(
-                                            color = fill,
-                                            topLeft = Offset(bx, by),
-                                            size = Size(bw, bh),
-                                            cornerRadius = cellCorner,
-                                        )
-                                    }
-                                    val strokeColor = when {
-                                        isFocused || isFrontier -> colors.accent
-                                        item.isMissing -> missingBorder
-                                        else -> Color.Transparent
-                                    }
-                                    if (strokeColor != Color.Transparent) {
-                                        drawRoundRect(
-                                            color = strokeColor,
-                                            topLeft = Offset(bx, by),
-                                            size = Size(bw, bh),
-                                            cornerRadius = cellCorner,
-                                            style = borderStroke,
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                )
-            }
-        }
-    }
 }
 
 @Composable

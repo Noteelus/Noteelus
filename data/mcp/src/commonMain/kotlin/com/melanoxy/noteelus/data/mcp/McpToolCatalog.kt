@@ -518,9 +518,9 @@ object McpToolCatalog {
             inputSchema = schemaObject(required = listOf("id", "title", "entries")) {
                 put("id", propString("Stable reading order identifier (e.g. 'carmen-mc-callum-travis')."))
                 put("title", propString("Display title of the reading order."))
-                put("sort_rule", propString("Sort mode: 'DATE' (default), 'MANUAL', or 'SERIES'.", enum = listOf("DATE", "MANUAL", "SERIES")))
+                put("sort_rule", propString("Sort mode: 'DATE' (default), 'CHRONOLOGICAL', 'MANUAL', or 'SERIES'.", enum = listOf("DATE", "CHRONOLOGICAL", "MANUAL", "SERIES")))
                 put("include_missing", propBool("Include missing/unowned entries in the timeline (default true)."))
-                put("entries", propObjectArray("Ordered list of entries ({series_name, tome_number, title, comic_key?, uid?, sub_series?, release_date_iso?, marked_read?, manual_order?})."))
+                put("entries", propObjectArray("Ordered list of entries ({series_name, tome_number, title, comic_key?, uid?, sub_series?, release_date_iso?, marked_read?, manual_order?, timeline_order?, era_label?})."))
             },
             annotations = McpToolAnnotations(title = "Upsert Comic Reading Order", readOnlyHint = false, destructiveHint = false),
         ),

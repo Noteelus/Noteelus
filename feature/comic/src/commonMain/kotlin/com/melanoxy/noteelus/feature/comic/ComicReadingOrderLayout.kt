@@ -11,6 +11,11 @@ enum class ComicReadingOrderTier {
     MULTI_SERIES,
 }
 
+enum class ComicReadingOrderMode {
+    PUBLICATION,
+    CHRONOLOGICAL,
+}
+
 data class ResolvedReadingOrderItem(
     val entry: ComicReadingOrderEntryDto,
     val position: Int,
@@ -185,15 +190,25 @@ fun findMatchingSavedReadingOrder(
     }
 }
 
+fun hasDistinctChronologicalOrder(order: ComicReadingOrderDto): Boolean {
+    if (order.entries.size < 2) return false
+    if (order.entries.any { it.timelineOrder != null || it.eraLabel.isNotBlank() }) return true
+    val pubOrder = resolveReadingOrderEntries(order, emptyList(), orderMode = ComicReadingOrderMode.PUBLICATION).map { it.entry.uid }
+    val chrOrder = resolveReadingOrderEntries(order, emptyList(), orderMode = ComicReadingOrderMode.CHRONOLOGICAL).map { it.entry.uid }
+    return pubOrder != chrOrder
+}
+
 fun resolveReadingOrderEntries(
     order: ComicReadingOrderDto,
     libraryItems: List<ComicLibraryItem>,
+    orderMode: ComicReadingOrderMode? = null,
 ): List<ResolvedReadingOrderItem> =
-    resolveReadingOrderEntries(order, LibraryMatchIndex(libraryItems))
+    resolveReadingOrderEntries(order, LibraryMatchIndex(libraryItems), orderMode = orderMode)
 
 private fun resolveReadingOrderEntries(
     order: ComicReadingOrderDto,
     index: LibraryMatchIndex,
+    orderMode: ComicReadingOrderMode? = null,
 ): List<ResolvedReadingOrderItem> {
     val matched = order.entries.map { entry ->
         val item = index.match(entry)
@@ -206,7 +221,13 @@ private fun resolveReadingOrderEntries(
         matched.filter { (_, item) -> item != null }
     }
 
-    val sorted = when (order.sortRule) {
+    val effectiveSort = when (orderMode) {
+        ComicReadingOrderMode.PUBLICATION -> ComicReadingOrderDto.SORT_RULE_DATE
+        ComicReadingOrderMode.CHRONOLOGICAL -> ComicReadingOrderDto.SORT_RULE_CHRONOLOGICAL
+        null -> order.sortRule
+    }
+
+    val sorted = when (effectiveSort) {
         ComicReadingOrderDto.SORT_RULE_SERIES -> filtered.sortedWith(
             compareBy<Pair<ComicReadingOrderEntryDto, ComicLibraryItem?>>(
                 { normalizeComicSearchText(it.first.seriesName) },
@@ -222,12 +243,21 @@ private fun resolveReadingOrderEntries(
                 { parseNumericTome(it.first.tomeNumber) ?: Double.MAX_VALUE },
             ),
         )
-        else -> filtered.sortedWith(
+        ComicReadingOrderDto.SORT_RULE_CHRONOLOGICAL -> filtered.sortedWith(
             compareBy<Pair<ComicReadingOrderEntryDto, ComicLibraryItem?>>(
+                { it.first.timelineOrder ?: it.first.manualOrder },
+                { it.first.manualOrder },
                 { val k = normalizeOrderDateKey(it.first.releaseDateIso); if (k.isEmpty()) "9999-99-99" else k },
                 { normalizeComicSearchText(it.first.seriesName) },
                 { parseNumericTome(it.first.tomeNumber) ?: Double.MAX_VALUE },
+            ),
+        )
+        else -> filtered.sortedWith(
+            compareBy<Pair<ComicReadingOrderEntryDto, ComicLibraryItem?>>(
+                { val k = normalizeOrderDateKey(it.first.releaseDateIso); if (k.isEmpty()) "9999-99-99" else k },
                 { it.first.manualOrder },
+                { normalizeComicSearchText(it.first.seriesName) },
+                { parseNumericTome(it.first.tomeNumber) ?: Double.MAX_VALUE },
             ),
         )
     }

@@ -583,4 +583,63 @@ class ComicReadingOrderTest {
         assertEquals(1, missingRebuilt.size)
         assertEquals("manual_1", missingRebuilt.single().uid)
     }
+
+    @Test
+    fun publicationAndChronologicalModesReorderDistinctUniverseTimelines() {
+        val order = ComicReadingOrderDto(
+            id = "druuna_test",
+            title = "Druuna",
+            sortRule = ComicReadingOrderDto.SORT_RULE_DATE,
+            entries = listOf(
+                ComicReadingOrderEntryDto(
+                    uid = "e1",
+                    seriesName = "Druuna",
+                    tomeNumber = "INT1",
+                    title = "Morbus Gravis",
+                    releaseDateIso = "1985-01-01",
+                    manualOrder = 0,
+                    timelineOrder = 3,
+                    eraLabel = "Cycle principal",
+                ),
+                ComicReadingOrderEntryDto(
+                    uid = "e2",
+                    seriesName = "Druuna : Au commencement",
+                    tomeNumber = "T01",
+                    title = "Espoirs",
+                    releaseDateIso = "2022-01-01",
+                    manualOrder = 1,
+                    timelineOrder = 1,
+                    eraLabel = "Avant le virus",
+                ),
+                ComicReadingOrderEntryDto(
+                    uid = "e3",
+                    seriesName = "Druuna",
+                    tomeNumber = "T00",
+                    title = "Anima",
+                    releaseDateIso = "2016-01-01",
+                    manualOrder = 2,
+                    timelineOrder = 2,
+                    eraLabel = "Origines",
+                ),
+            ),
+        )
+        assertTrue(hasDistinctChronologicalOrder(order))
+        val pub = resolveReadingOrderEntries(order, emptyList(), orderMode = ComicReadingOrderMode.PUBLICATION)
+        val chr = resolveReadingOrderEntries(order, emptyList(), orderMode = ComicReadingOrderMode.CHRONOLOGICAL)
+        assertEquals(listOf("e1", "e3", "e2"), pub.map { it.entry.uid })
+        assertEquals(listOf("e2", "e3", "e1"), chr.map { it.entry.uid })
+
+        val legacyOrder = ComicReadingOrderDto(
+            id = "legacy",
+            title = "Legacy",
+            sortRule = ComicReadingOrderDto.SORT_RULE_DATE,
+            entries = listOf(
+                ComicReadingOrderEntryDto("l1", seriesName = "A", tomeNumber = "1", title = "One", releaseDateIso = "2000-01-01", manualOrder = 0),
+                ComicReadingOrderEntryDto("l2", seriesName = "A", tomeNumber = "2", title = "Two", releaseDateIso = "2001-01-01", manualOrder = 1),
+            ),
+        )
+        assertEquals(false, hasDistinctChronologicalOrder(legacyOrder))
+        val legacyChr = resolveReadingOrderEntries(legacyOrder, emptyList(), orderMode = ComicReadingOrderMode.CHRONOLOGICAL)
+        assertEquals(listOf("l1", "l2"), legacyChr.map { it.entry.uid })
+    }
 }

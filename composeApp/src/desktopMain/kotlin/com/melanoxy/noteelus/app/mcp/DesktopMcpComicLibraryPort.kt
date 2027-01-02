@@ -513,6 +513,8 @@ class DesktopMcpComicLibraryPort(
                                         put("sub_series", r.entry.subSeries)
                                         put("release_date_iso", r.entry.releaseDateIso)
                                         put("manual_order", r.entry.manualOrder)
+                                        r.entry.timelineOrder?.let { put("timeline_order", it) }
+                                        if (r.entry.eraLabel.isNotBlank()) put("era_label", r.entry.eraLabel)
                                         put("is_owned", r.isOwned)
                                         put("is_read", r.isRead)
                                         r.libraryItem?.externalRelativePath?.let { put("relative_path", it) }
@@ -707,6 +709,7 @@ class DesktopMcpComicLibraryPort(
         val sortRule = when (args.str("sort_rule")?.uppercase()) {
             ComicReadingOrderDto.SORT_RULE_MANUAL -> ComicReadingOrderDto.SORT_RULE_MANUAL
             ComicReadingOrderDto.SORT_RULE_SERIES -> ComicReadingOrderDto.SORT_RULE_SERIES
+            ComicReadingOrderDto.SORT_RULE_CHRONOLOGICAL -> ComicReadingOrderDto.SORT_RULE_CHRONOLOGICAL
             else -> ComicReadingOrderDto.SORT_RULE_DATE
         }
         val includeMissing = args.bool("include_missing") ?: true
@@ -739,6 +742,8 @@ class DesktopMcpComicLibraryPort(
                 releaseDateIso = obj.str("release_date_iso").orEmpty(),
                 markedRead = obj.bool("marked_read") ?: false,
                 manualOrder = obj.int("manual_order") ?: idx,
+                timelineOrder = obj.int("timeline_order"),
+                eraLabel = obj.str("era_label").orEmpty(),
             )
         }
 

@@ -1092,29 +1092,24 @@ class ComicLibraryShard2ChallengerTest {
                 assertNonBlankPng(scene.pngAtTheClock(), "reading_order_right_edge_zoom")
             }
 
-            // Switch to CondensedOverviewMatrix ("Vue 100 %") via second Tab pill
+            // Switch between Publication ("Parution") and Chronological ("Chronologie") timeline modes
             val modeTabs = scene.allBoundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Role) == Role.Tab
             }.sortedBy { it.left }
-            assertTrue(modeTabs.size >= 2, "Expected Covers & Overview mode tabs")
+            assertTrue(modeTabs.size >= 2, "Expected Publication & Chronological mode tabs")
             scene.clickAt(modeTabs.last().center.x, modeTabs.last().center.y)
             repeat(6) { scene.clockMillis += 16L; scene.renderFrame() }
-            assertNonBlankPng(scene.pngAtTheClock(), "reading_order_condensed_matrix")
+            assertNonBlankPng(scene.pngAtTheClock(), "reading_order_chronological_mode")
 
-            // Hover & tap inside the first condensed matrix row near the left side (should change focused index away from frontier #21)
-            val beforeFocusText = scene.allBoundsOf { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains("/ 60") } == true
-            }
-            assertTrue(beforeFocusText.isNotEmpty())
-            scene.hoverAt(360f, 195f)
-            repeat(4) { scene.clockMillis += 16L; scene.renderFrame() }
-            scene.clickAt(360f, 195f)
-            repeat(8) { scene.clockMillis += 16L; scene.renderFrame() }
-            val afterFocusNode = scene.boundsOf { node ->
+            val afterSwitchFocus = scene.boundsOf { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith("#") && it.text.endsWith("/ 60") } == true
             }
-            assertNotNull(afterFocusNode)
-            assertNonBlankPng(scene.pngAtTheClock(), "reading_order_condensed_tapped")
+            assertNotNull(afterSwitchFocus)
+
+            // Switch back to Publication mode
+            scene.clickAt(modeTabs.first().center.x, modeTabs.first().center.y)
+            repeat(6) { scene.clockMillis += 16L; scene.renderFrame() }
+            assertNonBlankPng(scene.pngAtTheClock(), "reading_order_publication_mode")
         }
     }
 

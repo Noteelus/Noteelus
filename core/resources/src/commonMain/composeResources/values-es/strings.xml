@@ -2866,6 +2866,8 @@
     <string name="comic_reading_order_overview_heading">Vista general</string>
     <string name="comic_reading_order_mode_covers">Portadas</string>
     <string name="comic_reading_order_mode_overview">Vista 100 %</string>
+    <string name="comic_reading_order_mode_publication">Publicación</string>
+    <string name="comic_reading_order_mode_chronological">Cronología</string>
     <string name="comic_reading_order_you_are_here">Estás aquí · #%1$d</string>
     <string name="comic_reading_order_jump_frontier">Volver al #%1$d</string>
     <string name="comic_reading_order_mark_read">Marcar leído</string>

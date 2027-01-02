@@ -2928,6 +2928,8 @@
     <string name="comic_reading_order_overview_heading">Обзор</string>
     <string name="comic_reading_order_mode_covers">Обложки</string>
     <string name="comic_reading_order_mode_overview">Вид 100 %</string>
+    <string name="comic_reading_order_mode_publication">По выходу</string>
+    <string name="comic_reading_order_mode_chronological">Хронология</string>
     <string name="comic_reading_order_you_are_here">Вы здесь · #%1$d</string>
     <string name="comic_reading_order_jump_frontier">К #%1$d</string>
     <string name="comic_reading_order_mark_read">Прочитано</string>
