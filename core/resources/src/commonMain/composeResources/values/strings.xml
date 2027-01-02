@@ -3191,6 +3191,6 @@
     <string name="comic_tr_settings_advanced_toggle">Advanced options</string>
     <string name="comic_tr_popover_install_base">Install Comic Pack (~960 MB)</string>
     <string name="comic_tr_popover_install_manga">Add Manga Pack (~535 MB)</string>
-    <string name="settings_section_local_ai">Local AI</string>
+    <string name="settings_section_local_ai">Local inference</string>
     <string name="settings_subtitle_local_ai">Smart search and comic translation</string>
 </resources>

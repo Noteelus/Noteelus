@@ -3188,6 +3188,6 @@
     <string name="comic_tr_settings_advanced_toggle">Opciones avanzadas</string>
     <string name="comic_tr_popover_install_base">Instalar paquete de cómics (~960 MB)</string>
     <string name="comic_tr_popover_install_manga">Añadir paquete Manga (~535 MB)</string>
-    <string name="settings_section_local_ai">IA local</string>
+    <string name="settings_section_local_ai">Inferencia local</string>
     <string name="settings_subtitle_local_ai">Búsqueda semántica y traducción de cómics</string>
 </resources>

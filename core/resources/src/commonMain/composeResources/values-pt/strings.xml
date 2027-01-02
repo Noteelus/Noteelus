@@ -3188,6 +3188,6 @@
     <string name="comic_tr_settings_advanced_toggle">Opções avançadas</string>
     <string name="comic_tr_popover_install_base">Instalar pacote de quadrinhos (~960 MB)</string>
     <string name="comic_tr_popover_install_manga">Adicionar pacote Mangá (~535 MB)</string>
-    <string name="settings_section_local_ai">IA local</string>
+    <string name="settings_section_local_ai">Inferência local</string>
     <string name="settings_subtitle_local_ai">Pesquisa semântica e tradução de quadrinhos</string>
 </resources>

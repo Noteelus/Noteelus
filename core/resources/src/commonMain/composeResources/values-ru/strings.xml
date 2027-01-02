@@ -3250,6 +3250,6 @@
     <string name="comic_tr_settings_advanced_toggle">Дополнительные параметры</string>
     <string name="comic_tr_popover_install_base">Установить пакет комиксов (~960 МБ)</string>
     <string name="comic_tr_popover_install_manga">Добавить пакет манги (~535 МБ)</string>
-    <string name="settings_section_local_ai">Локальный ИИ</string>
+    <string name="settings_section_local_ai">Локальный инференс</string>
     <string name="settings_subtitle_local_ai">Умный поиск и перевод комиксов</string>
 </resources>

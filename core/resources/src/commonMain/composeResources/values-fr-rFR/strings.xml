@@ -3186,6 +3186,6 @@
     <string name="comic_tr_settings_advanced_toggle">Options avancées</string>
     <string name="comic_tr_popover_install_base">Installer le pack BD (~960 Mo)</string>
     <string name="comic_tr_popover_install_manga">Ajouter le pack Manga (~535 Mo)</string>
-    <string name="settings_section_local_ai">IA locale</string>
+    <string name="settings_section_local_ai">Inférence locale</string>
     <string name="settings_subtitle_local_ai">Recherche sémantique et traduction de BD</string>
 </resources>

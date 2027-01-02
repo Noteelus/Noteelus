@@ -3188,6 +3188,6 @@
     <string name="comic_tr_settings_advanced_toggle">Gelişmiş seçenekler</string>
     <string name="comic_tr_popover_install_base">Çizgi Roman Paketini Yükle (~960 MB)</string>
     <string name="comic_tr_popover_install_manga">Manga Paketi Ekle (~535 MB)</string>
-    <string name="settings_section_local_ai">Yerel Yapay Zeka</string>
+    <string name="settings_section_local_ai">Yerel çıkarım</string>
     <string name="settings_subtitle_local_ai">Anlamsal arama ve çizgi roman çevirisi</string>
 </resources>

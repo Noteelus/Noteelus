@@ -3157,6 +3157,6 @@
     <string name="comic_tr_settings_advanced_toggle">高级选项</string>
     <string name="comic_tr_popover_install_base">安装漫画资源包（约 960 MB）</string>
     <string name="comic_tr_popover_install_manga">添加日漫扩展包（约 535 MB）</string>
-    <string name="settings_section_local_ai">本地 AI</string>
+    <string name="settings_section_local_ai">本地推理</string>
     <string name="settings_subtitle_local_ai">语义搜索与漫画翻译</string>
 </resources>

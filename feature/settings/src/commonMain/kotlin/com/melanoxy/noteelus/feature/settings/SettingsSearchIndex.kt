@@ -633,11 +633,11 @@ fun rememberSettingsSearchEntries(
             add(SettingsSearchEntry("mcp_clients", SettingsSection.MCP, "$tMcpClients · $tMcpManual", "", secMcp, "claude code cursor antigravity install config json", isAvailable = showMcpSection))
 
             // LOCAL_AI
-            add(SettingsSearchEntry("sem_enable", SettingsSection.LOCAL_AI, tSemEnable, "", secLocalAi, "embedding gemma onnx local ai deep search vector carte notes map ia locale", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("sem_enable", SettingsSection.LOCAL_AI, tSemEnable, "", secLocalAi, "embedding gemma onnx local ai deep search vector carte notes map ia locale inference inférence", isAvailable = showSemanticSection))
             add(SettingsSearchEntry("sem_packs", SettingsSection.LOCAL_AI, "$tSemText · $tSemVision · $tSemAudio", "", secLocalAi, "model download q4 pack multimodal image photo video voice mp3 onnx", isAvailable = showSemanticSection))
             add(SettingsSearchEntry("sem_drive_sync", SettingsSection.LOCAL_AI, tSemDrive, "", secLocalAi, "phone mobile vector index sync android ios google drive", isAvailable = showSemanticSection))
             add(SettingsSearchEntry("sem_reindex", SettingsSection.LOCAL_AI, tSemReindex, "", secLocalAi, "rebuild vectors model updates notes map réindexer vecteurs mise à jour", isAvailable = showSemanticSection))
-            add(SettingsSearchEntry("comic_tr_enable", SettingsSection.LOCAL_AI, tComicTrHeader, "", secLocalAi, "comic bd manga webtoon translate traduction vf vo onomatopée sfx onnx local ia", isAvailable = showSemanticSection))
+            add(SettingsSearchEntry("comic_tr_enable", SettingsSection.LOCAL_AI, tComicTrHeader, "", secLocalAi, "comic bd manga webtoon translate traduction vf vo onomatopée sfx onnx local ia inference inférence", isAvailable = showSemanticSection))
             add(SettingsSearchEntry("comic_tr_packs", SettingsSection.LOCAL_AI, tComicTrBase, "", secLocalAi, "onnx model download bd comics manga manhwa pack traduction", isAvailable = showSemanticSection))
 
             // APPEARANCE
